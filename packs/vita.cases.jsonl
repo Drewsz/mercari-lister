@@ -45,3 +45,5 @@
 {"case_id": "psp-names-vita", "title": "PSP-3000 本体 PS Vitaソフト1本おまけ", "description": "PSPは動作確認済み。", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}}
 {"case_id": "too-cheap", "title": "PS Vita PCH-2000 本体", "description": "専用ページです。", "price_jpy": 500, "expect": {"drop_reason": "price_range"}}
 {"case_id": "already-sold", "title": "PS Vita PCH-2000 本体", "description": "動作確認済み。", "price_jpy": 12000, "status": "sold", "expect": {"drop_reason": "not_on_sale"}}
+{"case_id": "game-new-live", "title": "ソフト新品 KLAP!! Kind Love And Punish Vita", "description": "", "price_jpy": 2000, "expect": {"drop_reason": "skip_word"}, "note": "seen live"}
+{"case_id": "console-with-limited-game", "title": "PS Vita PCH-2000 本体 初回限定版ソフト付き", "description": "", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "bundle": true}}
