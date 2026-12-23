@@ -100,16 +100,24 @@ class FakeStore:
             results=tuple(sorted(results, key=lambda r: r.judged_at)),
         )
 
-    def forget_unalerted(self, watch_id: str) -> int:
+    def unalerted(self, watch_id: str) -> list[str]:
         alerted = {(a.listing_id, a.watch_id) for a in self._alerts.values()}
-        keys = [k for k in self._records if k[1] == watch_id]
-        gone = [k for k in keys if k not in alerted and k not in self._rereads]
-        for key in gone:
-            del self._records[key]
-            self._content.pop(key, None)
-            for stage in ReadStage:
-                self._results.pop((key, stage), None)
-        return len(gone)
+        found = [
+            r
+            for k, r in self._records.items()
+            if k[1] == watch_id and k not in alerted and k not in self._rereads
+        ]
+        found.sort(key=lambda r: r.first_seen_at, reverse=True)
+        return [r.listing_id for r in found]
+
+    def forget(self, listing_id: str, watch_id: str) -> None:
+        if listing_id not in self.unalerted(watch_id):
+            return
+        key = (listing_id, watch_id)
+        del self._records[key]
+        self._content.pop(key, None)
+        for stage in ReadStage:
+            self._results.pop((key, stage), None)
 
     # re-read list
     def put_reread(self, entry: RereadEntry, limit: int) -> None:
@@ -164,7 +172,7 @@ class FakeStore:
             if old.state is AlertState.CANCELLED:
                 continue
             if old.listing_id == draft.listing_id and (
-                old.state is not AlertState.SENT
+                old.state is AlertState.PENDING
                 or old.decision.total_jpy <= draft.decision.total_jpy
             ):
                 return old
@@ -186,7 +194,13 @@ class FakeStore:
         self._move(alert_id, AlertState.PENDING, AlertState.SENDING, late=late)
 
     def mark_pending(self, alert_id: int) -> None:
-        self._move(alert_id, AlertState.SENDING, AlertState.PENDING)
+        alert = self._alerts.get(alert_id)
+        waiting = alert is not None and any(
+            a.state is AlertState.PENDING and a.listing_id == alert.listing_id
+            for a in self._alerts.values()
+        )
+        end = AlertState.CANCELLED if waiting else AlertState.PENDING
+        self._move(alert_id, AlertState.SENDING, end)
 
     def cancel_alert(self, alert_id: int) -> None:
         self._move(alert_id, AlertState.PENDING, AlertState.CANCELLED)
@@ -230,7 +244,8 @@ class FakeStore:
             return
         spec = watch.spec
         if spec.pack_id is None:
-            self.set_watch_state(watch.watch_id, WatchState.PAUSED)
+            if watch.state is WatchState.ACTIVE:
+                self.set_watch_state(watch.watch_id, WatchState.PAUSED)
         elif alert.model_id not in spec.muted_models:
             muted = (*spec.muted_models, alert.model_id)
             new = spec.model_copy(update={"muted_models": muted})
@@ -319,13 +334,14 @@ class FakeStore:
             self._rereads.pop(key, None)
             for stage in ReadStage:
                 self._results.pop((key, stage), None)
+            self._records[key] = self._records[key].model_copy(update={"title": ""})
         for alert in list(self._alerts.values()):
             if (alert.listing_id, alert.watch_id) in old:
+                unit = alert.decision.classification
+                unit = unit.model_copy(update={"mods": ("altered",) if unit.mods else ()})
+                decision = alert.decision.model_copy(update={"risks": (), "classification": unit})
                 self._alerts[alert.alert_id] = alert.model_copy(
-                    update={
-                        "photo_url": None,
-                        "decision": alert.decision.model_copy(update={"risks": ()}),
-                    }
+                    update={"title": "", "photo_url": None, "decision": decision}
                 )
         stale = [k for k, s in self._sold.items() if s.seen_sold_at < now - timedelta(days=90)]
         for sold in stale:

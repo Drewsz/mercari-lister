@@ -43,7 +43,11 @@ filed under the model, so watches on one pack share them.
 | Pause | dropped | kept, not read while paused | cancelled | kept |
 | Delete | dropped | emptied | cancelled | kept |
 
-After an edit, `forget_unalerted` lets listings that did not alert count as new again. A listing
+After an edit, listings that did not alert may deserve another look, without paying twice. For each
+of `store.unalerted(watch_id)` decide again from `get_stored`: an ALERT goes on the re-read list, due
+now, so that the page is opened once before it is sent; one that passes the filter but was never
+judged is `forget`-ed and so counts as new; the rest stay as they are. If the words or the pack
+changed, forget them all. A new name or priority changes nothing. A listing
 that alerted does not alert twice. A must-have added later is not covered by a stored verdict: if
 `JudgeResult.must_have` differs from the target's, read again. A deleted watch can be brought back.
 
@@ -53,7 +57,9 @@ that alerted does not alert twice. A must-have added later is not covered by a s
   Above that LOW watches slow down first, HIGH ones last. The bot shows the plan before and after a
   change. `max_active_searches` is the end: pause something first.
 - Opened listings and second AI reads: `share_of` and `may_spend`. A watch is sure of its share and
-  may use what others leave over. If one finds more than it may open: a TOO_BROAD notice.
+  may use what others leave over. If any finds more than it may open: one TOO_BROAD notice a day
+  for all watches together, naming them. A listing over the share may still be opened while it is
+  fresh (`late_after`), then stays closed.
 - No active watch: no request to Mercari at all.
 
 **What "one request" means.** One page or photo opened by us. That is what 1 per 5 s and 7,000 a
@@ -209,10 +215,19 @@ The pipeline, for each active watch at its own pace (`poll_plan`, `poll_interval
    with `AlertDraft.possible_relist`.
 5. First read: `judge(FIRST)` with up to 4 photos, then `decide`.
 6. If that says ALERT and `may_spend` allows, second read: `judge(SECOND)` with up to 10 photos,
-   then `decide` again with the second verdict, which replaces the first.
+   then `decide` again with the second verdict, which replaces the first, except that
+   `instructions_in_listing` stays true if either read said so.
 7. ALERT: `create_alert`. TOO_EXPENSIVE: `put_reread`. Anything else: done.
 
 If two watches find the same listing, one opened page may serve both.
+
+Backlog: what a watch's first successful search finds is mostly old. Those listings are opened after
+all new ones, use at most half of the watch's share and only openings the day has left over so far,
+with a quarter kept for the evening, so that they never keep a new deal closed. What is still
+closed after a day is dropped.
+
+While a model has no usual price yet, no max applies and today's tries at its sold page are not
+used up, its listings wait in the queue: reading them could not lead to an alert.
 
 Judge errors: a failed first read means `verdict=None` (text only, so "check yourself"); a failed or
 unaffordable second read means the first verdict with `unconfirmed=True`. `BudgetExceeded` and
@@ -221,11 +236,13 @@ unaffordable second read means the first verdict with `unconfirmed=True`. `Budge
 Sending: `mark_sending` (committed) → `send_alert` → `mark_sent`. `NotDelivered` → `mark_pending`,
 try later. `DeliveryUnknown`, or SENDING found at start-up: leave it and show it in /status. So a
 restart never repeats an alert. `late` is set just before sending. `silent` is `rules.is_quiet`.
-Alerts already decided go out while blocked, but not while paused.
+Alerts already decided go out while blocked, but not while paused. When a waiting alert is cancelled
+because its watch was paused or deleted, the listing goes back to other active watches that found it.
 
 Re-reads: each due entry of an active watch gets `fetch_detail`. Gone, sold or older than 30 days:
-remove. Total fell: decide again with the stored verdict, second read if it was never done, trigger
-PRICE_DROP. Otherwise move `next_read_at` by 6 h.
+remove. Title, description, condition or photos changed: the stored verdicts are about another text,
+so run `check_detail` and the reads again before any alert. Total fell: decide again with the stored
+verdict, second read if it was never done, trigger PRICE_DROP. Otherwise move `next_read_at` by 6 h.
 
 Prices, once per JST day, and soon after a watch is added: for each of `Targets.price_jobs()` one
 SOLD page → `classify_sold` → `record_sold` → `refresh`. Then `purge`. Mercari shows no time of

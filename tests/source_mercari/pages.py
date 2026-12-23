@@ -45,6 +45,7 @@ def item(description: str = "works", price: int = 1200) -> str:
         '<span data-testid="商品の状態">やや傷や汚れあり<p>explanation</p></span>'
         '<span data-testid="配送料の負担">着払い(購入者負担)</span>'
         f'<a href="/user/profile/{SELLER_ID}" data-location="item_details:seller_info" '
-        f'aria-label="{SELLER_NAME}, 12"><div data-testid="seller-link">{SELLER_NAME}</div></a>'
+        f'aria-label="{SELLER_NAME}, 1,234件のレビュー, 5段階評価中4.5">'
+        f'<div data-testid="seller-link">{SELLER_NAME}</div></a>'
         "</div>"
     )

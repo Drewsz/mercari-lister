@@ -13,6 +13,7 @@ from contracts.interfaces import Clock, ListingSource, Notifier, Store
 from contracts.models import Notice, NoticeKind, SpendScope
 from contracts.packs import Pack
 from contracts.ratelimit import MercariRateLimiter
+from contracts.watches import Targets, seed_watches
 from dealfinder.ops.packages import Factories
 
 STOP_SECONDS = 12.0  # launchd kills after ExitTimeOut, 30 s
@@ -28,6 +29,8 @@ NO_KEY_REASONS = {
     "network": "AWS could not be reached at start. Restart the app when the network works",
     "refused": "AWS refused to hand over the key, or the entry is not a Claude key. Check "
     "[claude_key] in config.local.toml and the AWS account, then restart the app",
+    "history": "the AWS tool is set to keep a history (cli_history), which would write the key to "
+    "a file. Turn that off in ~/.aws/config, then restart the app",
     "no_cli": "the AWS command line tool was not found. Install it, then restart the app",
 }
 UNKNOWN_REASON = "the app was started without a key"
@@ -66,38 +69,64 @@ async def run_app(
     store = factories.store(config.storage, clock)
     source: ListingSource | None = None
     try:
+        if seeded := seed_watches(store, packs):
+            _log.info("first start: made %d watches, one for each pack", seeded)
+        targets = Targets(packs, store)
+        for watch_id, problem in targets.problems().items():
+            _log.warning("watch %s cannot work: %s", watch_id, problem)
         limiter = MercariRateLimiter(
             config.storage.limiter_state_path,
             clock,
             seconds_per_request=config.pace.seconds_per_request,
             max_per_day=config.pace.max_requests_per_day,
         )
+        if limiter.blocked_reason() is not None:
+            # Not an error here: the pipeline stops, tells the owner and waits for /pause off.
+            _log.warning("a Mercari block still stands")
         ledger = factories.ledger(config.storage, config.ai, clock)
-        judge = None
+        judge = watch_parser = None
         if secrets.anthropic_api_key is not None:
             paid_ai = factories.paid_ai(
-                secrets.anthropic_api_key, ledger, SpendScope.RUNNING, config.ai, clock
+                secrets.anthropic_api_key,
+                config.storage,
+                ledger,
+                SpendScope.RUNNING,
+                config.ai,
+                clock,
             )
-            judge = factories.judge(paid_ai, packs, config.ai, clock)
+            judge = factories.judge(paid_ai, targets, config.ai, clock)
+            watch_parser = factories.watch_parser(paid_ai, packs, config.ai)
         telegram = factories.telegram(
-            secrets.telegram_bot_token, config.telegram, store, packs, config.pace, clock
+            secrets.telegram_bot_token,
+            config.telegram,
+            store,
+            targets,
+            watch_parser,
+            config.pace,
+            config.deal,
+            clock,
         )
         source = factories.source(limiter, clock, secrets.seller_salt)
         pipeline = factories.pipeline(
             source=source,
             limiter=limiter,
-            listing_filter=factories.listing_filter(packs),
+            listing_filter=factories.listing_filter(targets),
             deduper=factories.deduper(store, config),
-            pricing=factories.pricing(store, packs, config, clock),
+            pricing=factories.pricing(store, targets, config, clock),
             judge=judge,
             ledger=ledger,
             notifier=telegram,
             store=store,
-            packs=packs,
+            targets=targets,
             config=config,
             clock=clock,
         )
-        _log.info("started with %d packs, Claude %s", len(packs), "on" if judge else "off")
+        _log.info(
+            "started: %d active watches, %d packs, Claude %s",
+            len(targets.active()),
+            len(packs),
+            "on" if judge else "off",
+        )
         workers = [
             asyncio.create_task(pipeline.run(), name="pipeline"),
             asyncio.create_task(telegram.run(pipeline), name="telegram"),
@@ -158,7 +187,8 @@ async def _key_notice(telegram: Notifier, store: Store, clock: Clock, reason: st
         return
     text = (
         f"Claude is off: {NO_KEY_REASONS.get(reason, UNKNOWN_REASON)}. "
-        "Until then only the text filters run, and alerts are marked 'check yourself'."
+        "Until then only the text filters run, alerts are marked 'check yourself', and watches are "
+        "changed with buttons and commands, not sentences."
     )
     while True:
         try:

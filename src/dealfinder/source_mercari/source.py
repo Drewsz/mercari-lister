@@ -2,7 +2,8 @@
 
 import asyncio
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from urllib.parse import urlsplit
 
 from pydantic import SecretBytes
@@ -15,8 +16,10 @@ from contracts.models import (
     ListingStatus,
     ListingSummary,
     Photo,
+    SaleFormat,
     SearchPage,
     SearchQuery,
+    SellerRating,
     Shipping,
 )
 from contracts.privacy import hash_seller_id
@@ -33,7 +36,9 @@ _CONDITIONS = {
 }
 _STATUS = {ListingStatus.ON_SALE: parse.ON_SALE, ListingStatus.SOLD: parse.SOLD}
 _MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
-_REMEMBERED = 120  # about one page
+_MAX_UNREADABLE = 3  # pages in a row; more likely a block we do not recognise
+_REMEMBERED = 120  # listings per search, about one page
+_MAX_SEARCHES = 100  # the owner changes the watches at any time, so old searches must go
 
 
 class MercariSource:
@@ -52,10 +57,16 @@ class MercariSource:
         self._clock = clock
         self._salt = seller_salt
         self._lock = asyncio.Lock()  # one page at a time
-        self._blocked: str | None = None
+        self._blocked: str | None = None  # beside the limiter's, in case that cannot be written
+        self._unreadable = 0
+        loader.on_block = self._record_block
         self._last: dict[SearchQuery, tuple[ListingSummary, ...]] = {}
 
     async def search(self, query: SearchQuery) -> SearchPage:
+        with self._count_unreadable():
+            return await self._search(query)
+
+    async def _search(self, query: SearchQuery) -> SearchPage:
         status = _STATUS[query.status]
         url = parse.search_url(
             query.keywords,
@@ -86,6 +97,7 @@ class MercariSource:
                 title=t.title,
                 price_jpy=t.price_jpy,
                 status=query.status,
+                sale_format=SaleFormat.FIXED_PRICE,  # the parser leaves the others out
                 thumbnail_url=t.thumbnail_url if _is_photo_url(t.thumbnail_url) else None,
                 observed_at=now,
             )
@@ -95,11 +107,19 @@ class MercariSource:
             fresh = {x.listing_id for x in listings}
             listings += tuple(x for x in before if x.listing_id not in fresh)
             listings = listings[:_REMEMBERED]
+        self._unreadable = 0
         if query.page == 1:
+            self._last.pop(query, None)
             self._last[query] = listings
+            if len(self._last) > _MAX_SEARCHES:
+                del self._last[next(iter(self._last))]
         return SearchPage(query=query, fetched_at=now, listings=listings, has_more=result.has_more)
 
     async def fetch_detail(self, listing_id: str) -> ListingDetail | None:
+        with self._count_unreadable():
+            return await self._fetch_detail(listing_id)
+
+    async def _fetch_detail(self, listing_id: str) -> ListingDetail | None:
         if not re.fullmatch(r"m\d{1,30}", listing_id):
             raise ValueError("not the id of an ordinary Mercari listing")
         url = parse.item_url(listing_id)
@@ -109,6 +129,7 @@ class MercariSource:
             return None
         if not all(_is_photo_url(u) for u in item.photo_urls):
             raise SourceChanged("item page: a photo is on an unknown server")
+        self._unreadable = 0
         now = self._clock.now()
         return ListingDetail(
             listing_id=listing_id,
@@ -116,35 +137,41 @@ class MercariSource:
             title=item.title,
             price_jpy=item.price_jpy,
             status=ListingStatus.SOLD if item.sold else ListingStatus.ON_SALE,
+            sale_format=SaleFormat.AUCTION if item.auction else SaleFormat.FIXED_PRICE,
             shipping=_shipping(item.shipping),
             condition=_CONDITIONS.get(item.condition, ItemCondition.UNKNOWN),
             thumbnail_url=item.photo_urls[0],
             seller_hash=item.seller_hash,
+            seller_rating=_rating(item.stars_and_reviews),
             # The page only says "4分前", and it is not proven that an edit leaves that alone.
-            # For a sold listing it says nothing about the sale, so sold_at stays unknown.
             listed_at=now - item.age if item.age is not None and not item.sold else None,
             observed_at=now,
             description=item.description,
             photo_urls=item.photo_urls,
-            # seller_rating: the page has stars and a review count, not good and bad counts.
         )
 
     async def fetch_photo(self, url: str) -> Photo | None:
         if not _is_photo_url(url):
             raise ValueError("not an address on Mercari's photo servers")
-        async with self._lock:
-            await self._before_request()
-            try:
-                photo = await self._loader.open_photo(url)
-                self._check_status(photo.status, url)
-            except SourceBlocked as e:
-                self._blocked = str(e)
-                raise
-        if photo.status in (404, 410):
-            return None
-        if photo.media_type not in _MEDIA_TYPES or not photo.content:
-            raise SourceChanged("photo: the answer is not an image")
-        return Photo(url=url, media_type=photo.media_type, content=photo.content)
+        with self._count_unreadable():
+            async with self._lock:
+                await self._before_request()
+                with self._blocks_are_final():
+                    photo = await self._loader.open_photo(url)
+                    self._check_status(photo.status, url)
+                    if photo.status == 200 and "html" in photo.media_type:
+                        raise SourceBlocked("a web page instead of a photo")
+            if photo.status in (404, 410):
+                return None
+            if photo.media_type not in _MEDIA_TYPES or not photo.content:
+                raise SourceChanged("photo: the answer is not an image")
+            self._unreadable = 0
+            return Photo(url=url, media_type=photo.media_type, content=photo.content)
+
+    def clear_block(self) -> None:
+        self._blocked = None
+        self._unreadable = 0
+        self._limiter.clear_block()
 
     async def close(self) -> None:
         async with self._lock:
@@ -154,19 +181,45 @@ class MercariSource:
         """The page's HTML; None for 404 or 410."""
         async with self._lock:
             await self._before_request()
-            try:
+            with self._blocks_are_final():
                 page = await self._loader.open_page(url, ready, needs_scroll)
                 self._check_status(page.status, url)
-            except SourceBlocked as e:
-                self._blocked = str(e)
-                raise
         return None if page.status in (404, 410) else page.html
 
     async def _before_request(self) -> None:
-        if self._blocked is None:
-            await self._limiter.acquire()
         if self._blocked is not None:
             raise SourceBlocked(self._blocked)
+        await self._limiter.acquire()  # raises SourceBlocked if any process met a block
+
+    def _record_block(self, reason: str) -> None:
+        """At once and for every process. The first reason is kept."""
+        if self._blocked is None:
+            self._blocked = reason
+            with suppress(OSError):  # this process is stopped in any case
+                self._limiter.block(reason)
+
+    @contextmanager
+    def _blocks_are_final(self) -> Iterator[None]:
+        """However the call ended, a block seen during it wins."""
+        try:
+            yield
+        except SourceBlocked as e:
+            self._record_block(str(e))
+            raise
+        finally:
+            if self._blocked is not None:
+                raise SourceBlocked(self._blocked)
+
+    @contextmanager
+    def _count_unreadable(self) -> Iterator[None]:
+        try:
+            yield
+        except SourceChanged as e:
+            self._unreadable += 1
+            if self._unreadable < _MAX_UNREADABLE:
+                raise
+            self._record_block(f"{self._unreadable} unknown pages in a row, the last: {e}")
+            raise SourceBlocked(self._blocked) from None
 
     @staticmethod
     def _check_status(status: int, url: str) -> None:
@@ -179,6 +232,10 @@ class MercariSource:
 
     def _hash(self, seller_id: str) -> str:
         return hash_seller_id(seller_id, self._salt.get_secret_value())
+
+
+def _rating(found: tuple[float, int] | None) -> SellerRating | None:
+    return None if found is None else SellerRating(stars=found[0], reviews=found[1])
 
 
 def _shipping(text: str) -> Shipping:

@@ -18,9 +18,7 @@ from pydantic import SecretBytes, SecretStr
 
 from contracts.clock import SystemClock
 from contracts.config import (
-    ENV_ANTHROPIC_KEY,
     ENV_CONFIG_PATH,
-    ENV_TELEGRAM_TOKEN,
     Config,
     Secrets,
     load_config,
@@ -29,6 +27,7 @@ from contracts.errors import ConfigError, PackError
 from contracts.packs import Pack, load_packs
 from dealfinder.ops.app import serve
 from dealfinder.ops.files import AlreadyRunning, load_salt, prepare_folders, single_instance
+from dealfinder.ops.keys import take_keys
 from dealfinder.ops.logs import log_to_file, log_to_stderr
 from dealfinder.ops.packages import real_factories
 
@@ -45,19 +44,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="check config and packs, then print where the start script finds the keys",
     )
+    parser.add_argument(
+        "--places",
+        action="store_true",
+        help="only print those places; works while the app runs (for scripts/eval.sh)",
+    )
     args = parser.parse_args(argv)
     os.umask(0o077)
-    # Taken out of the environment at once, so that the browser and other children lack them.
-    token = os.environ.pop(ENV_TELEGRAM_TOKEN, "").strip()
-    api_key = os.environ.pop(ENV_ANTHROPIC_KEY, "").strip()
     supervised = os.environ.get(ENV_SUPERVISED) == "1"
-    log_to_stderr([token, api_key])
+    log_to_stderr([])
     try:
+        token, api_key = take_keys()  # first of all, before any child process
+        log_to_stderr([token, api_key])
         config_path = Path(os.environ.get(ENV_CONFIG_PATH) or "config.local.toml")
         config = load_config(config_path)
+        if args.places:
+            sys.stdout.write(_key_places(config))
+            return 0
         packs = load_packs(config.storage.packs_dir)
         if not packs:
-            raise ConfigError(f"no packs in {config.storage.packs_dir}")
+            _log.warning("no packs in %s: watches work without them", config.storage.packs_dir)
         prepare_folders(config.storage, config_path.parent)
         # Beside the ledger, so that all checkouts share it: they share one bot.
         with single_instance(config.storage.ledger_path.parent / "dealfinder.lock"):
@@ -71,7 +77,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_BUSY
     except (ConfigError, PackError) as e:
         _log.error("cannot start: %s", e)
-        return 0 if supervised and not args.preflight else EXIT_CONFIG
+        return 0 if supervised and not (args.preflight or args.places) else EXIT_CONFIG
     except Exception:
         _log.critical("crashed", exc_info=True)
         return EXIT_CRASH
@@ -93,13 +99,14 @@ def _run(
 
 
 def _key_places(config: Config) -> str:
-    """Four lines for the start script: names of entries, never a key."""
+    """Lines for the scripts: names of entries and the ledger's path, never a key."""
     places = (
         config.telegram.keychain_account,
         config.telegram.keychain_service,
         config.claude_key.aws_region,
         config.claude_key.secret_id,
+        str(config.storage.ledger_path.resolve()),
     )
     if any(not p or not p.isprintable() or p.startswith("-") for p in places):
-        raise ConfigError("an empty or malformed value in [telegram] or [claude_key]")
+        raise ConfigError("an empty or malformed value in [telegram], [claude_key] or ledger_path")
     return "".join(f"{p}\n" for p in places)

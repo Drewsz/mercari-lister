@@ -49,7 +49,8 @@ def make_target(watch_id: str, spec: WatchSpec, pack: Pack | None) -> Target:
     """`pack` is the one spec.pack_id names, None if it names none. ValueError if the watch asks
     for models the pack does not have."""
     if pack is not None:
-        asked = {*spec.models, *spec.muted_models, *(x.model_id for x in spec.model_limits)}
+        # Not muted_models: the Mute button of an old alert may name a model of an earlier pack.
+        asked = {*spec.models, *(x.model_id for x in spec.model_limits)}
         if unknown := asked - {m.id for m in pack.models}:
             raise ValueError(f"{pack.id} has no model {', '.join(sorted(unknown))}")
         knowledge = {k: getattr(pack, k) for k in Knowledge.model_fields}
@@ -182,15 +183,20 @@ class Targets(Mapping[str, Target]):
         for t in self.active():
             for base in (m for m in t.models if m.sold_keywords):
                 family = [m for m in t.models if base.id in (m.id, m.variant_of)]
-                if not any(wanted(t.rules, m.id) for m in family) or base.id in jobs:
+                if (
+                    not any(wanted(t.rules, m.id, t.price_model(m.id)) for m in family)
+                    or base.id in jobs
+                ):
                     continue
                 priced = tuple(m.id for m in family if m.pricing != "base")
                 jobs[base.id] = PriceJob(base.id, base.sold_keywords or "", t.watch_id, priced)
         return list(jobs.values())
 
 
-def wanted(rules: WatchRules, model_id: str) -> bool:
-    return model_id not in rules.muted_models and (not rules.models or model_id in rules.models)
+def wanted(rules: WatchRules, model_id: str, price_model: str | None = None) -> bool:
+    """`price_model` is Target.price_model(model_id): muting it mutes the model too."""
+    muted = {model_id, price_model} & set(rules.muted_models)
+    return not muted and (not rules.models or model_id in rules.models)
 
 
 def searches_of(demands: Sequence[Demand]) -> int:

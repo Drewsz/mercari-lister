@@ -117,9 +117,13 @@ class Label(Model):
         return self
 
 
+PAGE_ONLY = {"condition", "shipping", "seller_hash", "seller_rating", "listed_at"}
+
+
 def to_summary(detail: ListingDetail) -> ListingSummary:
-    """The same listing as a search page would show it."""
-    return ListingSummary(**{k: getattr(detail, k) for k in ListingSummary.model_fields})
+    """The same listing as a search page would show it: without what only its own page shows."""
+    shown = {k: getattr(detail, k) for k in ListingSummary.model_fields if k not in PAGE_ONLY}
+    return ListingSummary(**shown)
 
 
 def load_fixture(path: Path) -> ListingFixture:

@@ -2,12 +2,16 @@
 # Starts the app. Used by hand and by launchd (deploy/dealfinder.plist.template).
 #
 # The Telegram token (macOS Keychain) and the Claude key (AWS Secrets Manager) go straight into
-# the memory of the app's process: never into a file, a log, or a process argument.
+# the memory of the app's process, through a pipe: never into a file, a log, a process argument or
+# an environment, which `ps` can show.
 # Exit codes: see src/dealfinder/ops/cli.py.
 
 set +xva                                  # no tracing, even if started with `bash -x`
 set -u
-unset BASH_ENV TELEGRAM_BOT_TOKEN ANTHROPIC_API_KEY DEALFINDER_NO_KEY_REASON
+unset BASH_ENV TELEGRAM_BOT_TOKEN DEALFINDER_NO_KEY_REASON DEALFINDER_KEY_FD
+unset token key problem                   # an exported one would pass our value to every child
+# All of them, above all ANTHROPIC_BASE_URL: it would send the key to another host.
+for name in ${!ANTHROPIC_*}; do unset "$name"; done
 ulimit -c 0                               # no core dumps: they would hold the keys
 umask 077
 # launchd starts with a bare PATH. Homebrew on Apple silicon, then Intel and Amazon's installer.
@@ -32,6 +36,8 @@ give_up() {
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)" || exit 1
 cd "$repo" || exit 1
+# shellcheck source=scripts/claude-key.sh
+. "$repo/scripts/claude-key.sh" || exit 1
 python="$repo/.venv/bin/python"
 export DEALFINDER_CONFIG="${DEALFINDER_CONFIG:-$repo/config.local.toml}"
 
@@ -51,7 +57,7 @@ case $? in
     75) exit 75 ;;
     *) exit 1 ;;
 esac
-{ read -r account; read -r service; read -r region; read -r secret_id; } <<<"$places"
+{ read -r account; read -r service; read -r region; read -r secret_id; } < <(printf '%s\n' "$places")
 
 # --- Telegram token: required ---
 tries=0
@@ -76,46 +82,12 @@ case "$token" in
 esac
 
 # --- Claude key: without it the app runs on text filters and tells the owner ---
-# AWS's own error text is never logged: it can name the secret.
-key=""
-problem=""
-reason=""
-load_key() {
-    key="$(aws secretsmanager get-secret-value --region "$region" --secret-id "$secret_id" \
-        --query SecretString --output text --no-cli-pager \
-        --cli-connect-timeout 10 --cli-read-timeout 20 2>/dev/null </dev/null)" && return 0
-    key=""
-    # Ask again for the reason only; this call returns no key.
-    problem="$(aws sts get-caller-identity --region "$region" --no-cli-pager \
-        --cli-connect-timeout 10 --cli-read-timeout 20 2>&1 >/dev/null </dev/null)"
-    return 1
-}
-if ! command -v aws >/dev/null; then
-    reason=no_cli
-else
-    tries=0
-    until load_key; do
-        case "$problem" in
-            "") reason=refused; break ;;  # the login works, so it is the entry or the rights
-            *onnect* | *imeout* | *"timed out"* | *resolve*) reason=network ;;
-            *) reason=login; break ;;
-        esac
-        tries=$((tries + 1))              # just after login or waking the network may be down
-        [ "$tries" -ge 10 ] && break
-        sleep 30
-    done
-fi
-if [ -n "$key" ]; then
-    reason=""
-    case "$key" in
-        *[[:space:]]*) key=""; reason=refused ;;
-        sk-ant-?*) ;;
-        *) key=""; reason=refused ;;
-    esac
-fi
-
+load_claude_key "$region" "$secret_id" 10
 [ -n "$reason" ] && say "No Claude key ($reason): text filters only"
-[ -n "$key" ] && export ANTHROPIC_API_KEY="$key"
-export TELEGRAM_BOT_TOKEN="$token" DEALFINDER_NO_KEY_REASON="$reason"
-unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+
+# printf is part of bash, so the keys are in no argument, and <( ) is a pipe, not a file. (A
+# here-document would be a file in old versions of bash.)
+exec 3< <(printf '%s\n%s\n' "$token" "$key")
+export DEALFINDER_KEY_FD=3 DEALFINDER_NO_KEY_REASON="$reason"
+unset token key AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
 exec "$python" -m dealfinder

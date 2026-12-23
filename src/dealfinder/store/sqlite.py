@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from contracts.errors import NotFound
+from contracts.errors import NotFound, StaleWatch
 from contracts.interfaces import Clock
 from contracts.models import (
     Alert,
@@ -18,15 +18,17 @@ from contracts.models import (
     ListingDetail,
     ListingRecord,
     Model,
-    ModelSettings,
     PriceKind,
     PurgeReport,
+    RereadEntry,
     SoldSample,
     StoredListing,
     UsualPrice,
-    WatchEntry,
+    Watch,
+    WatchSpec,
+    WatchState,
 )
-from dealfinder.store.database import scrub, transaction
+from dealfinder.store.database import scrub, transaction, translated_errors
 
 SOLD_RETENTION = timedelta(days=90)
 
@@ -54,6 +56,34 @@ def _alert(row: sqlite3.Row) -> Alert:
     )
 
 
+_NUMBER = "CAST(substr(watch_id, 2) AS INTEGER)"  # w10 comes after w9
+
+
+def _spec_json(spec: WatchSpec) -> str:
+    """ValueError for a spec that could not be read back (model_copy does not validate): one such
+    row would take all watches down."""
+    text = spec.model_dump_json()
+    WatchSpec.model_validate_json(text)
+    return text
+
+
+def _watch(row: sqlite3.Row) -> Watch:
+    fields = dict(row)
+    spec = WatchSpec.model_validate_json(fields.pop("spec_json"))
+    return Watch(spec=spec, **fields)
+
+
+def _find_watch(db: sqlite3.Connection, watch_id: str) -> Watch | None:
+    row = db.execute("SELECT * FROM watches WHERE watch_id = ?", (watch_id,)).fetchone()
+    return None if row is None else _watch(row)
+
+
+def _changed(db: sqlite3.Connection, watch_id: str) -> Watch:
+    """Ends every change to a watch, in its transaction: Targets sees nothing without this."""
+    db.execute("UPDATE watches_revision SET revision = revision + 1")
+    return _watch(db.execute("SELECT * FROM watches WHERE watch_id = ?", (watch_id,)).fetchone())
+
+
 class SqliteStore:
     def __init__(self, db: sqlite3.Connection, clock: Clock, retention_days: int) -> None:
         self._db = db
@@ -73,7 +103,7 @@ class SqliteStore:
     ) -> ListingRecord:
         record = ListingRecord(
             listing_id=detail.listing_id,
-            pack_id=filter_result.pack_id,
+            watch_id=filter_result.watch_id,
             seller_hash=detail.seller_hash,
             title=detail.title,
             first_photo_hash=first_photo_hash,
@@ -83,28 +113,36 @@ class SqliteStore:
         )
         with transaction(self._db) as db:
             row = db.execute(
-                """INSERT INTO listings VALUES (:listing_id, :pack_id, :seller_hash, :title,
+                """INSERT INTO listings VALUES (:listing_id, :watch_id, :seller_hash, :title,
                     :first_photo_hash, :last_total_jpy, :listed_at, :first_seen_at, NULL, NULL)
-                ON CONFLICT (listing_id) DO UPDATE SET
-                    pack_id = excluded.pack_id, seller_hash = excluded.seller_hash,
-                    title = excluded.title, first_photo_hash = excluded.first_photo_hash,
+                ON CONFLICT (listing_id, watch_id) DO UPDATE SET
+                    seller_hash = excluded.seller_hash, title = excluded.title,
+                    first_photo_hash = excluded.first_photo_hash,
                     last_total_jpy = excluded.last_total_jpy, listed_at = excluded.listed_at
                 RETURNING *""",
                 _params(record),
             ).fetchall()[0]
             db.execute(
-                """INSERT INTO listing_content VALUES (?, ?, ?)
-                ON CONFLICT (listing_id) DO UPDATE SET
+                """INSERT INTO listing_content VALUES (?, ?, ?, ?)
+                ON CONFLICT (listing_id, watch_id) DO UPDATE SET
                     detail_json = excluded.detail_json,
                     filter_result_json = excluded.filter_result_json""",
-                (detail.listing_id, detail.model_dump_json(), filter_result.model_dump_json()),
+                (
+                    detail.listing_id,
+                    filter_result.watch_id,
+                    detail.model_dump_json(),
+                    filter_result.model_dump_json(),
+                ),
             )
             return ListingRecord(**dict(row))
 
-    def get_record(self, listing_id: str) -> ListingRecord | None:
+    def get_record(self, listing_id: str, watch_id: str) -> ListingRecord | None:
         with transaction(self._db) as db:
-            row = db.execute("SELECT * FROM listings WHERE listing_id = ?", (listing_id,))
-            return next((ListingRecord(**dict(r)) for r in row.fetchall()), None)
+            row = db.execute(
+                "SELECT * FROM listings WHERE listing_id = ? AND watch_id = ?",
+                (listing_id, watch_id),
+            ).fetchone()
+            return None if row is None else ListingRecord(**dict(row))
 
     def records_by_seller(self, seller_hash: str) -> list[ListingRecord]:
         with transaction(self._db) as db:
@@ -117,28 +155,30 @@ class SqliteStore:
     def save_result(self, result: JudgeResult) -> None:
         with transaction(self._db) as db:
             db.execute(
-                """INSERT INTO judge_results VALUES (?, ?, ?, ?)
-                ON CONFLICT (listing_id, stage) DO UPDATE SET
+                """INSERT INTO judge_results VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (listing_id, watch_id, stage) DO UPDATE SET
                     result_json = excluded.result_json, judged_at = excluded.judged_at""",
                 (
                     result.listing_id,
+                    result.watch_id,
                     result.stage,
                     result.model_dump_json(),
                     _text(result.judged_at),
                 ),
             )
 
-    def get_stored(self, listing_id: str) -> StoredListing | None:
+    def get_stored(self, listing_id: str, watch_id: str) -> StoredListing | None:
         with transaction(self._db) as db:
             content = db.execute(
-                "SELECT * FROM listing_content WHERE listing_id = ?", (listing_id,)
+                "SELECT * FROM listing_content WHERE listing_id = ? AND watch_id = ?",
+                (listing_id, watch_id),
             ).fetchone()
             if content is None:
                 return None
             results = db.execute(
-                "SELECT result_json FROM judge_results WHERE listing_id = ?"
+                "SELECT result_json FROM judge_results WHERE listing_id = ? AND watch_id = ?"
                 " ORDER BY judged_at, stage",
-                (listing_id,),
+                (listing_id, watch_id),
             )
             return StoredListing(
                 detail=ListingDetail.model_validate_json(content["detail_json"]),
@@ -146,39 +186,76 @@ class SqliteStore:
                 results=tuple(JudgeResult.model_validate_json(r["result_json"]) for r in results),
             )
 
-    # re-read list
-    def put_watch(self, entry: WatchEntry, limit: int) -> None:
+    def unalerted(self, watch_id: str) -> list[str]:
+        with transaction(self._db) as db:
+            rows = db.execute(
+                """SELECT listing_id FROM listings AS l WHERE watch_id = ? AND alerted_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM alerts AS a
+                    WHERE a.listing_id = l.listing_id AND a.watch_id = l.watch_id)
+                AND NOT EXISTS (SELECT 1 FROM rereads AS r
+                    WHERE r.listing_id = l.listing_id AND r.watch_id = l.watch_id)
+                ORDER BY first_seen_at DESC, rowid""",
+                (watch_id,),
+            )
+            return [r["listing_id"] for r in rows]
+
+    def forget(self, listing_id: str, watch_id: str) -> None:
         with transaction(self._db) as db:
             db.execute(
-                """INSERT INTO watchlist VALUES
-                    (:listing_id, :model_id, :last_total_jpy, :added_at, :next_read_at)
-                ON CONFLICT (listing_id) DO UPDATE SET
+                """DELETE FROM listings AS l
+                WHERE listing_id = ? AND watch_id = ? AND alerted_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM alerts AS a
+                    WHERE a.listing_id = l.listing_id AND a.watch_id = l.watch_id)
+                AND NOT EXISTS (SELECT 1 FROM rereads AS r
+                    WHERE r.listing_id = l.listing_id AND r.watch_id = l.watch_id)""",
+                (listing_id, watch_id),
+            )
+
+    # re-read list
+    def put_reread(self, entry: RereadEntry, limit: int) -> None:
+        with transaction(self._db) as db:
+            db.execute(
+                """INSERT INTO rereads VALUES (:listing_id, :watch_id, :model_id,
+                    :last_total_jpy, :added_at, :next_read_at)
+                ON CONFLICT (listing_id, watch_id) DO UPDATE SET
                     model_id = excluded.model_id, last_total_jpy = excluded.last_total_jpy,
                     added_at = excluded.added_at, next_read_at = excluded.next_read_at""",
                 _params(entry),
             )
-            db.execute(
-                """DELETE FROM watchlist WHERE rowid IN (
-                    SELECT rowid FROM watchlist ORDER BY added_at DESC, rowid DESC
-                    LIMIT -1 OFFSET ?)""",
-                (limit,),
-            )
+            count = db.execute("SELECT count(*) FROM rereads").fetchone()[0]
+            for _ in range(count - limit):  # normally one at most
+                db.execute(
+                    """DELETE FROM rereads WHERE rowid = (
+                        SELECT rowid FROM rereads WHERE watch_id = (
+                            SELECT watch_id FROM rereads GROUP BY watch_id
+                            ORDER BY count(*) DESC, min(rowid) LIMIT 1)
+                        ORDER BY added_at, rowid LIMIT 1)"""
+                )
 
-    def due_watches(self, now: datetime) -> list[WatchEntry]:
+    def due_rereads(self, now: datetime) -> list[RereadEntry]:
         with transaction(self._db) as db:
             rows = db.execute(
-                "SELECT * FROM watchlist WHERE next_read_at <= ? ORDER BY next_read_at, rowid",
+                "SELECT * FROM rereads WHERE next_read_at <= ? ORDER BY next_read_at, rowid",
                 (_text(now),),
             )
-            return [WatchEntry(**dict(r)) for r in rows]
+            return [RereadEntry(**dict(r)) for r in rows]
 
-    def remove_watch(self, listing_id: str) -> None:
+    def reread_entries(self, watch_id: str) -> list[RereadEntry]:
         with transaction(self._db) as db:
-            db.execute("DELETE FROM watchlist WHERE listing_id = ?", (listing_id,))
+            rows = db.execute(
+                "SELECT * FROM rereads WHERE watch_id = ? ORDER BY added_at, rowid", (watch_id,)
+            )
+            return [RereadEntry(**dict(r)) for r in rows]
 
-    def watch_count(self) -> int:
+    def remove_reread(self, listing_id: str, watch_id: str) -> None:
         with transaction(self._db) as db:
-            return int(db.execute("SELECT count(*) FROM watchlist").fetchone()[0])
+            db.execute(
+                "DELETE FROM rereads WHERE listing_id = ? AND watch_id = ?", (listing_id, watch_id)
+            )
+
+    def reread_count(self) -> int:
+        with transaction(self._db) as db:
+            return int(db.execute("SELECT count(*) FROM rereads").fetchone()[0])
 
     # prices
     def add_sold(self, samples: Sequence[SoldSample]) -> int:
@@ -186,7 +263,7 @@ class SqliteStore:
             before = db.total_changes
             db.executemany(
                 """INSERT INTO sold_samples VALUES
-                    (:listing_id, :model_id, :kind, :total_jpy, :sold_at)
+                    (:listing_id, :model_id, :kind, :total_jpy, :seen_sold_at)
                 ON CONFLICT (listing_id, model_id) DO NOTHING""",
                 [_params(s) for s in samples],
             )
@@ -195,8 +272,8 @@ class SqliteStore:
     def sold_since(self, model_id: str, kind: PriceKind, since: datetime) -> list[SoldSample]:
         with transaction(self._db) as db:
             rows = db.execute(
-                """SELECT * FROM sold_samples WHERE model_id = ? AND kind = ? AND sold_at >= ?
-                ORDER BY sold_at DESC, rowid""",
+                """SELECT * FROM sold_samples WHERE model_id = ? AND kind = ? AND seen_sold_at >= ?
+                ORDER BY seen_sold_at DESC, rowid""",
                 (model_id, kind, _text(since)),
             )
             return [SoldSample(**dict(r)) for r in rows]
@@ -218,19 +295,28 @@ class SqliteStore:
 
     # alerts
     def create_alert(self, draft: AlertDraft) -> Alert:
+        """The search for an earlier alert ignores the watch: two watches that find one listing
+        must not both alert."""
         with transaction(self._db) as db:
+            if not db.execute(
+                "SELECT 1 FROM listings WHERE listing_id = ? AND watch_id = ?",
+                (draft.listing_id, draft.watch_id),
+            ).fetchone():
+                raise NotFound(f"listing {draft.listing_id} for watch {draft.watch_id}")
             row = db.execute(
-                """SELECT * FROM alerts
-                WHERE listing_id = ? AND (state != 'sent' OR total_jpy <= ?)
+                """SELECT * FROM alerts WHERE listing_id = ?
+                AND (state = 'pending' OR (state IN ('sending', 'sent') AND total_jpy <= ?))
                 ORDER BY alert_id LIMIT 1""",
                 (draft.listing_id, draft.decision.total_jpy),
             ).fetchone()
             if row is None:
                 row = db.execute(
-                    """INSERT INTO alerts (listing_id, model_id, total_jpy, draft_json, created_at)
-                    VALUES (?, ?, ?, ?, ?) RETURNING *""",
+                    """INSERT INTO alerts
+                        (listing_id, watch_id, model_id, total_jpy, draft_json, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?) RETURNING *""",
                     (
                         draft.listing_id,
+                        draft.watch_id,
                         draft.model_id,
                         draft.decision.total_jpy,
                         draft.model_dump_json(),
@@ -249,8 +335,19 @@ class SqliteStore:
 
     def mark_pending(self, alert_id: int) -> None:
         with transaction(self._db) as db:
-            _expect(db, alert_id, AlertState.SENDING)
-            db.execute("UPDATE alerts SET state = 'pending' WHERE alert_id = ?", (alert_id,))
+            alert = _expect(db, alert_id, AlertState.SENDING)
+            # A cheaper alert may have been made meanwhile. It replaces this one: only one can wait.
+            replaced = db.execute(
+                "SELECT 1 FROM alerts WHERE listing_id = ? AND state = 'pending'",
+                (alert["listing_id"],),
+            ).fetchone()
+            state = AlertState.CANCELLED if replaced else AlertState.PENDING
+            db.execute("UPDATE alerts SET state = ? WHERE alert_id = ?", (state, alert_id))
+
+    def cancel_alert(self, alert_id: int) -> None:
+        with transaction(self._db) as db:
+            _expect(db, alert_id, AlertState.PENDING)
+            db.execute("UPDATE alerts SET state = 'cancelled' WHERE alert_id = ?", (alert_id,))
 
     def mark_sent(self, alert_id: int, message_id: int, at: datetime) -> None:
         with transaction(self._db) as db:
@@ -260,8 +357,9 @@ class SqliteStore:
                 (message_id, _text(at), alert_id),
             )
             db.execute(
-                "UPDATE listings SET alerted_total_jpy = ?, alerted_at = ? WHERE listing_id = ?",
-                (alert["total_jpy"], _text(at), alert["listing_id"]),
+                """UPDATE listings SET alerted_total_jpy = ?, alerted_at = ?
+                WHERE listing_id = ? AND watch_id = ?""",
+                (alert["total_jpy"], _text(at), alert["listing_id"], alert["watch_id"]),
             )
 
     def get_alert(self, alert_id: int) -> Alert | None:
@@ -300,11 +398,19 @@ class SqliteStore:
                 (alert_id, "mute" if mute else "rating", kind, _text(at)),
             )
             if mute:
-                db.execute(
-                    """INSERT INTO model_settings (model_id, muted) VALUES (?, 1)
-                    ON CONFLICT (model_id) DO UPDATE SET muted = 1""",
-                    (alert["model_id"],),
-                )
+                self._mute(db, alert["watch_id"], alert["model_id"])
+
+    def _mute(self, db: sqlite3.Connection, watch_id: str, model_id: str) -> None:
+        watch = _find_watch(db, watch_id)
+        if watch is None:
+            return
+        spec = watch.spec
+        if spec.pack_id is None:
+            if watch.state is WatchState.ACTIVE:  # a deleted watch must not come back as paused
+                self._set_state(db, watch, WatchState.PAUSED)
+        elif model_id not in spec.muted_models:
+            muted = (*spec.muted_models, model_id)
+            self._set_spec(db, watch, spec.model_copy(update={"muted_models": muted}))
 
     def feedback_for(self, alert_id: int) -> list[Feedback]:
         with transaction(self._db) as db:
@@ -317,31 +423,17 @@ class SqliteStore:
     # settings
     def global_settings(self) -> GlobalSettings:
         with transaction(self._db) as db:
-            row = db.execute(
-                "SELECT junk_on, modded_on, paused, blocked_reason FROM global_settings"
-            ).fetchone()
-            return GlobalSettings(**dict(row))
+            row = dict(db.execute("SELECT * FROM global_settings").fetchone())
+            del row["id"]
+            return GlobalSettings(**row)
 
     def save_global_settings(self, settings: GlobalSettings) -> None:
         with transaction(self._db) as db:
             db.execute(
                 """UPDATE global_settings SET junk_on = :junk_on, modded_on = :modded_on,
-                    paused = :paused, blocked_reason = :blocked_reason""",
-                _params(settings),
-            )
-
-    def model_settings(self, model_id: str) -> ModelSettings:
-        with transaction(self._db) as db:
-            row = db.execute(
-                "SELECT * FROM model_settings WHERE model_id = ?", (model_id,)
-            ).fetchone()
-            return ModelSettings(model_id=model_id) if row is None else ModelSettings(**dict(row))
-
-    def save_model_settings(self, settings: ModelSettings) -> None:
-        with transaction(self._db) as db:
-            db.execute(
-                """INSERT OR REPLACE INTO model_settings VALUES
-                    (:model_id, :muted, :max_normal_jpy, :max_junk_jpy)""",
+                    paused = :paused, blocked_reason = :blocked_reason,
+                    quiet_start_hour_jst = :quiet_start_hour_jst,
+                    quiet_end_hour_jst = :quiet_end_hour_jst, poll_minutes = :poll_minutes""",
                 _params(settings),
             )
 
@@ -354,6 +446,68 @@ class SqliteStore:
         with transaction(self._db) as db:
             db.execute("INSERT OR REPLACE INTO app_state VALUES (?, ?)", (key, value))
 
+    # the owner's watches
+    def watches(self) -> list[Watch]:
+        with transaction(self._db) as db:
+            rows = db.execute(f"SELECT * FROM watches ORDER BY {_NUMBER}")  # noqa: S608
+            return [_watch(r) for r in rows]
+
+    def add_watch(self, spec: WatchSpec) -> Watch:
+        now = self._clock.now()
+        with transaction(self._db) as db:
+            last = db.execute(f"SELECT coalesce(max({_NUMBER}), 0) FROM watches").fetchone()[0]  # noqa: S608
+            watch_id = f"w{last + 1}"
+            db.execute(
+                "INSERT INTO watches VALUES (?, 'active', ?, 1, ?, ?)",
+                (watch_id, _spec_json(spec), _text(now), _text(now)),
+            )
+            return _changed(db, watch_id)
+
+    def update_watch(self, watch_id: str, spec: WatchSpec, expected_revision: int) -> Watch:
+        with transaction(self._db) as db:
+            old = _find_watch(db, watch_id)
+            if old is None:
+                raise NotFound(f"watch {watch_id}")
+            if old.revision != expected_revision:
+                raise StaleWatch(
+                    f"watch {watch_id} is at revision {old.revision}, not {expected_revision}"
+                )
+            return old if spec == old.spec else self._set_spec(db, old, spec)
+
+    def set_watch_state(self, watch_id: str, state: WatchState) -> Watch:
+        with transaction(self._db) as db:
+            old = _find_watch(db, watch_id)
+            if old is None:
+                raise NotFound(f"watch {watch_id}")
+            return old if state is old.state else self._set_state(db, old, state)
+
+    def watches_revision(self) -> int:
+        with translated_errors():  # one read is a transaction by itself, and this one runs often
+            return int(self._db.execute("SELECT revision FROM watches_revision").fetchone()[0])
+
+    # These two run inside the caller's transaction.
+    def _set_spec(self, db: sqlite3.Connection, old: Watch, spec: WatchSpec) -> Watch:
+        watch_id = old.watch_id
+        db.execute(
+            """UPDATE watches SET spec_json = ?, revision = revision + 1, updated_at = ?
+            WHERE watch_id = ?""",
+            (_spec_json(spec), _text(self._clock.now()), watch_id),
+        )
+        if (spec.phrases, spec.pack_id) != (old.spec.phrases, old.spec.pack_id):
+            db.execute("DELETE FROM rereads WHERE watch_id = ?", (watch_id,))
+            db.execute("DELETE FROM sold_samples WHERE model_id = ?", (watch_id,))
+            db.execute("DELETE FROM usual_prices WHERE model_id = ?", (watch_id,))
+        return _changed(db, watch_id)
+
+    def _set_state(self, db: sqlite3.Connection, old: Watch, state: WatchState) -> Watch:
+        db.execute(
+            "UPDATE watches SET state = ?, updated_at = ? WHERE watch_id = ?",
+            (state, _text(self._clock.now()), old.watch_id),
+        )
+        if state is WatchState.DELETED:
+            db.execute("DELETE FROM rereads WHERE watch_id = ?", (old.watch_id,))
+        return _changed(db, old.watch_id)
+
     # retention
     def purge(self, now: datetime) -> PurgeReport:
         """Goes by the listing's age alone, not by whether its content is still there: a verdict
@@ -361,29 +515,36 @@ class SqliteStore:
         cutoff = (_text(now - self._retention),)
         with transaction(self._db) as db:
             stripped = db.execute(
-                """DELETE FROM listing_content WHERE listing_id IN
-                    (SELECT listing_id FROM listings WHERE first_seen_at < ?)""",
+                """DELETE FROM listing_content WHERE (listing_id, watch_id) IN
+                    (SELECT listing_id, watch_id FROM listings WHERE first_seen_at < ?)""",
                 cutoff,
             ).rowcount
             db.execute(
-                """DELETE FROM judge_results WHERE listing_id IN
-                    (SELECT listing_id FROM listings WHERE first_seen_at < ?)""",
+                """DELETE FROM judge_results WHERE (listing_id, watch_id) IN
+                    (SELECT listing_id, watch_id FROM listings WHERE first_seen_at < ?)""",
                 cutoff,
             )
             db.execute(
-                """DELETE FROM watchlist WHERE listing_id IN
-                    (SELECT listing_id FROM listings WHERE first_seen_at < ?)""",
+                """DELETE FROM rereads WHERE (listing_id, watch_id) IN
+                    (SELECT listing_id, watch_id FROM listings WHERE first_seen_at < ?)""",
                 cutoff,
             )
             db.execute(
+                # `mods` can hold the judge's words, which may quote the description. One neutral
+                # word in their place keeps the alert's heading.
                 """UPDATE alerts SET draft_json = json_set(
-                    draft_json, '$.photo_url', NULL, '$.decision.risks', json('[]'))
-                WHERE listing_id IN
-                    (SELECT listing_id FROM listings WHERE first_seen_at < ?)""",
+                    draft_json, '$.title', '', '$.photo_url', NULL, '$.decision.risks', json('[]'),
+                    '$.decision.classification.mods', json(iif(json_array_length(
+                        draft_json, '$.decision.classification.mods') > 0, '["altered"]', '[]')))
+                WHERE (listing_id, watch_id) IN
+                    (SELECT listing_id, watch_id FROM listings WHERE first_seen_at < ?)""",
                 cutoff,
+            )
+            db.execute(  # some titles name a buyer
+                "UPDATE listings SET title = '' WHERE first_seen_at < ? AND title != ''", cutoff
             )
             sold = db.execute(
-                "DELETE FROM sold_samples WHERE sold_at < ?", (_text(now - SOLD_RETENTION),)
+                "DELETE FROM sold_samples WHERE seen_sold_at < ?", (_text(now - SOLD_RETENTION),)
             ).rowcount
         scrub(self._db)
         return PurgeReport(listings_stripped=stripped, sold_samples_deleted=sold)

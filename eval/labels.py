@@ -1,7 +1,7 @@
-"""Merge the two label files of each pack with the owner's answers.
+"""Merge the two label files of each group with the owner's answers.
 
-    labels/<pack>-a.jsonl, labels/<pack>-b.jsonl    the labellers, one `Label` per line
-    labels/owner/answers.jsonl                      the owner, for all packs together
+    labels/<group>-a.jsonl, labels/<group>-b.jsonl  the labellers, one `Label` per line
+    labels/owner/answers.jsonl                      the owner, for all groups together
 
 An answer is a full `Label`, or the short form {"fixture_id": "...", "take": "a"}. It wins even
 where the labellers agree, so the owner's spot check can correct them.
@@ -32,7 +32,7 @@ class _Take(Model):
 @dataclass(frozen=True)
 class Truth:
     fixture_id: str
-    pack_id: str
+    group: str
     label: LabelKind | None  # None: the labellers disagree and the owner has not settled it
     bad_kind: BadKind | None = None
     model_id: str | None = None
@@ -75,12 +75,12 @@ def load_answers(path: Path) -> dict[str, Label | _Take]:
     return answers
 
 
-def _agreed_truth(pack_id: str, a: Label, b: Label) -> Truth:
+def _agreed_truth(group: str, a: Label, b: Label) -> Truth:
     if a.label is not b.label:
-        return Truth(a.fixture_id, pack_id, None)
+        return Truth(a.fixture_id, group, None)
     return Truth(
         a.fixture_id,
-        pack_id,
+        group,
         a.label,
         a.bad_kind if a.bad_kind is b.bad_kind else None,
         a.model_id if a.model_id == b.model_id else None,
@@ -93,14 +93,14 @@ def merge(labels_dir: Path, fixtures: Mapping[str, ListingFixture]) -> Merged:
     still_open: list[Disagreement] = []
     half: list[str] = []
     agreed = 0
-    for pack_id in sorted({p.stem.rpartition("-")[0] for p in labels_dir.glob("*-[ab].jsonl")}):
+    for group in sorted({p.stem.rpartition("-")[0] for p in labels_dir.glob("*-[ab].jsonl")}):
         sides = []
         for side in "ab":
-            path = labels_dir / f"{pack_id}-{side}.jsonl"
+            path = labels_dir / f"{group}-{side}.jsonl"
             labels = {x.fixture_id: x for x in load_labels(path)} if path.is_file() else {}
             for fixture_id in labels:
-                if fixture_id not in fixtures or fixtures[fixture_id].pack_id != pack_id:
-                    raise PackError(f"{path}: {fixture_id} is not a listing of {pack_id}")
+                if fixture_id not in fixtures or fixtures[fixture_id].group != group:
+                    raise PackError(f"{path}: {fixture_id} is not a listing of {group}")
             sides.append(labels)
         first, second = sides
         half += sorted(first.keys() ^ second.keys())
@@ -115,7 +115,7 @@ def merge(labels_dir: Path, fixtures: Mapping[str, ListingFixture]) -> Merged:
                 a = b = answer
             elif not same:
                 still_open.append(Disagreement(a, b))
-            truths[fixture_id] = _agreed_truth(pack_id, a, b)
+            truths[fixture_id] = _agreed_truth(group, a, b)
     if unused := sorted(answers.keys() - set(half)):
         raise PackError(f"owner's answers for listings without labels: {', '.join(unused)}")
     still_open.sort(key=lambda d: (not d.blocks, d.a.fixture_id))

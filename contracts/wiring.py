@@ -10,7 +10,14 @@ from typing import Protocol
 
 from pydantic import SecretBytes, SecretStr
 
-from contracts.config import AIConfig, Config, PaceConfig, StorageConfig, TelegramConfig
+from contracts.config import (
+    AIConfig,
+    Config,
+    DealConfig,
+    PaceConfig,
+    StorageConfig,
+    TelegramConfig,
+)
 from contracts.interfaces import (
     Clock,
     Deduper,
@@ -95,6 +102,7 @@ class CreateTelegram(Protocol):
         targets: Targets,
         watch_parser: WatchParser | None,
         pace: PaceConfig,
+        deal: DealConfig,
         clock: Clock,
     ) -> TelegramBot: ...
 

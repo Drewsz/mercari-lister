@@ -13,6 +13,7 @@ from contracts.wiring import (
     CreateSource,
     CreateStore,
     CreateTelegram,
+    CreateWatchParser,
 )
 
 
@@ -26,6 +27,7 @@ class Factories:
     ledger: CreateLedger
     paid_ai: CreatePaidAI
     judge: CreateJudge
+    watch_parser: CreateWatchParser
     telegram: CreateTelegram
     pipeline: CreatePipeline
 
@@ -34,7 +36,12 @@ def real_factories() -> Factories:
     """Imported here, not at the top, so that the start script's quick check stays quick."""
     from dealfinder.dedup import create_deduper
     from dealfinder.filters import create_filter
-    from dealfinder.judge import create_judge, create_ledger, create_paid_ai
+    from dealfinder.judge import (
+        create_judge,
+        create_ledger,
+        create_paid_ai,
+        create_watch_parser,
+    )
     from dealfinder.pipeline import create_pipeline
     from dealfinder.pricing import create_pricing
     from dealfinder.source_mercari import create_source
@@ -50,6 +57,7 @@ def real_factories() -> Factories:
         ledger=create_ledger,
         paid_ai=create_paid_ai,
         judge=create_judge,
+        watch_parser=create_watch_parser,
         telegram=create_telegram,
         pipeline=create_pipeline,
     )

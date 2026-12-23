@@ -1,6 +1,5 @@
 """One listing in, one checked verdict out."""
 
-import logging
 from collections.abc import Sequence
 
 from pydantic import ValidationError
@@ -14,26 +13,25 @@ from contracts.models import (
     JudgeResult,
     JudgeVerdict,
     ListingDetail,
+    MustHaves,
     Photo,
     ReadStage,
 )
-from contracts.packs import Pack
+from contracts.packs import Target
 from contracts.verdict import VERDICT_JSON_SCHEMA
-from contracts.wiring import Packs
+from contracts.watches import Targets
 
 from . import prompt
 
-log = logging.getLogger(__name__)
-
 MAX_PHRASES = 8
 MAX_PHRASE_CHARS = 160
-PHRASE_FIELDS = ("damage", "missing_parts", "fake_signs", "mods", "reasons")
+PHRASE_FIELDS = ("damage", "missing_parts", "fake_signs", "alterations", "unmet", "reasons")
 
 
 class ClaudeJudge:
-    def __init__(self, paid_ai: PaidAI, packs: Packs, ai: AIConfig, clock: Clock) -> None:
+    def __init__(self, paid_ai: PaidAI, targets: Targets, ai: AIConfig, clock: Clock) -> None:
         self._paid_ai = paid_ai
-        self._packs = packs
+        self._targets = targets
         self._reads = {ReadStage.FIRST: ai.first_read, ReadStage.SECOND: ai.second_read}
         self._clock = clock
 
@@ -44,9 +42,7 @@ class ClaudeJudge:
         photos: Sequence[Photo],
         stage: ReadStage,
     ) -> JudgeResult:
-        pack = self._packs.get(filter_result.pack_id)
-        if pack is None:
-            raise ValueError(f"no pack {filter_result.pack_id}")
+        target = self._targets[filter_result.watch_id]
         read = self._reads[stage]
         shown = tuple(photos[: read.max_photos])
         response = await self._paid_ai.complete(
@@ -55,21 +51,24 @@ class ClaudeJudge:
                 ai_model=read.model,
                 system=prompt.SYSTEM,
                 trusted_text=prompt.reference_notes(
-                    pack, listing, filter_result, stage, len(shown)
+                    target, listing, filter_result, stage, len(shown)
                 ),
                 untrusted_text=prompt.seller_text(listing),
                 photos=shown,
                 json_schema=VERDICT_JSON_SCHEMA,
                 max_output_tokens=read.max_output_tokens,
+                effort=read.effort,
                 listing_id=listing.listing_id,
             )
         )
-        verdict, wrong = _verdict(response.data, pack)
+        verdict, wrong = _verdict(response.data, target)
         if verdict is None:
             raise AIBadResponse(f"the answer breaks the schema: {wrong}")
-        log.info("judged %s, %s, prompt %s", listing.listing_id, stage, prompt.PROMPT_VERSION)
         return JudgeResult(
             listing_id=listing.listing_id,
+            watch_id=target.watch_id,
+            must_have=target.rules.must_have,
+            prompt_version=prompt.PROMPT_VERSION,
             stage=stage,
             verdict=verdict,
             ai_model=response.ai_model,
@@ -78,7 +77,7 @@ class ClaudeJudge:
         )
 
 
-def _verdict(data: dict[str, object], pack: Pack) -> tuple[JudgeVerdict | None, str]:
+def _verdict(data: dict[str, object], target: Target) -> tuple[JudgeVerdict | None, str]:
     # Haiku 5.5 may change the capitals of enum values. All ours, and all model ids, are lower case.
     lowered = {k: v.strip().lower() if isinstance(v, str) else v for k, v in data.items()}
     try:
@@ -91,6 +90,10 @@ def _verdict(data: dict[str, object], pack: Pack) -> tuple[JudgeVerdict | None, 
         name: tuple(p[:MAX_PHRASE_CHARS] for p in getattr(verdict, name)[:MAX_PHRASES])
         for name in PHRASE_FIELDS
     }
-    if verdict.model_id is not None and pack.model(verdict.model_id) is None:
+    if verdict.model_id is not None and target.model(verdict.model_id) is None:
         changes["model_id"] = None
+    if not target.rules.must_have:
+        changes |= {"must_haves": MustHaves.NONE_ASKED, "unmet": ()}
+    elif verdict.must_haves is MustHaves.MET and verdict.unmet:  # contradicts itself
+        changes["must_haves"] = MustHaves.UNCLEAR
     return verdict.model_copy(update=changes), ""

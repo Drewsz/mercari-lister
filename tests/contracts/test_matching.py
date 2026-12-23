@@ -3,8 +3,9 @@
 import pytest
 
 from contracts.matching import check_names, filter_listing, match_text, plain_target
-from contracts.models import DropReason, SaleFormat
+from contracts.models import DropReason, SaleFormat, WatchSpec
 from contracts.packs import Pack, Target, Words
+from contracts.watches import make_target
 from fakes import fake_packs, invented_fixtures
 
 
@@ -146,3 +147,13 @@ def test_check_names() -> None:
     assert check_names(pack("psp", exceptions=("関係ない",)))
     clash = fake_packs()["psp"].model_copy(update={"other_names": ("psp 3000",)})
     assert check_names(clash)
+
+
+def test_a_watch_for_a_box_is_not_dropped_by_the_common_words() -> None:
+    def skipped(phrase: str, title: str) -> bool:
+        target = make_target("w1", WatchSpec(name="x", phrases=(phrase,)), None)
+        return bool(match_text(target, title).skip)
+
+    assert not skipped("Leica M6 箱のみ", "Leica M6 箱のみ 美品")
+    assert skipped("Leica M6", "Leica M6 箱のみ 美品")
+    assert skipped("Leica M6 箱のみ", "Leica M6 説明書のみ")

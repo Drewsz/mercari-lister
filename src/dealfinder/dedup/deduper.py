@@ -21,30 +21,38 @@ class StoreDeduper:
         self._store = store
         self._deal = config.deal
 
-    def is_seen(self, listing_id: str) -> bool:
-        return self._store.get_record(listing_id) is not None
+    def is_seen(self, listing_id: str, watch_id: str) -> bool:
+        return self._store.get_record(listing_id, watch_id) is not None
 
     def photo_hash(self, photo: Photo) -> str:
         return hash_photo(photo.content)
 
     def check(
-        self, listing: ListingDetail, first_photo_hash: str | None, total_jpy: int
+        self, listing: ListingDetail, watch_id: str, first_photo_hash: str | None, total_jpy: int
     ) -> DedupResult:
-        if self.is_seen(listing.listing_id):
+        if self.is_seen(listing.listing_id, watch_id):
             return DedupResult(status=DedupStatus.SEEN)
-        title = normalise_title(listing.title)
+        # Alerts for any watch count. Lowest total first, so the first match is the one to compare.
         alerted = sorted(
-            (r.alerted_total_jpy, r.listing_id, r)
-            for r in self._store.records_by_seller(listing.seller_hash)
-            if r.alerted_total_jpy is not None
+            (
+                (r.alerted_total_jpy, r)
+                for r in self._store.records_by_seller(listing.seller_hash)
+                if r.alerted_total_jpy is not None
+            ),
+            key=lambda found: (found[0], found[1].listing_id),
         )
-        # Lowest total first, so the first match is the one to compare with.
-        for lowest, match, record in alerted:
-            same_title = title and normalise_title(record.title) == title
-            if same_title or same_photo(record.first_photo_hash, first_photo_hash):
+        title = normalise_title(listing.title)
+        for lowest, r in alerted:
+            same_title = title and normalise_title(r.title) == title
+            if r.listing_id == listing.listing_id or same_title:
                 cheaper = fell_enough(total_jpy, lowest, self._deal)
                 status = DedupStatus.RELIST_CHEAPER if cheaper else DedupStatus.RELIST
-                return DedupResult(status=status, matched_listing_id=match)
+                return DedupResult(status=status, matched_listing_id=r.listing_id)
+        for _, r in alerted:
+            if same_photo(r.first_photo_hash, first_photo_hash):
+                return DedupResult(
+                    status=DedupStatus.POSSIBLE_RELIST, matched_listing_id=r.listing_id
+                )
         return DedupResult(status=DedupStatus.NEW)
 
 

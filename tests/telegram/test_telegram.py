@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import httpx
 import pytest
@@ -21,17 +22,21 @@ from contracts.models import (
     DealDecision,
     DealReason,
     FilterResult,
-    ModKind,
     Outcome,
     Photo,
     PriceKind,
     Shipping,
     UsualPrice,
+    WatchSpec,
+    WatchState,
 )
+from contracts.watches import spec_from_words
 from dealfinder.telegram.bot import Bot
+from dealfinder.telegram.dialog import Dialog, Reply
 from dealfinder.telegram.text import CAPTION_LIMIT, length
 from dealfinder.telegram.transport import Api, RefusedHost
 from fakes import make_world
+from fakes.ai import FakeWatchParser
 from fakes.data import invented_fixtures
 from fakes.world import World
 
@@ -47,20 +52,36 @@ def ok(result: object) -> httpx.Response:
 
 def make_bot(w: World, handler: Handler) -> Bot:
     api = Api(SecretStr(TOKEN), httpx.MockTransport(handler))
-    return Bot(api, w.config.telegram, w.store, w.packs, w.config.pace, w.clock)
+    return bot_with(w, api)
 
 
-def make_alert(w: World, title: str = "GBA SP", risks: tuple[str, ...] = ()) -> Alert:
+def bot_with(w: World, api: Api) -> Bot:
+    return Bot(
+        api,
+        w.config.telegram,
+        w.store,
+        w.targets,
+        w.watch_parser,
+        w.config.pace,
+        w.config.deal,
+        w.clock,
+    )
+
+
+def make_alert(w: World, title: str = "WH-1000XM4", risks: tuple[str, ...] = ()) -> Alert:
     now = w.clock.now()
-    fixture = invented_fixtures()["good-gba-sp"]
+    watch_id = w.watch_ids["headphones"]
+    fixture = invented_fixtures()["good-headphones"]
     detail = fixture.listing
-    w.store.save_listing(detail, FilterResult(pack_id="gba-sp"), None, 4500)
+    w.store.save_listing(detail, FilterResult(watch_id=watch_id), None, 4500)
     usual = UsualPrice(
-        model_id="ags-001", kind=PriceKind.JUNK, median_jpy=9000, sample_count=14, computed_at=now
+        model_id="wh-1000xm4",
+        kind=PriceKind.JUNK,
+        median_jpy=9000,
+        sample_count=14,
+        computed_at=now,
     )
-    unit = Classification(
-        rejected=False, junk=True, mod_kinds=(ModKind.FIRMWARE,), unclear=True, bundle=True
-    )
+    unit = Classification(rejected=False, junk=True, mods=("battery",), unclear=True, bundle=True)
     decision = DealDecision(
         outcome=Outcome.ALERT,
         classification=unit,
@@ -73,12 +94,14 @@ def make_alert(w: World, title: str = "GBA SP", risks: tuple[str, ...] = ()) -> 
     )
     draft = AlertDraft(
         listing_id=detail.listing_id,
+        watch_id=watch_id,
+        watch_name=w.store.watches()[-2].spec.name,
         trigger=AlertTrigger.NEW_LISTING,
         title=title,
         url="https://example.invalid/item/m1",
         photo_url=None,
-        model_id="ags-001",
-        model_name="Game Boy Advance SP",
+        model_id="wh-1000xm4",
+        model_name="Test headphones",
         decision=decision,
         price_jpy=3500,
         shipping=Shipping.BUYER_PAYS,
@@ -113,7 +136,7 @@ async def run_updates(
         raise AssertionError
 
     api = Api(SecretStr(TOKEN), httpx.MockTransport(handler))
-    bot = Bot(api, w.config.telegram, w.store, w.packs, w.config.pace, w.clock)
+    bot = bot_with(w, api)
     task = asyncio.create_task(bot.run(w.pipeline))
     waiter = asyncio.create_task(done.wait())
     await asyncio.wait({task, waiter}, return_when=asyncio.FIRST_COMPLETED, timeout=5)
@@ -128,7 +151,13 @@ def message(w: World, number: int, text: str, user: int, chat: int) -> dict[str,
     date = int(w.clock.now().timestamp())
     return {
         "update_id": number,
-        "message": {"chat": {"id": chat}, "from": {"id": user}, "date": date, "text": text},
+        "message": {
+            "message_id": number,
+            "chat": {"id": chat},
+            "from": {"id": user},
+            "date": date,
+            "text": text,
+        },
     }
 
 
@@ -138,7 +167,7 @@ def press(number: int, data: str, user: int, chat: int) -> dict[str, object]:
         "callback_query": {
             "id": str(number),
             "from": {"id": user},
-            "message": {"chat": {"id": chat}, "date": 0},
+            "message": {"message_id": 7, "chat": {"id": chat}, "date": 0},
             "data": data,
         },
     }
@@ -186,17 +215,21 @@ async def test_others_are_ignored_in_silence_and_the_owner_is_served(tmp_path: P
     others = [(2002, 2002), (2002, OWNER), (OWNER, -3003)]
     updates = [message(w, i, "/pause", u, c) for i, (u, c) in enumerate(others)]
     updates += [press(10 + i, data, u, c) for i, (u, c) in enumerate(others)]
+    updates += [press(20 + i, f"w:p:{alert.watch_id}", u, c) for i, (u, c) in enumerate(others)]
+    updates += [message(w, 30 + i, "cameras", u, c) for i, (u, c) in enumerate(others)]
     assert await run_updates(w, updates) == []
     assert not w.store.global_settings().paused
-    assert not w.store.model_settings("ags-001").muted
+    assert w.targets.is_active(alert.watch_id)
+    assert not w.targets[alert.watch_id].rules.muted_models
+    assert w.watch_parser.texts == []  # a paid call
 
     calls = await run_updates(
-        w, [message(w, 20, "/pause", OWNER, OWNER), press(21, data, OWNER, OWNER)]
+        w, [message(w, 40, "/pause", OWNER, OWNER), press(41, data, OWNER, OWNER)]
     )
-    assert [method for method, _ in calls] == ["sendMessage", "answerCallbackQuery"]
+    assert [method for method, _ in calls] == ["sendMessage", "answerCallbackQuery", "sendMessage"]
     assert calls[0][1]["chat_id"] == OWNER
     assert w.store.global_settings().paused
-    assert w.store.model_settings("ags-001").muted
+    assert w.targets[alert.watch_id].rules.muted_models == ("wh-1000xm4",)
 
 
 async def test_an_old_pause_off_does_not_clear_a_block(tmp_path: Path) -> None:
@@ -209,6 +242,109 @@ async def test_an_old_pause_off_does_not_clear_a_block(tmp_path: Path) -> None:
     assert w.store.global_settings().blocked_reason == "CAPTCHA"
     await run_updates(w, [message(w, 2, "/pause off", OWNER, OWNER)])
     assert w.store.global_settings().blocked_reason is None
+
+
+# --- watches ----------------------------------------------------------------------------------
+
+
+def make_dialog(w: World) -> Dialog:
+    return Dialog(w.store, w.targets, w.watch_parser, w.config.pace, w.config.deal, w.clock)
+
+
+def button(reply: Reply, label: str) -> str:
+    return next(data for row in reply.rows for name, data in row if name.startswith(label))
+
+
+async def test_nothing_is_saved_before_confirm_and_too_many_searches_are_refused(
+    tmp_path: Path,
+) -> None:
+    w = make_world(tmp_path, watches=False)
+    dialog = make_dialog(w)
+
+    async def add(name: str) -> Reply:
+        [reply] = dialog.on_text(name, w.clock.now(), [], w.pipeline)
+        assert reply.reading is not None
+        answer = await dialog.read(reply.reading)
+        dialog.reading_over()
+        return answer
+
+    first = await add("first camera")
+    assert w.store.watches() == []
+    after_restart = make_dialog(w).on_press(button(first, "Confirm"), w.pipeline)
+    assert "expired" in after_restart[0].text
+    assert w.store.watches() == []
+    for _ in range(2):  # a double tap makes one watch
+        dialog.on_press(button(first, "Confirm"), w.pipeline)
+    assert len(w.store.watches()) == 1
+
+    waiting = await add("one more")
+    for i in range(1, w.config.pace.max_active_searches):
+        w.store.add_watch(spec_from_words(f"thing {i}"))
+    [refused] = dialog.on_press(button(waiting, "Confirm"), w.pipeline)
+    assert "No room" in refused.text
+    assert len(w.targets.active()) == w.config.pace.max_active_searches
+
+
+async def test_pause_works_while_a_sentence_is_being_read(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    ended: list[str] = []
+
+    class Hangs:
+        async def propose(self, text: str, current: WatchSpec | None) -> WatchSpec:
+            try:
+                await asyncio.Event().wait()
+            finally:
+                ended.append(text)
+            raise AssertionError
+
+    w.watch_parser = cast(FakeWatchParser, Hangs())
+    updates = [
+        message(w, 1, "a camera", OWNER, OWNER),
+        message(w, 2, "/pause", OWNER, OWNER),
+        message(w, 3, "a lens", OWNER, OWNER),
+    ]
+    calls = await run_updates(w, updates)  # ends by cancelling the bot, as a shutdown does
+    texts = [str(body["text"]) for _, body in calls]
+    assert w.store.global_settings().paused
+    assert any("paused" in t for t in texts)
+    assert any("still reading" in t for t in texts)
+    assert ended == ["a camera"]
+
+
+async def test_confirm_shows_a_change_at_the_end_of_a_long_list(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    long = tuple(f"{i} {'x' * 70}" for i in range(15))
+    old = w.store.watches()[-1].spec.model_copy(update={"exclude": long})
+    watch = w.store.add_watch(old)
+    w.watch_parser.answers.append(old.model_copy(update={"exclude": (*long[1:], "本体")}))
+    dialog = make_dialog(w)
+    [reply] = dialog.on_text(f"{watch.watch_id} change it", w.clock.now(), [], w.pipeline)
+    assert reply.reading is not None
+    text = (await dialog.read(reply.reading)).text
+    assert "Not in title: added <b>本体</b>" in text
+    assert "Not in title: removed <b>0 xxx" in text
+
+
+async def test_forwarded_messages_are_not_obeyed(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    updates = [message(w, i, text, OWNER, OWNER) for i, text in enumerate(("/pause", "a camera"))]
+    for update in updates:
+        cast(dict[str, object], update["message"])["forward_origin"] = {"type": "hidden_user"}
+    calls = await run_updates(w, updates)
+    assert all("ignore forwarded" in str(body["text"]) for _, body in calls)
+    assert not w.store.global_settings().paused
+    assert w.watch_parser.texts == []
+
+
+async def test_mute_after_delete_does_not_bring_the_watch_back(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    alert = make_alert(w)
+    w.store.set_watch_state(alert.watch_id, WatchState.DELETED)
+    make_dialog(w).muted(alert.alert_id)
+    assert not w.targets.is_active(alert.watch_id)
+    watch = w.targets.watch(alert.watch_id)
+    assert watch is not None
+    assert watch.state is WatchState.DELETED
 
 
 # --- token ------------------------------------------------------------------------------------
@@ -286,9 +422,9 @@ async def test_alert_text(tmp_path: Path) -> None:
     await make_bot(w, handler).send_alert(alert, None)
     text = sent[0]["text"]
     assert text.splitlines()[0] == (
-        "<b>JUNK | MODDED (firmware) | CHECK YOURSELF | BUNDLE | LATE</b>"
+        "<b>JUNK | MODDED (battery) | CHECK YOURSELF | BUNDLE | LATE</b>"
     )
-    assert "Usual junk price, console only: ¥9,000, from 14 sales" in text
+    assert "Usual junk price, product only: ¥9,000, from 14 sales" in text
     assert text.endswith('<a href="https://example.invalid/item/m1">Open listing</a>')
     assert length(text) <= CAPTION_LIMIT
     for bad in ("<b>GOOD", "@someone", "evil.example", "/pause", "\u202e"):

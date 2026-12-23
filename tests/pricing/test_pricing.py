@@ -1,6 +1,7 @@
 """The mistakes that would cost money: a wrong line, or an alert for a fake."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -10,45 +11,52 @@ from contracts.models import (
     DealInput,
     FilterResult,
     JudgeVerdict,
-    ModelSettings,
     Outcome,
     PriceKind,
     Shipping,
-    UsualPrice,
 )
 from dealfinder.pricing import create_pricing
-from fakes import FakeClock, FakeStore, fake_config, fake_packs, invented_fixtures
+from fakes import World, invented_fixtures, make_world
 
-MODEL = "ags-001"
-FIXTURE = invented_fixtures()["good-gba-sp"]
-CLOCK = FakeClock()
+GROUP = "headphones"
+MODEL = "wh-1000xm4"
+FIXTURE = invented_fixtures()["good-headphones"]
 
 
-def store_with(usual: int, owner_max: int | None = None) -> FakeStore:
-    store = FakeStore(CLOCK)
-    for kind in PriceKind:
-        price = UsualPrice(
-            model_id=MODEL, kind=kind, median_jpy=usual, sample_count=8, computed_at=CLOCK.now()
-        )
-        store.save_usual(price)
-    limits = ModelSettings(model_id=MODEL, max_normal_jpy=owner_max, max_junk_jpy=owner_max)
-    store.save_model_settings(limits)
-    return store
+@pytest.fixture
+def w(tmp_path: Path) -> World:
+    return make_world(tmp_path)
+
+
+def edit(w: World, **changes: object) -> None:
+    watch = w.targets.watch(w.watch_ids[GROUP])
+    assert watch is not None
+    w.store.update_watch(
+        watch.watch_id, watch.spec.model_copy(update=changes), expected_revision=watch.revision
+    )
 
 
 def decide(
-    store: FakeStore, price: int, *, unconfirmed: bool = False, **changes: object
+    w: World,
+    price: int,
+    *,
+    unconfirmed: bool = False,
+    group: str = GROUP,
+    text_model: str = MODEL,
+    **changes: Any,
 ) -> DealDecision:
     assert FIXTURE.expect is not None
     assert FIXTURE.expect.verdict is not None
-    verdict = JudgeVerdict.model_validate(FIXTURE.expect.verdict.model_dump() | changes)
+    verdict = JudgeVerdict.model_validate(
+        FIXTURE.expect.verdict.model_dump() | {"model_id": MODEL} | changes
+    )
     listing = FIXTURE.listing.model_copy(
         update={"price_jpy": price, "shipping": Shipping.SELLER_PAYS}
     )
-    return create_pricing(store, fake_packs(), fake_config(Path("unused")), CLOCK).decide(
+    return create_pricing(w.store, w.targets, w.config, w.clock).decide(
         DealInput(
             listing=listing,
-            filter_result=FilterResult(pack_id="gba-sp", model_id=MODEL),
+            filter_result=FilterResult(watch_id=w.watch_ids[group], model_id=text_model),
             verdict=verdict,
             unconfirmed=unconfirmed,
         )
@@ -56,22 +64,65 @@ def decide(
 
 
 @pytest.mark.parametrize(
-    ("total", "usual", "outcome"),
+    ("total", "usual", "percent", "outcome"),
     [
-        (7_000, 10_000, Outcome.ALERT),
-        (7_001, 10_000, Outcome.TOO_EXPENSIVE),
-        (6_999, 9_999, Outcome.ALERT),  # the line is 6,999.3
-        (7_000, 9_999, Outcome.TOO_EXPENSIVE),
+        (7_000, 10_000, None, Outcome.ALERT),
+        (7_001, 10_000, None, Outcome.TOO_EXPENSIVE),
+        (6_999, 9_999, None, Outcome.ALERT),  # the line is 6,999.3
+        (7_000, 9_999, None, Outcome.TOO_EXPENSIVE),
+        (5_500, 10_000, 55, Outcome.ALERT),  # the owner's own percentage
+        (5_501, 10_000, 55, Outcome.TOO_EXPENSIVE),
     ],
 )
-def test_seventy_percent_line(total: int, usual: int, outcome: Outcome) -> None:
-    assert decide(store_with(usual), total).outcome is outcome
+def test_price_line(
+    w: World, total: int, usual: int, percent: int | None, outcome: Outcome
+) -> None:
+    w.pricing.set_usual(MODEL, usual)
+    edit(w, percent_of_usual=percent)
+    assert decide(w, total).outcome is outcome
 
 
 @pytest.mark.parametrize("unconfirmed", [True, False])
 @pytest.mark.parametrize("works", ["yes", "no"])
-def test_a_fake_never_alerts(works: str, unconfirmed: bool) -> None:
-    store = store_with(10**9, owner_max=10**9)
-    assert decide(store, 1, unconfirmed=unconfirmed, works=works).outcome is Outcome.ALERT
-    fake = decide(store, 1, unconfirmed=unconfirmed, works=works, authenticity=Authenticity.FAKE)
+def test_a_fake_never_alerts(w: World, works: str, unconfirmed: bool) -> None:
+    for kind in PriceKind:
+        w.pricing.set_usual(MODEL, 10**9, kind)
+    edit(w, max_total_jpy=10**9, max_junk_total_jpy=10**9)
+    assert decide(w, 1, unconfirmed=unconfirmed, works=works).outcome is Outcome.ALERT
+    fake = decide(w, 1, unconfirmed=unconfirmed, works=works, authenticity=Authenticity.FAKE)
     assert fake.outcome is Outcome.REJECTED
+
+
+@pytest.mark.parametrize(
+    ("changes", "risk"),
+    [
+        ({"model_id": "wh-1000xm5"}, "text says"),
+        ({"fake_signs": ("misspelt logo",)}, "judged genuine, yet"),
+        ({"alterations": ("new pads",)}, "judged unaltered, yet"),
+        ({"damage_level": "none", "damage": ("snapped hinge",)}, "judged undamaged, yet"),
+    ],
+)
+def test_a_contradictory_verdict_is_never_good(
+    w: World, changes: dict[str, Any], risk: str
+) -> None:
+    assert not decide(w, 1).classification.unclear
+    d = decide(w, 1, **changes)
+    assert d.classification.unclear
+    assert any(line.startswith(risk) for line in d.risks)
+
+
+@pytest.mark.parametrize(
+    ("group", "text_model", "judged", "differ"),
+    [
+        ("gb-micro", "oxy-001", "oxy-001-famicom", True),  # an edition with a price of its own
+        ("gba-sp", "ags-001", "ags-101", False),  # an import, priced like its base
+    ],
+)
+def test_models_differ_when_their_prices_do(
+    w: World, group: str, text_model: str, judged: str, differ: bool
+) -> None:
+    w.pricing.set_usual(judged, 10_000)
+    d = decide(w, 1, group=group, text_model=text_model, model_id=judged)
+    assert d.outcome is Outcome.ALERT
+    assert any(line.startswith("text says") for line in d.risks) is differ
+    assert d.classification.unclear  # the import too, as its pack says check_yourself

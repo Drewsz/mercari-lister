@@ -1,28 +1,40 @@
 """Recorded Claude answers, so that a report can be repeated without paying again.
 
 `RecordedAI` stands between the judge package and the real PaidAI. The key is listing, model,
-prompt version (system prompt, schema, output limit) and a digest of everything else that was sent
-(pack text, listing text, photos), so a changed prompt or pack can never be answered with an old
-result, and nobody has to remember to raise a version number.
+prompt version (system prompt, schema, output limit, effort) and a digest of everything else that
+was sent (notes, listing text, photos), so a changed prompt, pack or watch can never be answered
+with an old result, and nobody has to remember to raise a version number.
 
 Spend is counted by the real PaidAI, which reserves and settles in the ledger with scope BUILD.
-This file only adds a limit per run.
+This file adds a limit per run, and `KeepForHeldout`, which stops tuning before it eats into the
+money for the held-out run.
 """
 
 import hashlib
 import json
 import os
 from collections.abc import Iterable
+from datetime import datetime
 from pathlib import Path
 
 from contracts.config import AIConfig
 from contracts.errors import AIBadResponse, AIUnavailable, BudgetExceeded
-from contracts.interfaces import Clock, PaidAI
-from contracts.models import AIRequest, AIResponse, AIUsage, Model, UtcDatetime
+from contracts.interfaces import Clock, PaidAI, SpendLedger
+from contracts.models import (
+    AIRequest,
+    AIResponse,
+    AIUsage,
+    Model,
+    SpendEntry,
+    SpendScope,
+    SpendTotals,
+    UtcDatetime,
+)
 from contracts.rules import cost_micro_usd
 
 TOKENS_PER_PHOTO = 1500  # the plan's assumption
 OUTPUT_TOKENS = 500  # likewise
+HELDOUT_MICRO_USD = 17_000_000  # of the build budget, for the held-out run
 ENOUGH_TO_MEASURE = 20  # from here on, the mean of recorded costs replaces the assumptions
 
 
@@ -53,7 +65,7 @@ def _digest(*parts: str | bytes) -> str:
 
 def request_key(r: AIRequest) -> tuple[str, str, str, str]:
     schema = json.dumps(r.json_schema, sort_keys=True)
-    version = _digest(r.system, schema, str(r.max_output_tokens))[:12]
+    version = _digest(r.system, schema, str(r.max_output_tokens), r.effort)[:12]
     rest = _digest(r.trusted_text, r.untrusted_text, *(p.content for p in r.photos))
     return (r.listing_id or "", r.ai_model, version, rest)
 
@@ -142,6 +154,44 @@ class RecordedAI:
             file.write(record.model_dump_json() + "\n")
             file.flush()
             os.fsync(file.fileno())
+
+
+def recorded_cost(path: Path) -> int:
+    return sum(r.response.cost_micro_usd for r in _load(path) if r.response)
+
+
+class KeepForHeldout:
+    """The ledger for tuning runs: refuses a reservation, worst case included, that would leave
+    less than `keep` of the build budget."""
+
+    def __init__(self, ledger: SpendLedger, keep_micro_usd: int) -> None:
+        self._ledger = ledger
+        self._keep = keep_micro_usd
+
+    def left(self) -> int:
+        t = self._ledger.totals()
+        return max(0, t.build_cap_micro_usd - t.build_total_micro_usd - self._keep)
+
+    def reserve(
+        self,
+        scope: SpendScope,
+        purpose: str,
+        ai_model: str,
+        estimate_micro_usd: int,
+        listing_id: str | None = None,
+    ) -> int:
+        if estimate_micro_usd > self.left():
+            raise BudgetExceeded("the rest of the build budget is kept for the held-out run")
+        return self._ledger.reserve(scope, purpose, ai_model, estimate_micro_usd, listing_id)
+
+    def settle(self, entry_id: int, usage: AIUsage, actual_micro_usd: int) -> None:
+        self._ledger.settle(entry_id, usage, actual_micro_usd)
+
+    def totals(self) -> SpendTotals:
+        return self._ledger.totals()
+
+    def entries(self, since: datetime) -> list[SpendEntry]:
+        return self._ledger.entries(since)
 
 
 def _load(path: Path) -> list[Record]:

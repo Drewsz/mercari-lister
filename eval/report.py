@@ -11,16 +11,16 @@ from eval.stats import interval, percent, upper_bound, what_it_proves
 MIN_BAD = 300
 MIN_GOOD = 150
 MIN_PASS_PERCENT = 80
-MIN_SLICE = 30  # below this a pack or kind gets counts, but no rate (0 of 30: under 9.5%)
+MIN_SLICE = 30  # below this a group or kind gets counts, but no rate (0 of 30: under 9.5%)
 
 PASS, FAIL = "PASS", "FAIL"
 NOT_ENOUGH, UNFINISHED = "NOT ENOUGH DATA", "NOT FINISHED"
 
 DEFINITION = """\
 "Alerts as good" = the classification is not rejected and its heading is GOOD. JUNK, MODDED and
-CHECK YOURSELF are not "as good". Prices, max prices, mutes and switches are left out: a mistake
-counts even if the item was too dear to alert. A good listing passes if its heading is GOOD and the
-price of the right model would apply."""
+CHECK YOURSELF are not "as good". Prices, max prices and the owner's switches are left out: a
+mistake counts even if the item was too dear to alert. A good listing passes if its heading is GOOD
+and the price of the right model would apply."""
 
 
 @dataclass(frozen=True)
@@ -146,9 +146,9 @@ def render(outcomes: Sequence[Outcome], context: Context) -> str:
         f"{wrong} as GOOD but priced as the wrong model",
         f"  all good ones: {_landings(good)}",
         "",
-        "PER PACK",
+        "PER GROUP",
     ]
-    for name, group in _groups(outcomes, lambda o: o.truth.pack_id):
+    for name, group in _groups(outcomes, lambda o: o.truth.group):
         lines.append(f"  {name}: leaks {_leaks(_bad(group))}; good {_passed(_good(group))}")
     lines += ["", "PER KIND OF BAD LISTING"]
     for name, group in _groups(bad, lambda o: o.truth.bad_kind or "kind not settled"):
@@ -156,7 +156,7 @@ def render(outcomes: Sequence[Outcome], context: Context) -> str:
     lines += [
         "",
         f"Labelled unclear (in neither rule): {_landings(unclear)}",
-        f"Outside the pack's price range or not on sale, judged anyway: "
+        f"Outside the price range, not on sale or not at a fixed price, judged anyway: "
         f"{sum(o.price_ignored for o in outcomes)}",
         f"Prompts: {', '.join(sorted(context.versions)) or 'none used'}",
         "",

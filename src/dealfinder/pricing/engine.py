@@ -1,6 +1,6 @@
 """PricingEngine. The rules are written out in contracts/interfaces.py."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import timedelta
 
 from contracts.config import Config
@@ -12,22 +12,26 @@ from contracts.models import (
     DealReason,
     FilterResult,
     JudgeVerdict,
-    ModKind,
     Outcome,
     PriceKind,
     SoldSample,
     UsualPrice,
     Works,
 )
-from contracts.packs import Pack, PackModel
-from contracts.rules import is_below_usual, percent_below, total_price_jpy
+from contracts.packs import Target
+from contracts.rules import (
+    excluded_by,
+    is_below_usual,
+    owner_max_jpy,
+    percent_below,
+    total_price_jpy,
+)
+from contracts.watches import Targets
 from dealfinder.pricing import reading
 
 
-def create_pricing(
-    store: Store, packs: Mapping[str, Pack], config: Config, clock: Clock
-) -> PricingEngine:
-    return Engine(store, packs, config, clock)
+def create_pricing(store: Store, targets: Targets, config: Config, clock: Clock) -> PricingEngine:
+    return Engine(store, targets, config, clock)
 
 
 def median_jpy(totals: Sequence[int]) -> int:
@@ -39,72 +43,52 @@ def median_jpy(totals: Sequence[int]) -> int:
 
 
 class Engine:
-    def __init__(
-        self, store: Store, packs: Mapping[str, Pack], config: Config, clock: Clock
-    ) -> None:
+    def __init__(self, store: Store, targets: Targets, config: Config, clock: Clock) -> None:
         self._store = store
+        self._targets = targets  # asked on every call: the owner edits watches at any time
         self._deal = config.deal
         self._clock = clock
-        self._models = {m.id: m for p in packs.values() for m in p.models}
-        self._price_model = {m.id: p.price_model(m.id) for p in packs.values() for m in p.models}
 
     def classify(
         self, filter_result: FilterResult, verdict: JudgeVerdict | None, *, unconfirmed: bool
     ) -> Classification:
-        f, v = filter_result, verdict
-        named = self._find(v.model_id) if v else None
-        model = named or self._find(f.model_id)
-        reason = reading.reject_reason(f, v)
-        # Marks are only ever added to: what the filter found, the verdict cannot take away.
-        kinds = set(f.mod_kinds) | reading.mod_kinds(v)
-        return Classification(
-            rejected=reason is not None,
-            reject_reason=reason,
-            junk=f.junk or (v is not None and v.works in (Works.NO, Works.UNTESTED)),
-            mod_kinds=tuple(k for k in ModKind if k in kinds),
-            unclear=bool(
-                unconfirmed
-                or (v is not None and named is None)
-                or (model is not None and model.check_yourself)
-                or reading.doubts(v)
-            ),
-            bundle=f.bundle or (v is not None and v.bundle),
-            model_id=model.id if model else None,
-        )
+        target = self._targets[filter_result.watch_id]
+        return _classify(target, filter_result, verdict, unconfirmed=unconfirmed)
 
     def decide(self, deal: DealInput) -> DealDecision:
-        unit = self.classify(deal.filter_result, deal.verdict, unconfirmed=deal.unconfirmed)
+        target = self._targets[deal.filter_result.watch_id]
+        rules = target.rules
+        unit = _classify(target, deal.filter_result, deal.verdict, unconfirmed=deal.unconfirmed)
         total = total_price_jpy(deal.listing, self._deal)
-        model = self._find(unit.model_id)
+        model = target.model(unit.model_id or "")
 
-        def stopped(outcome: Outcome) -> DealDecision:
+        def stopped(outcome: Outcome, why: str | None = None) -> DealDecision:
             return DealDecision(
                 outcome=outcome,
                 classification=unit,
                 total_jpy=total,
                 usual=None,
                 owner_max_jpy=None,
+                excluded_by=why,
             )
 
         if unit.rejected:
             return stopped(Outcome.REJECTED)
         if model is None:
             return stopped(Outcome.UNKNOWN_MODEL)
-        switches = self._store.global_settings()
-        if (unit.junk and not switches.junk_on) or (unit.modded and not switches.modded_on):
-            return stopped(Outcome.SWITCHED_OFF)
-        price_model = self._price_model[model.id]
-        if any(self._store.model_settings(m).muted for m in {model.id, price_model}):
+        if why := excluded_by(unit, deal.verdict, rules, self._store.global_settings()):
+            return stopped(Outcome.SWITCHED_OFF, why)
+        price_model = target.price_model(model.id)
+        if model.id in rules.muted_models or price_model in rules.muted_models:
             return stopped(Outcome.MUTED)
 
-        settings = self._store.model_settings(price_model)
         kind = PriceKind.JUNK if unit.junk else PriceKind.NORMAL
-        owner_max = settings.max_junk_jpy if unit.junk else settings.max_normal_jpy
+        owner_max = owner_max_jpy(rules, price_model, junk=unit.junk)
         usual = self._store.get_usual(price_model, kind)
         median = usual.median_jpy if usual else None
 
         reasons = []
-        if median is not None and is_below_usual(total, median, self._deal):
+        if median is not None and is_below_usual(total, median, self._deal, rules.percent_of_usual):
             reasons.append(DealReason.BELOW_USUAL)
         if owner_max is not None and total <= owner_max:
             reasons.append(DealReason.BELOW_MAX)
@@ -120,16 +104,13 @@ class Engine:
             owner_max_jpy=owner_max,
             reasons=tuple(reasons),
             percent_below=percent_below(total, median) if median else None,  # a median of 0: None
-            risks=reading.risks(model, unit, deal.verdict, unconfirmed=deal.unconfirmed),
+            risks=reading.risks(target, model, deal),
         )
 
     def record_sold(self, samples: Sequence[SoldSample]) -> None:
         self._store.add_sold(samples)
 
     def refresh(self, model_id: str) -> tuple[UsualPrice, UsualPrice]:
-        """ValueError for an unknown model, or a variant priced like its base model."""
-        if self._price_model.get(model_id) != model_id:
-            raise ValueError(f"{model_id} has no usual price of its own")
         return self._work_out(model_id, PriceKind.NORMAL), self._work_out(model_id, PriceKind.JUNK)
 
     def _work_out(self, model_id: str, kind: PriceKind) -> UsualPrice:
@@ -146,5 +127,25 @@ class Engine:
         self._store.save_usual(price)
         return price
 
-    def _find(self, model_id: str | None) -> PackModel | None:
-        return None if model_id is None else self._models.get(model_id)
+
+def _classify(
+    target: Target, f: FilterResult, v: JudgeVerdict | None, *, unconfirmed: bool
+) -> Classification:
+    named = target.model(v.model_id or "") if v else None
+    model = named or target.model(f.model_id or "")
+    reason = reading.reject_reason(f, v)
+    return Classification(
+        rejected=reason is not None,
+        reject_reason=reason,
+        # Marks are only ever added to: what the filter found, the verdict cannot take away.
+        junk=f.junk or (v is not None and v.works in (Works.NO, Works.UNTESTED)),
+        mods=tuple(dict.fromkeys((*f.mods, *reading.alterations(v)))),
+        bundle=f.bundle or (v is not None and v.bundle),
+        unclear=bool(
+            unconfirmed
+            or named is None
+            or (model is not None and model.check_yourself)
+            or reading.doubts(target, f, v)
+        ),
+        model_id=model.id if model else None,
+    )

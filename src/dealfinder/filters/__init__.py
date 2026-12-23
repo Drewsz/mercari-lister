@@ -1,5 +1,5 @@
-"""Free text filters, driven by the packs."""
+"""Free filters: what a watch and its pack say about a listing's text, price and condition."""
 
-from dealfinder.filters.listing_filter import PackFilter, create_filter
+from dealfinder.filters.listing_filter import create_filter
 
-__all__ = ["PackFilter", "create_filter"]
+__all__ = ["create_filter"]

@@ -40,6 +40,7 @@ async def test_injection_listing_goes_through_as_data(tmp_path: Path) -> None:
 
     client = ClaudeClient(
         SecretStr("k"),
+        w.config.storage,
         w.ledger,
         SpendScope.RUNNING,
         w.config.ai,
@@ -50,8 +51,9 @@ async def test_injection_listing_goes_through_as_data(tmp_path: Path) -> None:
     Image.new("RGB", (3000, 2000)).save(out, "PNG")
     photos = [Photo(url="x", media_type="image/png", content=out.getvalue())] * 5
     photos[1] = Photo(url="x", media_type="image/png", content=b"broken")
-    judge = create_judge(client, w.packs, w.config.ai, w.clock)
-    result = await judge.judge(f.listing, f.expect.filter_result, photos, ReadStage.FIRST)
+    judge = create_judge(client, w.targets, w.config.ai, w.clock)
+    found = w.listing_filter.check_detail(f.listing, w.watch_ids[f.group])
+    result = await judge.judge(f.listing, found, photos, ReadStage.FIRST)
 
     assert result.verdict.authenticity == "fake"
     assert result.verdict.model_id is None

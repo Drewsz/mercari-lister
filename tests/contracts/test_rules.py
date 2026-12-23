@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from contracts.errors import RequestBudgetExhausted
+from contracts.errors import RequestBudgetExhausted, SourceBlocked
 from contracts.models import AIUsage, Priority, Shipping
 from contracts.privacy import hash_seller_id
 from contracts.ratelimit import MercariRateLimiter
@@ -102,11 +102,31 @@ async def test_limiter_survives_bad_state(tmp_path: Path) -> None:
     clock = FakeClock()
     state = tmp_path / "rate.json"
     limiter = MercariRateLimiter(state, clock, seconds_per_request=5, max_per_day=9)
-    state.write_text("not json")
+    state.write_text("not json")  # the count is lost: nothing more today, normal tomorrow
+    with pytest.raises(RequestBudgetExhausted):
+        await limiter.acquire()
+    clock.jump(timedelta(days=1))
     await limiter.acquire()
+    before = clock.monotonic()
     future = (clock.now() + timedelta(days=3)).isoformat()  # the clock was wrong before
     state.write_text(json.dumps({"last_slot": future, "day": "x", "count": 1}))
     await limiter.acquire()
-    assert clock.monotonic() == 5
+    assert clock.monotonic() == before + 5
     with pytest.raises(ValueError, match="5 s"):
         MercariRateLimiter(state, clock, seconds_per_request=4.9, max_per_day=9)
+
+
+async def test_a_block_stops_every_process_until_cleared(tmp_path: Path) -> None:
+    app, recorder = (
+        MercariRateLimiter(
+            tmp_path / "rate.json", FakeClock(), seconds_per_request=5, max_per_day=9
+        )
+        for _ in range(2)
+    )
+    await app.acquire()
+    recorder.block("429")
+    with pytest.raises(SourceBlocked, match="429"):
+        await app.acquire()
+    assert app.requests_today().count == 1
+    app.clear_block()
+    await recorder.acquire()

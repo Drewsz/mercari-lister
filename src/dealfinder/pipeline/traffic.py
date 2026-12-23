@@ -12,8 +12,9 @@ from contracts.errors import (
     SourceChanged,
     SourceUnavailable,
 )
-from contracts.interfaces import Clock, ListingSource, SettingsStore
+from contracts.interfaces import Clock, ListingSource, RateLimiter, SettingsStore
 from contracts.rules import jst_day
+from dealfinder.pipeline.state import Memory
 
 ASK_SECONDS = 120.0  # real time; a hung browser must not hang the whole app
 OUTAGE_AFTER = 3  # failures in a row
@@ -25,12 +26,22 @@ class Halted(Exception):
 
 
 class Traffic:
-    def __init__(self, source: ListingSource, store: SettingsStore, clock: Clock) -> None:
+    def __init__(
+        self,
+        source: ListingSource,
+        limiter: RateLimiter,
+        store: SettingsStore,
+        memory: Memory,
+        clock: Clock,
+    ) -> None:
         self.source = source
+        self._limiter = limiter
         self._store = store
         self._clock = clock
         self._exhausted_on: date | None = None
         self._failures = 0
+        # The store said "blocked" when we last looked, before a restart included.
+        self._blocked = memory.saved.block_told
         self.problem = "no search has worked yet"
 
     @property
@@ -49,6 +60,7 @@ class Traffic:
 
     async def ask[A, T](self, call: Callable[[A], Awaitable[T]], argument: A) -> T:
         """Raises Halted, SourceUnavailable, SourceChanged, or ValueError from the source."""
+        self.follow_block()
         if not self.is_open:
             raise Halted
         try:
@@ -70,11 +82,26 @@ class Traffic:
             self._failures = 0
             self.problem = "Mercari's pages could not be read"
             raise
+        except Exception:
+            self.problem = "an unexpected error"
+            raise
         self._failures = 0
         return answer
+
+    def follow_block(self) -> None:
+        """Lift the block if the owner has cleared it in the store. Take over one that another
+        process met: they all share the limiter."""
+        if self._store.global_settings().blocked_reason is not None:
+            self._blocked = True
+        elif self._blocked:
+            self.source.clear_block()
+            self._blocked = False
+        elif (reason := self._limiter.blocked_reason()) is not None:
+            self._block(reason[:200] or "Mercari refused a request")
 
     def _block(self, reason: str) -> None:
         settings = self._store.global_settings()
         self._store.save_global_settings(settings.model_copy(update={"blocked_reason": reason}))
+        self._blocked = True  # only once it is saved, so that a failed save cannot lift the block
         self.problem = "Mercari blocked the app"
         _log.error("Mercari blocked the app; all requests stopped")

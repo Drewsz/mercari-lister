@@ -53,7 +53,7 @@ class _OneAlerted(FakeStore):
 
     record: ListingRecord | None = None
 
-    def get_record(self, listing_id: str) -> ListingRecord | None:
+    def get_record(self, listing_id: str, watch_id: str) -> ListingRecord | None:
         return None
 
     def records_by_seller(self, seller_hash: str) -> list[ListingRecord]:
@@ -68,8 +68,8 @@ def group_items(
     config: Config,
     clock: Clock,
 ) -> dict[str, str]:
-    """fixture_id -> item id. Same item: the app's own relist rule, or the very same first photo
-    file under another seller."""
+    """fixture_id -> item id. Same item: what the app calls a relist or a possible one, or the
+    very same first photo file under another seller."""
     store = _OneAlerted(clock)
     deduper = make_deduper(store)
     parent = {f.fixture_id: f.fixture_id for f in fixtures}
@@ -100,7 +100,7 @@ def group_items(
             total = total_price_jpy(old.listing, config.deal)
             store.record = ListingRecord(
                 listing_id=old.listing.listing_id,
-                pack_id=old.pack_id,
+                watch_id=old.group,
                 seller_hash=old.listing.seller_hash,
                 title=old.listing.title,
                 first_photo_hash=old_hash,
@@ -111,7 +111,7 @@ def group_items(
                 alerted_at=old.listing.observed_at,
             )
             for new, new_hash in listings[i + 1 :]:
-                if deduper.check(new.listing, new_hash, total).matched_listing_id:
+                if deduper.check(new.listing, new.group, new_hash, total).matched_listing_id:
                     join(old.fixture_id, new.fixture_id)
     return {x: root(x) for x in parent}
 
@@ -130,11 +130,11 @@ class _Item:
     side: Side | None  # already placed
 
     def order(self) -> tuple[object, ...]:
-        """Walking in this order and taking every third keeps each pack and label in proportion,
+        """Walking in this order and taking every third keeps each group and label in proportion,
         and bad kinds too, roughly."""
         t = self.truth
         return (
-            t.pack_id,
+            t.group,
             t.label or "open",
             self.side is None,
             -len(self.ids),

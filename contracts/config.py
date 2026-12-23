@@ -1,5 +1,6 @@
 """Config format. Real values live in the gitignored `config.local.toml`; the template is
-contracts/config.example.toml. Secrets never go in config: they arrive in the environment."""
+contracts/config.example.toml. Secrets never go in config: they arrive through a pipe
+(dealfinder.ops.keys), or in the environment of a container."""
 
 import tomllib
 from collections.abc import Mapping

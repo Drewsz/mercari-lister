@@ -32,6 +32,14 @@ def total_price_jpy(listing: ListingSummary, deal: DealConfig) -> int:
     return listing.price_jpy + deal.buyer_pays_shipping_jpy
 
 
+def sold_total_jpy(listing: ListingSummary, deal: DealConfig) -> int:
+    """The same for a sold sample, but unknown shipping adds nothing. A sold page never shows
+    shipping and sellers nearly always include it; adding it would raise every usual price."""
+    if listing.shipping is Shipping.UNKNOWN:
+        return listing.price_jpy
+    return total_price_jpy(listing, deal)
+
+
 def is_below_usual(
     total_jpy: int, usual_jpy: int, deal: DealConfig, percent: int | None = None
 ) -> bool:

@@ -19,9 +19,12 @@ from contracts.models import (
     Outcome,
     Photo,
     ReadStage,
+    WatchSpec,
 )
 from contracts.rules import jst_day
+from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.sending import Sender
+from dealfinder.pipeline.shares import Shares
 from dealfinder.pipeline.traffic import Traffic
 
 JUDGE_SECONDS = 240.0  # real time, the wrapper's own back-off included
@@ -43,6 +46,8 @@ class Reader:
         store: Store,
         traffic: Traffic,
         sender: Sender,
+        schedule: Schedule,
+        shares: Shares,
         ai: AIConfig,
         clock: Clock,
     ) -> None:
@@ -51,6 +56,8 @@ class Reader:
         self._store = store
         self._traffic = traffic
         self._sender = sender
+        self._schedule = schedule
+        self._shares = shares
         self._limits = {
             ReadStage.FIRST: ai.first_read.max_photos,
             ReadStage.SECOND: ai.second_read.max_photos,
@@ -74,30 +81,46 @@ class Reader:
         results: Sequence[JudgeResult],
         photos: Photos,
     ) -> Reading:
-        """Reads that are already in `results` are not paid for again."""
+        """Reads that are already in `results` are not paid for again, unless the owner's
+        must-haves have changed since. Raises Changed if he edits the watch meanwhile."""
+        watch_id = found.watch_id
+        stamp = self._schedule.stamp(watch_id)
+        must_have = self._schedule.targets[watch_id].rules.must_have
+        # An attempt to steer the reader stays known, even if a later read is taken in by it.
+        steered = any(r.verdict.instructions_in_listing for r in results)
+        results = [r for r in results if r.must_have == must_have]
         done = {r.stage: r.verdict for r in results}
         verdict = done.get(ReadStage.SECOND) or done.get(ReadStage.FIRST)
         if verdict is None:
-            verdict = await self._ask(listing, found, photos, ReadStage.FIRST)
+            verdict = await self._ask(listing, found, photos, ReadStage.FIRST, stamp, steered)
+        elif steered:
+            verdict = verdict.model_copy(update={"instructions_in_listing": True})
         decision = self._decide(listing, found, verdict)
         if (
             decision.outcome is Outcome.ALERT
             and verdict is not None
             and ReadStage.SECOND not in done
         ):
-            second = await self._ask(listing, found, photos, ReadStage.SECOND)
+            second = None
+            if self._shares.take_second_read(watch_id):
+                steered = steered or verdict.instructions_in_listing
+                second = await self._ask(listing, found, photos, ReadStage.SECOND, stamp, steered)
             decision = self._decide(listing, found, second or verdict, unconfirmed=second is None)
         return Reading(decision, judged=verdict is not None)
 
-    async def fetch(self, urls: Sequence[str], photos: Photos) -> None:
-        """Add the missing ones to `photos`. A photo that fails is left out."""
+    async def fetch(
+        self, urls: Sequence[str], photos: Photos, watch_id: str, stamp: WatchSpec
+    ) -> None:
+        """Add the missing ones to `photos`. A photo that fails is left out. Raises Changed before
+        the next one once the watch is paused, deleted or edited."""
         for url in urls:
             if url in photos:
                 continue
-            photos[url] = None
+            self._schedule.check(watch_id, stamp)
             try:
                 photos[url] = await self._traffic.ask(self._traffic.source.fetch_photo, url)
             except (SourceError, ValueError) as e:
+                photos[url] = None
                 _log.info("a photo was left out: %s", type(e).__name__)
                 if self._traffic.outage:
                     return
@@ -117,13 +140,20 @@ class Reader:
         )
 
     async def _ask(
-        self, listing: ListingDetail, found: FilterResult, photos: Photos, stage: ReadStage
+        self,
+        listing: ListingDetail,
+        found: FilterResult,
+        photos: Photos,
+        stage: ReadStage,
+        stamp: WatchSpec,
+        steered: bool,
     ) -> JudgeVerdict | None:
         """None = no answer. Once the day's cap stops a stage, its photos are not fetched either."""
         if self._judge is None or self._capped.get(stage) == jst_day(self._clock.now()):
             return None
         urls = listing.photo_urls[: self._limits[stage]]
-        await self.fetch(urls, photos)
+        await self.fetch(urls, photos, found.watch_id, stamp)
+        self._schedule.check(found.watch_id, stamp)
         images = [p for url in urls if (p := photos.get(url))]
         try:
             async with asyncio.timeout(JUDGE_SECONDS):
@@ -135,14 +165,24 @@ class Reader:
                 if stage is ReadStage.FIRST
                 else "The daily AI cap leaves no room for second reads"
             )
+            self._schedule.check(found.watch_id, stamp)
             return None
         except (AIUnavailable, TimeoutError):
             self._unavailable = True
             self._sender.text_only("Claude is unavailable")
+            self._schedule.check(found.watch_id, stamp)
             return None
+        except KeyError:  # the watch was deleted
+            self._schedule.check(found.watch_id, stamp)
+            raise
         except (AIError, ValueError) as e:
             _log.warning("%s read of %s failed: %s", stage, listing.listing_id, type(e).__name__)
+            self._schedule.check(found.watch_id, stamp)
             return None
         self._unavailable = False
-        self._store.save_result(result)
+        if steered:
+            verdict = result.verdict.model_copy(update={"instructions_in_listing": True})
+            result = result.model_copy(update={"verdict": verdict})
+        self._store.save_result(result)  # paid for, so kept even if the watch has changed
+        self._schedule.check(found.watch_id, stamp)
         return result.verdict

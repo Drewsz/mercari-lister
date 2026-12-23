@@ -1,23 +1,27 @@
 """Records real listings as fixtures into data/recording/ (gitignored). Reaches Mercari.
 
-    python -m dealfinder.source_mercari.record pages gba-sp --pages 3     search and sold pages
-    python -m dealfinder.source_mercari.record titles gba-sp              offline: ids and titles
-    python -m dealfinder.source_mercari.record general gba-sp --count 25  the first ones, unguided
-    python -m dealfinder.source_mercari.record top-up gba-sp --ids FILE   chosen by title
+    python -m dealfinder.source_mercari.record pages PACK --pages 3     search and sold pages
+    python -m dealfinder.source_mercari.record titles PACK              offline: ids and titles
+    python -m dealfinder.source_mercari.record general PACK --count 25  the first ones, unguided
+    python -m dealfinder.source_mercari.record top-up PACK --ids FILE   chosen by title
 
-It can be stopped and started again: whatever is saved is not fetched again. A block leaves the file
-BLOCKED, and nothing runs until the owner deletes it. A page that cannot be read is kept under
-unreadable/ so that the parser can be fixed without opening it again. Next step: review.py.
+It can be stopped and started again: whatever is saved is not fetched again. Any unexpected page
+ends the run; it is kept under unreadable/. A block is shared through the limiter: nothing that uses
+the same limiter reaches Mercari until a PERSON, having read why, runs
+
+    python -m dealfinder.source_mercari.record clear-block
+
+at a terminal and confirms. Agents and scripts must not. Next step after recording: review.py.
 """
 
 import argparse
 import asyncio
 import json
 import logging
-import re
 import secrets
 import sys
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 from pydantic import SecretBytes
@@ -36,24 +40,19 @@ from contracts.fixtures import (
     ListingFixture,
 )
 from contracts.interfaces import Clock, ListingSource
-from contracts.matching import reference_result
+from contracts.matching import filter_listing, plain_target
 from contracts.models import ListingDetail, ListingStatus, SearchPage, SearchQuery
 from contracts.packs import Pack, load_packs
 from contracts.ratelimit import MercariRateLimiter
+from contracts.retention import expire, write
 from dealfinder.source_mercari.browser import Browser, LoadedPage, LoadedPhoto
+from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.source import MercariSource
 
 log = logging.getLogger(__name__)
 
 MAX_PHOTOS = 10  # as many as the judge ever reads
-MAX_FAILURES = 3  # in a row, then stop and let a person look
-BLOCK_FILE = "BLOCKED"
 _SUFFIX = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
-_PERSONAL_TEXT = re.compile(
-    r"[\w.+-]+@[\w-]+\.[\w.-]+"  # e-mail
-    r"|〒?\s?(?<!\d)\d{3}[-ー－]\d{4}(?!\d)"  # postcode
-    r"|(?<!\d)0\d{1,4}[-ー－]?\d{1,4}[-ー－]?\d{3,4}(?!\d)"  # phone
-)
 
 
 class Recorder:
@@ -68,19 +67,6 @@ class Recorder:
         self._root = root
         self._photos = photos
         self._unread_html = unread_html
-        self._failures = 0
-
-    async def run(self, work: Coroutine[None, None, None]) -> None:
-        """Raises what stopped it: SourceBlocked, RequestBudgetExhausted, or a repeated failure."""
-        block_file = self._root / BLOCK_FILE
-        if block_file.exists():
-            work.close()
-            raise SourceBlocked(f"blocked earlier; only the owner may delete {block_file}")
-        try:
-            await work
-        except SourceBlocked as e:
-            write(block_file, f"{e}\n".encode())
-            raise
 
     async def pages(self, pack: Pack, count: int) -> None:
         """The first search pages, and one sold page per base model for the usual prices."""
@@ -96,42 +82,29 @@ class Recorder:
     async def listings(self, pack: Pack, ids: Sequence[str], kind: str) -> None:
         for listing_id in ids:
             if not self._known(listing_id):
-                await self._attempt(pack, listing_id, kind)
+                with self._keep_unreadable(listing_id):
+                    await self._listing(pack, listing_id, kind)
 
-    async def _page(self, pack: Pack, name: str, query: SearchQuery) -> SearchPage | None:
+    async def _page(self, pack: Pack, name: str, query: SearchQuery) -> SearchPage:
         path = self._root / pack.id / f"{name}.page.json"
         if path.exists():
             return SearchPage.model_validate_json(path.read_bytes())
-        try:
+        with self._keep_unreadable(f"{pack.id}-{name}"):
             page = await self._source.search(query)
-        except (SourceUnavailable, SourceChanged) as e:
-            self._keep_unreadable(f"{pack.id}-{name}")
-            self._failed(e)
-            return None
-        self._failures = 0
+        listings = [x.model_copy(update={"title": hide_text(x.title)}) for x in page.listings]
+        page = page.model_copy(update={"listings": tuple(listings)})
         write(path, page.model_dump_json(indent=1).encode())
         return page
 
-    async def _attempt(self, pack: Pack, listing_id: str, kind: str) -> None:
+    @contextmanager
+    def _keep_unreadable(self, name: str) -> Iterator[None]:
+        """Any unexpected page ends the run, so that a person looks at it first."""
         try:
-            await self._listing(pack, listing_id, kind)
-            self._failures = 0
-        except SourceChanged as e:
-            self._keep_unreadable(listing_id)
-            write(self._root / pack.id / f"{listing_id}.unreadable", str(e).encode())
-            self._failed(e)
-        except SourceUnavailable as e:
-            self._failed(e)
-
-    def _keep_unreadable(self, name: str) -> None:
-        if html := self._unread_html():
-            write(self._root / "unreadable" / f"{name}.html", html.encode())
-
-    def _failed(self, error: SourceUnavailable | SourceChanged) -> None:
-        self._failures += 1
-        log.warning("skipped: %s", error)
-        if self._failures >= MAX_FAILURES:
-            raise error
+            yield
+        except (SourceBlocked, SourceChanged, SourceUnavailable):
+            if html := self._unread_html():
+                write(self._root / "unreadable" / f"{name}.html", html.encode())
+            raise
 
     async def _listing(self, pack: Pack, listing_id: str, kind: str) -> None:
         folder = self._root / pack.id
@@ -139,9 +112,7 @@ class Recorder:
         if detail is None:
             write(folder / f"{listing_id}.gone", b"")
             return
-        dropped = reference_result(
-            pack, detail.title, detail.description, detail.price_jpy, detail.status
-        ).drop_reason
+        dropped = filter_listing(plain_target(pack), detail).drop_reason
         photos: list[FixturePhoto] = []
         # Only listings that pass the filters get their photos fetched, as in the app.
         for number, url in enumerate(() if dropped else detail.photo_urls[: self._photos], 1):
@@ -149,10 +120,10 @@ class Recorder:
             if name:
                 photos.append(FixturePhoto(url=url, file=name))
         fixture = ListingFixture(
-            format=1,
+            format=2,
             fixture_id=listing_id,
             origin=FixtureOrigin.RECORDED,
-            pack_id=pack.id,
+            group=pack.id,
             note=f"{kind}; {len(detail.photo_urls)} photos on the page"
             + (f"; none fetched, the filter drops it: {dropped}" if dropped else ""),
             listing=_clean(detail, tuple(p.url for p in photos)),
@@ -173,16 +144,15 @@ class Recorder:
 
     def _known(self, listing_id: str) -> bool:
         """In any pack: a listing may be a fixture only once."""
-        endings = ("json", "gone", "unreadable")
+        endings = ("json", "gone")
         return any(any(self._root.glob(f"*/{listing_id}.{x}")) for x in endings)
 
 
 def _clean(detail: ListingDetail, photo_urls: tuple[str, ...]) -> ListingDetail:
-    """Hides e-mail addresses, postcodes and phone numbers. Names in text are not detected."""
     return detail.model_copy(
         update={
-            "title": _PERSONAL_TEXT.sub("[hidden]", detail.title),
-            "description": _PERSONAL_TEXT.sub("[hidden]", detail.description),
+            "title": hide_text(detail.title),
+            "description": hide_text(detail.description),
             "photo_urls": photo_urls,
         }
     )
@@ -194,15 +164,6 @@ def _saved_photo(folder: Path, stem: str) -> str | None:
 
 def listing_files(folder: Path) -> list[Path]:
     return sorted(folder.glob("m*.json"))
-
-
-def write(path: Path, content: bytes) -> None:
-    """All or nothing, readable by the owner only."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.touch(mode=0o600)
-    temporary.write_bytes(content)
-    temporary.replace(path)
 
 
 def _salt(path: Path) -> SecretBytes:
@@ -252,16 +213,35 @@ class _MeasuredBrowser(Browser):
             f.write(json.dumps({**entry, "mercari_answers": answers}) + "\n")
 
 
-async def _record(args: argparse.Namespace, pack: Pack) -> int:
-    root: Path = args.out
-    config = load_config(args.config, allow_placeholders=True)
-    clock = SystemClock()
-    limiter = MercariRateLimiter(
+def _limiter(config_path: Path, clock: Clock) -> MercariRateLimiter:
+    config = load_config(config_path, allow_placeholders=True)
+    return MercariRateLimiter(
         config.storage.limiter_state_path,
         clock,
         seconds_per_request=config.pace.seconds_per_request,
         max_per_day=config.pace.max_requests_per_day,
     )
+
+
+def _clear_block(limiter: MercariRateLimiter) -> int:
+    reason = limiter.blocked_reason()
+    if reason is None:
+        sys.stdout.write("no block stands\n")
+        return 0
+    sys.stdout.write(f"Mercari refused us: {reason}\n")
+    if not sys.stdin.isatty():
+        sys.stdout.write("only a person at a terminal may clear this\n")
+        return 2
+    if input("Type 'clear' to allow requests again: ").strip() != "clear":
+        return 1
+    limiter.clear_block()
+    return 0
+
+
+async def _record(args: argparse.Namespace, pack: Pack) -> int:
+    root: Path = args.out
+    clock = SystemClock()
+    limiter = _limiter(args.config, clock)
     salt = _salt(root / "salt")  # one for all packs
     browser = _MeasuredBrowser(clock, root / "requests.jsonl")
     source = MercariSource(browser, limiter, clock, salt)
@@ -275,7 +255,7 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
             raise ValueError(f"not on a saved search page: {sorted(unknown)}")
         work = recorder.listings(pack, ids, args.step)
     try:
-        await recorder.run(work)
+        await work
     except SourceBlocked as e:
         log.error("STOPPED, Mercari refused: %s. Do not run again; tell the owner.", e)
         return 2
@@ -283,7 +263,7 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
         log.warning("%s. Run again tomorrow.", e)
         return 1
     except (SourceUnavailable, SourceChanged) as e:
-        log.error("stopped after %d failures in a row: %s", MAX_FAILURES, e)
+        log.error("stopped at an unexpected page: %s. Look at unreadable/ before going on.", e)
         return 1
     finally:
         await source.close()
@@ -294,8 +274,8 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     parser = argparse.ArgumentParser(description="Record real listings as fixtures")
-    parser.add_argument("step", choices=("pages", "titles", "general", "top-up"))
-    parser.add_argument("pack")
+    parser.add_argument("step", choices=("pages", "titles", "general", "top-up", "clear-block"))
+    parser.add_argument("pack", nargs="?", default="")
     parser.add_argument("--pages", type=int, default=3)
     parser.add_argument("--count", type=int, default=25)
     parser.add_argument("--ids", type=Path, help="top-up: a file with listing ids")
@@ -304,6 +284,9 @@ def main() -> int:
     parser.add_argument("--packs", type=Path, default=Path("packs"))
     parser.add_argument("--out", type=Path, default=Path("data/recording"))
     args = parser.parse_args()
+    if args.step == "clear-block":
+        return _clear_block(_limiter(args.config, SystemClock()))
+    log.info("30-day rule: %s", expire(args.out.resolve().parent.parent, SystemClock().now()))
     pack = load_packs(args.packs)[args.pack]
     if args.step == "titles":
         for listing_id, title in candidates(args.out, pack).items():

@@ -47,10 +47,14 @@ class SafeFormatter(logging.Formatter):
             record.name, record.levelno, record.pathname, record.lineno, msg, args, None
         )
         clean.created, clean.msecs = record.created, record.msecs
-        text = super().format(clean).replace("\r", " ").replace("\n", " ")
+        text = self._mask(super().format(clean).replace("\r", " ").replace("\n", " "))
+        # Cut after masking: half a key would no longer be recognised.
         text = text if len(text) <= MAX_MESSAGE else text[:MAX_MESSAGE] + "..."
         if record.exc_info and record.exc_info[1]:
-            text += "\n" + _trace(record.exc_info[1])
+            text += "\n" + self._mask(_trace(record.exc_info[1]))
+        return text
+
+    def _mask(self, text: str) -> str:
         for secret in self._secrets:
             text = text.replace(secret, "[key]")
         return _NON_ASCII.sub("[text]", _KEY_SHAPES.sub("[key]", text))

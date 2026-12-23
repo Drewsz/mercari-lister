@@ -2,19 +2,25 @@
 
 For a labelling agent (NAME is your label file's side, a or b):
 
-    python -m dealfinder.source_mercari.review pending gba-sp --reviewer NAME
+    python -m dealfinder.source_mercari.review pending PACK --reviewer NAME
         lists the listings you have not reviewed, with the path and size of each photo
-    python -m dealfinder.source_mercari.review mark gba-sp m123 --reviewer NAME \\
-        --hide m123-2.jpg:10,20,55,30 --drop m123-3.jpg
-        after you have LOOKED AT EVERY PHOTO of m123. No --hide or --drop means nothing to hide.
+    python -m dealfinder.source_mercari.review mark PACK m123 --reviewer NAME \\
+        --hide m123-2.jpg:10,20,55,30 --drop m123-3.jpg \\
+        --hide-text "words from the title or description"
+        after you have LOOKED AT EVERY PHOTO of m123 and READ its title and description. Without
+        options: nothing to hide. Patterns like phone numbers are hidden in text anyway.
         A box is left,top,right,bottom in percent of the picture, so scaling does not matter.
         Make it generous. Marking again replaces your earlier answer.
-    python -m dealfinder.source_mercari.review release gba-sp
+    python -m dealfinder.source_mercari.review release PACK
         run once, by the integrator, when all reviewers are done
+    python -m dealfinder.source_mercari.review expire
+        applies the 30-day rule (retention.py). Every command here does this first
+    python -m dealfinder.source_mercari.review delete-all --yes
+        after the final evaluation: deletes all recorded data and its salt
 
 Hide: names, addresses, phone numbers, e-mail and account names, postcodes, shipping labels, bar and
 QR codes on them, receipts, signatures, faces (reflections too), house or street views, number
-plates, and names written on the console or box. Do not hide model or serial numbers unless they
+plates, and names written on the item or its box. Do not hide model or serial numbers unless they
 carry a name: the judge needs them. If in doubt about a whole photo, drop it.
 
 Release blacks out what ANY reviewer marked, redraws each photo without location or camera data,
@@ -31,9 +37,12 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 from pydantic import Field
 
+from contracts.clock import SystemClock
 from contracts.fixtures import FixturePhoto, load_fixture
-from contracts.models import Model
-from dealfinder.source_mercari.record import listing_files, write
+from contracts.models import Model, SearchPage
+from contracts.retention import delete_all, empty_listing, expire, write
+from dealfinder.source_mercari.mask import HIDDEN, hide_text
+from dealfinder.source_mercari.record import listing_files
 
 Box = tuple[float, float, float, float]  # left, top, right, bottom in percent
 
@@ -41,6 +50,7 @@ Box = tuple[float, float, float, float]  # left, top, right, bottom in percent
 class Review(Model):
     hide: dict[str, tuple[Box, ...]] = Field(default_factory=dict)
     drop: tuple[str, ...] = ()
+    hide_text: tuple[str, ...] = ()  # exact words from the title or description
 
 
 def mark(pack_dir: Path, listing_id: str, reviewer: str, review: Review) -> None:
@@ -70,9 +80,11 @@ def release(pack_dir: Path, target: Path, reviewers: int = 2) -> tuple[int, int]
     released = waiting = 0
     for path in listing_files(pack_dir):
         if (target / path.name).exists():
-            _delete_photos(pack_dir, path.stem)
+            empty_listing(path)
             continue
         fixture = load_fixture(path)
+        if fixture.listing.thumbnail_url is None:  # emptied: too old, or its release was removed
+            continue
         files = sorted((pack_dir / "review").glob(f"{path.stem}.*.json"))
         if fixture.photos and len(files) < reviewers:
             waiting += 1
@@ -87,14 +99,30 @@ def release(pack_dir: Path, target: Path, reviewers: int = 2) -> tuple[int, int]
             new_name = f"{Path(name).stem}.jpg"
             write(target / new_name, redraw((pack_dir / name).read_bytes(), boxes))
             photos.append(FixturePhoto(url=photo.url, file=new_name))
-        listing = fixture.listing.model_copy(update={"photo_urls": tuple(p.url for p in photos)})
+        words = [w for r in reviews for w in r.hide_text]
+        listing = fixture.listing.model_copy(
+            update={
+                "title": _hide(fixture.listing.title, words),
+                "description": _hide(fixture.listing.description, words),
+                "photo_urls": tuple(p.url for p in photos),
+            }
+        )
         clean = fixture.model_copy(update={"photos": tuple(photos), "listing": listing})
         write(target / path.name, clean.model_dump_json(indent=1).encode())
-        _delete_photos(pack_dir, path.stem)
+        empty_listing(path)
         released += 1
-    for page in pack_dir.glob("*.page.json"):
-        write(target / page.name, page.read_bytes())
+    for path in pack_dir.glob("*.page.json"):
+        page = SearchPage.model_validate_json(path.read_bytes())
+        titles = [x.model_copy(update={"title": hide_text(x.title)}) for x in page.listings]
+        clean_page = page.model_copy(update={"listings": tuple(titles)})
+        write(target / path.name, clean_page.model_dump_json(indent=1).encode())
     return released, waiting
+
+
+def _hide(text: str, words: Sequence[str]) -> str:
+    for word in words:
+        text = text.replace(word, HIDDEN)
+    return hide_text(text)
 
 
 def redraw(content: bytes, boxes: Sequence[Box]) -> bytes:
@@ -112,11 +140,6 @@ def redraw(content: bytes, boxes: Sequence[Box]) -> bytes:
     return out.getvalue()
 
 
-def _delete_photos(folder: Path, listing_id: str) -> None:
-    for path in folder.glob(f"{listing_id}-*"):
-        path.unlink()
-
-
 def _hide_option(text: str) -> tuple[str, Box]:
     name, _, numbers = text.rpartition(":")
     left, top, right, bottom = (float(n) for n in numbers.split(","))
@@ -127,16 +150,29 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("step", choices=("pending", "mark", "release"))
-    parser.add_argument("pack")
+    parser.add_argument("step", choices=("pending", "mark", "release", "expire", "delete-all"))
+    parser.add_argument("pack", nargs="?", default="")
     parser.add_argument("listing", nargs="?", default="")
     parser.add_argument("--reviewer", default="")
     parser.add_argument("--hide", action="append", default=[], type=_hide_option)
     parser.add_argument("--drop", action="append", default=[])
+    parser.add_argument("--hide-text", action="append", default=[])
+    parser.add_argument("--yes", action="store_true", help="delete-all: really do it")
     parser.add_argument("--reviewers", type=int, default=2, help="release: how many must agree")
     parser.add_argument("--recording", type=Path, default=Path("data/recording"))
     parser.add_argument("--target", type=Path, default=Path("fixtures/real"))
     args = parser.parse_args()
+    base = args.recording.resolve().parent.parent
+    sys.stderr.write(f"30-day rule: {expire(base, SystemClock().now())}\n")
+    if args.step == "expire":
+        return 0
+    if args.step == "delete-all":
+        if not args.yes:
+            parser.error("this cannot be undone; add --yes")
+        sys.stdout.write("deleted: " + ", ".join(delete_all(base)) + "\n")
+        return 0
+    if not args.pack:
+        parser.error("name a pack")
     folder = args.recording / args.pack
     if args.step == "release":
         done, waiting = release(folder, args.target / args.pack, args.reviewers)
@@ -145,10 +181,11 @@ def main() -> int:
         hide: dict[str, tuple[Box, ...]] = {}
         for name, box in args.hide:
             hide[name] = (*hide.get(name, ()), box)
-        mark(folder, args.listing, args.reviewer, Review(hide=hide, drop=tuple(args.drop)))
+        review = Review(hide=hide, drop=tuple(args.drop), hide_text=tuple(args.hide_text))
+        mark(folder, args.listing, args.reviewer, review)
     else:
         for path in pending(folder, args.reviewer):
-            sys.stdout.write(f"{path.stem}\n")
+            sys.stdout.write(f"{path}\n")
             for photo in load_fixture(path).photos:
                 file = folder / str(photo.file)
                 with Image.open(file) as image:

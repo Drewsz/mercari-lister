@@ -62,7 +62,7 @@ class ListingStatus(StrEnum):
 class Shipping(StrEnum):
     SELLER_PAYS = "seller_pays"  # 送料込み
     BUYER_PAYS = "buyer_pays"  # 着払い
-    UNKNOWN = "unknown"  # priced like BUYER_PAYS, the cautious reading
+    UNKNOWN = "unknown"  # for sale: priced like BUYER_PAYS, the cautious reading
 
 
 class ItemCondition(StrEnum):
@@ -392,7 +392,7 @@ class SoldSample(Model):
     listing_id: str
     model_id: Slug
     kind: PriceKind
-    total_jpy: Yen  # contracts.rules.total_price_jpy, same rule as for live listings
+    total_jpy: Yen  # contracts.rules.sold_total_jpy: unknown shipping adds nothing
     seen_sold_at: UtcDatetime  # when we first read it on a sold page; the time of sale is unknown
 
 
@@ -491,8 +491,8 @@ class DealDecision(Model):
 
 class ListingRecord(Model):
     """What the store remembers about a listing opened for one watch. Two watches that both open
-    a listing have a record each. Kept after the 30-day purge, so it holds no description and no
-    photos."""
+    a listing have a record each. Kept after the 30-day purge, which empties the title, so it
+    holds no description and no photos."""
 
     listing_id: str
     watch_id: Slug
@@ -614,7 +614,7 @@ class NoticeKind(StrEnum):
     RECOVERED = "recovered"
     TEXT_ONLY = "text_only"  # AI off: cap reached or no key
     WOKE_UP = "woke_up"  # catching up after sleep
-    TOO_BROAD = "too_broad"  # a watch finds more than its share of openings; once a day each
+    TOO_BROAD = "too_broad"  # a watch finds more than its share of openings; one a day for all
     ERROR = "error"
 
 

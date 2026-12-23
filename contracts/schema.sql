@@ -81,7 +81,7 @@ CREATE TABLE alerts (
     watch_id   TEXT NOT NULL,
     model_id   TEXT NOT NULL,
     total_jpy  INTEGER NOT NULL,
-    draft_json TEXT NOT NULL, -- AlertDraft; purge blanks photo_url and decision.risks in it
+    draft_json TEXT NOT NULL, -- AlertDraft; purge blanks photo_url, risks and the wording of mods
     state      TEXT NOT NULL DEFAULT 'pending'
         CHECK (state IN ('pending', 'sending', 'sent', 'cancelled')),
     late       INTEGER NOT NULL DEFAULT 0 CHECK (late IN (0, 1)),
@@ -92,8 +92,8 @@ CREATE TABLE alerts (
 ) STRICT;
 CREATE INDEX alerts_by_listing ON alerts (listing_id);
 CREATE INDEX alerts_by_state ON alerts (state, created_at);
--- One alert at a time may be on its way for a listing, whichever watch it is for.
-CREATE UNIQUE INDEX alerts_one_open ON alerts (listing_id) WHERE state IN ('pending', 'sending');
+-- One alert at a time may be waiting for a listing, whichever watch it is for.
+CREATE UNIQUE INDEX alerts_one_open ON alerts (listing_id) WHERE state = 'pending';
 
 -- slot 'rating' holds good or bad (the last press wins); slot 'mute' holds mute.
 CREATE TABLE feedback (

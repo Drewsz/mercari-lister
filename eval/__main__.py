@@ -6,8 +6,10 @@
     report    the acceptance figures from recorded answers; free, as often as you like
     demo      the same report on the invented listings and the fakes
 
-judge and report use the tuning set. The held-out set needs --use-heldout "<why>", and every such
-use is written to data/eval/heldout-uses.jsonl.
+judge and report use the tuning set and, unless told --reads both, the cheap first read alone.
+Tuning can never spend the last $17 of the build budget: they are kept for the held-out run.
+The held-out set needs --use-heldout "<why>", takes both reads, and every
+such use is written to data/eval/heldout-uses.jsonl.
 """
 
 import argparse
@@ -27,10 +29,11 @@ from contracts.config import ENV_ANTHROPIC_KEY, ENV_CONFIG_PATH, Config, load_co
 from contracts.errors import DealfinderError
 from contracts.fixtures import LabelKind, ListingFixture, load_fixtures
 from contracts.interfaces import Clock
+from contracts.retention import expire
 from eval import wiring
 from eval.evaluate import Evaluator, Outcome, Parts, check_models
 from eval.labels import Merged, Truth, merge, questions
-from eval.record import RecordedAI
+from eval.record import HELDOUT_MICRO_USD, KeepForHeldout, RecordedAI, recorded_cost
 from eval.report import Context, render
 from eval.split import (
     EvalError,
@@ -68,6 +71,9 @@ class Workspace:
     @property
     def uses(self) -> Path:
         return self.out / "heldout-uses.jsonl"
+
+    def answers(self, side: Side) -> Path:
+        return self.out / f"answers-{side}.jsonl"
 
     def config(self) -> Config:
         path = Path(os.environ.get(ENV_CONFIG_PATH, self.root / "config.local.toml"))
@@ -150,7 +156,6 @@ async def evaluate(
     config = work.config()
     fixtures, merged = work.load()
     packs = wiring.packs_for(config, fixtures)
-    check_models(list(merged.truths.values()), packs)
     split = load_split(work.out / "split.json")
     choose(split, merged.truths, None)  # complain before a held-out use is written down
     if heldout_reason is not None and any(d.blocks for d in merged.open):
@@ -162,11 +167,12 @@ async def evaluate(
     truths = [merged.truths[i] for i in ids]
     truths = [t for t in truths if t.label is not None]
     items = {i: split[i].item for i in ids}
-    records = work.out / f"answers-{Side.HELDOUT if use else Side.TUNING}.jsonl"
+    records = work.answers(Side.HELDOUT if use else Side.TUNING)
     stage = "first read only" if first_only else "both reads"
 
     replay = RecordedAI(records, config.ai, work.clock, retry_failed=retry_failed)
     parts = wiring.real_parts(config, packs, work.clock, replay, work.fixtures)
+    check_models(truths, parts)
     evaluator = Evaluator(parts, first_only=first_only, probe=command == "judge")
     run = await evaluator.run(fixtures, truths, items)
 
@@ -186,26 +192,31 @@ async def evaluate(
         return text
 
     ledger = wiring.open_ledger(config, work.clock)
-    totals = ledger.totals()
-    left = totals.build_cap_micro_usd - totals.build_total_micro_usd
+    # What the held-out run has already cost need not be kept any more.
+    bought = recorded_cost(work.answers(Side.HELDOUT))
+    keep = 0 if use else max(0, HELDOUT_MICRO_USD - bought)
+    guarded = KeepForHeldout(ledger, keep)
+    left = guarded.left()
     lines = [f"{_counts(truths)}", f"Claude reads still to buy, {stage}:"]
     needed = replay.estimate_all(replay.missing.values())
     for model in sorted({r.ai_model for r in replay.missing.values()}):
         these = [r for r in replay.missing.values() if r.ai_model == model]
         lines.append(f"  {model}: up to {len(these)}, about {_usd(replay.estimate_all(these))}")
-    lines.append(f"about {_usd(needed)} in all; {_usd(left)} of the build budget is left")
+    lines.append(f"about {_usd(needed)} in all; {_usd(left)} of the build budget may be used")
+    if keep:
+        lines.append(f"({_usd(keep)} more is kept for the held-out run)")
     if not first_only:
-        lines.append("(buy --first-only first: then the number of second reads is known)")
+        lines.append("(buy --reads first before: then the number of second reads is known)")
     if spend_up_to is None or not replay.missing:
         return "\n".join([*lines, "nothing was bought"]) + "\n"
     limit = int(spend_up_to * 1_000_000)
     print("\n".join(lines), flush=True)
     if needed > min(limit, left):
-        raise EvalError("the estimate is above --spend-up-to or the build budget; nothing bought")
+        raise EvalError("the estimate is above --spend-up-to or what may be used; nothing bought")
     key = os.environ.get(ENV_ANTHROPIC_KEY)
     if not key:
         raise EvalError(f"{ENV_ANTHROPIC_KEY} is not set; nothing bought")
-    client = wiring.paid_ai(SecretStr(key), ledger, config, work.clock)
+    client = wiring.paid_ai(SecretStr(key), guarded, config, work.clock)
     buyer = RecordedAI(records, config.ai, work.clock, client, limit, retry_failed=retry_failed)
     parts = wiring.real_parts(config, packs, work.clock, buyer, work.fixtures)
     paid = await Evaluator(parts, first_only=first_only).run(fixtures, truths, items)
@@ -223,12 +234,13 @@ async def demo_outcomes(folder: Path) -> tuple[Outcome, ...]:
     world = make_world(folder)
     fixtures = invented_fixtures()
     truths = [
-        Truth(f.fixture_id, f.pack_id, f.expect.label, f.expect.bad_kind)
+        Truth(f.fixture_id, f.group, f.expect.label, f.expect.bad_kind)
         for f in fixtures.values()
         if f.expect is not None
     ]
     parts = Parts(
-        packs=world.packs,
+        targets=world.targets,
+        watch_ids=world.watch_ids,
         listing_filter=world.listing_filter,
         pricing=world.pricing,
         judge=world.judge,
@@ -262,13 +274,17 @@ def main(argv: Sequence[str], root: Path = ROOT, clock: Clock | None = None) -> 
         commands.add_parser(name, allow_abbrev=False)
     for name in ("judge", "report"):
         sub = commands.add_parser(name, allow_abbrev=False)
-        sub.add_argument("--first-only", action="store_true", help="the cheap first read alone")
+        sub.add_argument(
+            "--reads", choices=("first", "both"), help="default: first; both for the held-out set"
+        )
         sub.add_argument("--use-heldout", metavar="WHY", help="use the held-out set; recorded")
         if name == "judge":
             sub.add_argument("--spend-up-to", type=Decimal, metavar="USD", help="really buy")
             sub.add_argument("--retry-failed", action="store_true", help="ask again if unusable")
     args = parser.parse_args(argv)
     work = Workspace(root, clock or SystemClock())
+    if args.command != "demo":
+        print(f"30-day rule: {expire(root, work.clock.now())}", file=sys.stderr)
     try:
         if args.command == "merge":
             text = cmd_merge(work)
@@ -282,7 +298,8 @@ def main(argv: Sequence[str], root: Path = ROOT, clock: Clock | None = None) -> 
                     work,
                     args.command,
                     heldout_reason=args.use_heldout,
-                    first_only=args.first_only,
+                    first_only=(args.reads or ("both" if args.use_heldout is not None else "first"))
+                    == "first",
                     spend_up_to=getattr(args, "spend_up_to", None),
                     retry_failed=getattr(args, "retry_failed", False),
                 )

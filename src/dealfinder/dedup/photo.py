@@ -18,9 +18,10 @@ Share of pairs that match, measured on 400 invented scenes (tests/dedup/measure_
     another unit, fixed camera and marked spot          89%    94%    98%
     another scene                                        0%     0%     0%
 
-0.12, because a wrong match hides a deal while a missed one costs one extra alert. The last but
-one row is a real limit: two units that differ only in scratches look the same at this size. The
-drawings are simpler than photographs, so check the limit again on recorded ones.
+0.14, because a match only marks the alert as a possible relist and never holds it back: a wrong
+mark costs a glance, a missed one leaves a repeat unmarked. The last but one row is a real limit:
+two units that differ only in scratches look the same at this size. The drawings are simpler than
+photographs, so check the limit again on recorded ones.
 """
 
 import base64
@@ -36,7 +37,7 @@ from PIL import Image, ImageOps
 
 MAX_PIXELS = 40_000_000  # checked before decoding, against decompression bombs
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF")  # what contracts.models.Photo allows
-MAX_DIFFERENCE = 0.12
+MAX_DIFFERENCE = 0.14
 MIN_MARKS = 200  # fewer rising or falling cells: a blank picture, evidence of nothing
 
 _VERSION = "o1:"  # change it with the algorithm; hashes of two versions never match

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from contracts.config import ENV_ANTHROPIC_KEY, ENV_CONFIG_PATH
+from contracts.config import ENV_ANTHROPIC_KEY, ENV_CONFIG_PATH, load_config
+from contracts.errors import BudgetExceeded
 from contracts.fixtures import BadKind, FixtureOrigin, LabelKind, ListingFixture
 from contracts.interfaces import SpendLedger
 from contracts.models import (
@@ -21,6 +22,7 @@ from eval import wiring
 from eval.__main__ import demo_outcomes, main
 from eval.evaluate import Evaluator, Outcome, Parts
 from eval.labels import Truth
+from eval.record import HELDOUT_MICRO_USD, KeepForHeldout
 from eval.report import FAIL, NOT_ENOUGH, PASS, Context, leak_rule, pass_rule, render
 from eval.split import Side, extend_split
 from eval.stats import interval, upper_bound
@@ -66,8 +68,10 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(wiring, "packs_for", lambda config, fixtures: fake_packs())
     (tmp_path / "labels").mkdir()
     for f in invented_fixtures().values():
+        if f.group not in fake_packs():
+            continue
         assert f.expect is not None
-        folder = tmp_path / "fixtures" / "real" / f.pack_id
+        folder = tmp_path / "fixtures" / "real" / f.group
         folder.mkdir(parents=True, exist_ok=True)
         photos = []
         for i, p in enumerate(f.photos):
@@ -83,7 +87,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             "bad_kind": f.expect.bad_kind,
         }
         for side in "ab":
-            with (tmp_path / "labels" / f"{f.pack_id}-{side}.jsonl").open("a") as file:
+            with (tmp_path / "labels" / f"{f.group}-{side}.jsonl").open("a") as file:
                 file.write(json.dumps(label) + "\n")
     return tmp_path
 
@@ -126,6 +130,31 @@ def test_paid_only_when_told_and_never_twice(
         assert f.listing.listing_id not in text
 
 
+def test_tuning_cannot_eat_into_the_heldout_money(
+    run: Callable[..., int], root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clients: list[ScriptedAI] = []
+
+    def client(key: object, ledger: SpendLedger, config: object, clock: object) -> ScriptedAI:
+        clients.append(ScriptedAI(ledger))
+        return clients[-1]
+
+    monkeypatch.setattr(wiring, "paid_ai", client)
+    run("split")
+    ledger = wiring.open_ledger(load_config(root / "config.local.toml", allow_placeholders=True),
+                                FakeClock())  # fmt: skip
+    ledger.reserve(SpendScope.BUILD, "earlier", "any", 2_999_999)  # $20 - $17 - this = nothing
+    assert run("judge", "--spend-up-to", "20") == 1
+    assert run("judge", "--spend-up-to", "20", "--reads", "both") == 1
+    assert clients == []
+    assert run("judge", "--spend-up-to", "20", "--use-heldout", "testing the harness") == 0
+    assert clients[0].calls
+
+    guarded = KeepForHeldout(ledger, HELDOUT_MICRO_USD)
+    with pytest.raises(BudgetExceeded):  # the worst case of a single call counts too
+        guarded.reserve(SpendScope.BUILD, "x", "any", 2)
+
+
 def test_heldout_needs_the_flag_and_is_written_down(run: Callable[..., int], root: Path) -> None:
     log = root / "data" / "eval" / "heldout-uses.jsonl"
     run("split")
@@ -165,7 +194,7 @@ def test_split_is_exact_stratified_frozen_and_keeps_relists_together() -> None:
     held = [truths[i] for i, p in split.items() if p.side is Side.HELDOUT]
     assert len(held) == 600
     for pack in range(9):
-        assert 36 <= sum(t.label is BAD and t.pack_id == f"pack-{pack}" for t in held) <= 38
+        assert 36 <= sum(t.label is BAD and t.group == f"pack-{pack}" for t in held) <= 38
 
     items |= {"m0x001": "m0x000", "m0x002": "m0x000"}  # three relists of one item
     grouped = extend_split(truths, items, {})
@@ -183,8 +212,15 @@ async def test_a_bad_listing_cannot_hide_behind_its_price_or_status(tmp_path: Pa
     update = {"price_jpy": 900_000, "status": ListingStatus.SOLD}
     listing = fixture.listing.model_copy(update=update)
     fixture = fixture.model_copy(update={"listing": listing})
-    parts = Parts(world.packs, world.listing_filter, world.pricing, world.judge, _photo)
-    truth = Truth(fixture.fixture_id, fixture.pack_id, BAD, BadKind.FAKE)
+    parts = Parts(
+        targets=world.targets,
+        watch_ids=world.watch_ids,
+        listing_filter=world.listing_filter,
+        pricing=world.pricing,
+        judge=world.judge,
+        photo_bytes=_photo,
+    )
+    truth = Truth(fixture.fixture_id, fixture.group, BAD, BadKind.FAKE)
     outcome = await Evaluator(parts).one(fixture, truth, "x")
     assert outcome.as_good
     assert leak_rule([outcome]) == FAIL

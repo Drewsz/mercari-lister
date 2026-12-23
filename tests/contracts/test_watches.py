@@ -21,7 +21,13 @@ from contracts.models import (
 )
 from contracts.packs import load_packs
 from contracts.rules import Demand, is_quiet, may_spend, poll_plan, share_of
-from contracts.watches import Targets, searches_of, seed_watches
+from contracts.watches import (
+    Targets,
+    make_target,
+    searches_of,
+    seed_watches,
+    spec_from_pack,
+)
 from fakes import FakeClock, FakeStore, World, invented_fixtures, make_world
 
 SPEC = WatchSpec(
@@ -168,3 +174,9 @@ def test_quiet_hours() -> None:
     night = GlobalSettings(quiet_start_hour_jst=23, quiet_end_hour_jst=12)
     assert not is_quiet(noon, night)
     assert is_quiet(noon.replace(hour=2), night)
+
+
+def test_muting_a_model_of_an_earlier_pack_does_not_stop_the_watch(tmp_path: Path) -> None:
+    pack = next(iter(make_world(tmp_path).targets.packs.values()))
+    spec = spec_from_pack(pack).model_copy(update={"muted_models": ("from-another-pack",)})
+    assert make_target("w1", spec, pack).pack_id == pack.id

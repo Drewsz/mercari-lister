@@ -1,71 +1,36 @@
-"""Runs every packs/*.cases.jsonl present through the real filter. With no packs it passes."""
+"""Runs every packs/*.cases.jsonl present through the real filter, on a watch that uses the pack
+and asks for nothing else. With no packs it passes."""
 
-import json
 from pathlib import Path
 
-from contracts.models import ListingStatus
-from contracts.packs import Pack, PackCase, load_cases, load_pack
+from contracts.matching import plain_target
+from contracts.packs import FilterExpect, load_cases, load_packs
+from contracts.watches import Targets, spec_from_pack
 from dealfinder.filters import create_filter
-from fakes import fake_packs, invented_fixtures
+from fakes import invented_fixtures, make_world
 
 PACKS_DIR = Path(__file__).resolve().parents[2] / "packs"
 
 
-def problems_in(pack: Pack, cases: list[PackCase]) -> list[str]:
-    f = create_filter({pack.id: pack})
+def test_all_pack_cases_present(tmp_path: Path) -> None:
+    packs = load_packs(PACKS_DIR)
+    store = make_world(tmp_path, watches=False).store
+    targets = Targets(packs, store)
+    f = create_filter(targets)
     base = invented_fixtures()["good-gba-sp"].listing
     problems = []
-    for case in cases:
-        fields = {"title", "description", "price_jpy", "status", "condition"}
-        listing = base.model_copy(update={k: getattr(case, k) for k in fields})
-        got, want = f.check_detail(listing, pack.id), case.expect
-        checked = ["drop_reason"]
-        if want.drop_reason is None:
-            checked += ["model_id", "junk", "mod_kinds", "bundle"]
-            if not f.check_summary(listing, pack.id).passed:
-                problems.append(f"{pack.id}/{case.case_id}: dropped before it is opened")
-        problems += [
-            f"{pack.id}/{case.case_id}: {name} is {getattr(got, name)!r}"
-            for name in checked
-            if getattr(got, name) != getattr(want, name)
-        ]
-        # The same words on a sold page: nothing marked or unpriced may reach a median.
-        sold = listing.model_copy(update={"status": ListingStatus.SOLD})
-        found = f.classify_sold(sold, pack.id)
-        if found and (pack.price_model(found.model_id) != found.model_id):
-            problems.append(
-                f"{pack.id}/{case.case_id}: sold as {found.model_id}, a base-priced one"
-            )
-    return problems
-
-
-def problems_under(packs_dir: Path) -> list[str]:
-    problems = []
-    for path in sorted(packs_dir.glob("*.cases.jsonl")):
-        pack = load_pack(packs_dir / f"{path.name.removesuffix('.cases.jsonl')}.yaml")
-        problems += problems_in(pack, load_cases(path, pack))
-    return problems
-
-
-def test_all_pack_cases_present() -> None:
-    assert problems_under(PACKS_DIR) == []
-
-
-def test_no_packs_is_fine(tmp_path: Path) -> None:
-    assert problems_under(tmp_path) == []
-    assert problems_under(tmp_path / "absent") == []
-
-
-def test_a_wrong_case_is_reported(tmp_path: Path) -> None:
-    """The runner above really finds mistakes: 15 passing, 14 dropped, one wrong."""
-    pack = fake_packs()["gba-sp"]
-    (tmp_path / "gba-sp.yaml").write_text(pack.model_dump_json(), encoding="utf-8")
-    good = {"title": "GBA SP", "price_jpy": 8000, "expect": {"model_id": "ags-001"}}
-    box = {"title": "GBA SP 箱のみ", "price_jpy": 8000, "expect": {"drop_reason": "skip_word"}}
-    wrong = {"title": "GBA SP 箱のみ", "price_jpy": 8000, "expect": {"model_id": "ags-001"}}
-    rows = [good] * 15 + [box] * 14 + [wrong]
-    lines = [json.dumps({"case_id": f"c{n}", **row}) for n, row in enumerate(rows)]
-    (tmp_path / "gba-sp.cases.jsonl").write_text("\n".join(lines), encoding="utf-8")
-    problems = problems_under(tmp_path)
-    assert len(problems) == 2
-    assert all(p.startswith("gba-sp/c29: ") for p in problems)
+    for path in sorted(PACKS_DIR.glob("*.cases.jsonl")):
+        pack = packs[path.name.removesuffix(".cases.jsonl")]
+        watch_id = store.add_watch(spec_from_pack(pack)).watch_id
+        assert targets[watch_id].searches == plain_target(pack).searches
+        for case in load_cases(path, pack):
+            shared = ("title", "description", "price_jpy", "status", "sale_format", "condition")
+            item = base.model_copy(update={k: getattr(case, k) for k in shared})
+            got, want = f.check_detail(item, watch_id), case.expect
+            fields = FilterExpect.model_fields if want.drop_reason is None else ("drop_reason",)
+            wrong = [k for k in fields if getattr(got, k) != getattr(want, k)]
+            if want.drop_reason is None and not f.check_summary(item, watch_id).passed:
+                wrong.append("dropped before it is opened")
+            if wrong:
+                problems.append(f"{pack.id}/{case.case_id}: {wrong}")
+    assert problems == []

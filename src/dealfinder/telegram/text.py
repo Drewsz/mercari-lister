@@ -18,16 +18,17 @@ from contracts.models import (
     Shipping,
 )
 from contracts.rules import JST
-from contracts.wiring import Packs
+from contracts.watches import Targets
 
 CAPTION_LIMIT = 1024  # Bot API: "0-1024 characters after entities parsing"
 MESSAGE_LIMIT = 4096
 MAX_RISKS = 6
-MAX_UNKNOWN = 5  # alerts of unknown delivery listed in /status, the newest
+MAX_LISTED = 5  # lines of one kind in /status
+MAX_BROAD = 20  # as many as the TOO_BROAD notice names, which points to /status
 
 _JOINER = "\u2060"  # word joiner: invisible, no line break
 # Telegram makes links of bare URLs, @names, #tags, /commands and phone numbers by itself.
-_LINKABLE = re.compile(r"[@#$/.:+\\]|\d(?=[\d-])")
+_LINKABLE = re.compile(r"[@#$/.:+\\。．｡]|\d(?=[\d-])")
 
 
 def esc(text: str) -> str:
@@ -42,6 +43,11 @@ def untrusted(text: str, limit: int = 100) -> str:
     """One line that cannot format, link, mention, offer a command or reverse the text around it."""
     visible = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
     return esc(_LINKABLE.sub(rf"\g<0>{_JOINER}", clip(" ".join(visible.split()), limit)))
+
+
+def typed(text: str) -> str:
+    """What the owner sent, without the joiners he may have copied from a card."""
+    return text.replace(_JOINER, "")
 
 
 def untrusted_code(text: str, limit: int = 100) -> str:
@@ -70,20 +76,26 @@ def jst(at: datetime) -> str:
 
 
 def split(blocks: Iterable[str], limit: int = MESSAGE_LIMIT) -> list[str]:
-    """Join blocks into as few messages as fit."""
+    """Join blocks into as few messages as fit. Nothing is left out: a block too long for one
+    message goes out in pieces, as plain text."""
     messages: list[str] = []
     for block in blocks:
-        if messages and length(messages[-1]) + 1 + length(block) <= limit:
-            messages[-1] += "\n" + block
-        else:
-            messages.append(block)
+        pieces = [block]
+        if length(block) > limit:
+            text, size = html.unescape(re.sub(r"<[^>]*>", "", block)), limit // 2
+            pieces = [esc(text[i : i + size]) for i in range(0, len(text), size)]
+        for piece in pieces:
+            if messages and length(messages[-1]) + 1 + length(piece) <= limit:
+                messages[-1] += "\n" + piece
+            else:
+                messages.append(piece)
     return messages
 
 
 # --- Alerts -----------------------------------------------------------------------------------
 
 
-def alert_text(alert: Alert, packs: Packs, now: datetime) -> str:
+def alert_text(alert: Alert, now: datetime) -> str:
     """Fits a photo caption. When it is too long, risks are left out from the end, and it says
     so; marks, prices and link always stay."""
     risks = [f"- {untrusted(risk)}" for risk in alert.decision.risks]
@@ -94,9 +106,10 @@ def alert_text(alert: Alert, packs: Packs, now: datetime) -> str:
         message = "\n".join(
             [
                 *_marks(alert, now),
-                *_prices(alert, packs),
+                *_prices(alert),
                 *(["<b>Risks</b>", *lines] if lines else []),
                 untrusted_code(alert.title),
+                f"Watch: {untrusted(alert.watch_name, 80)} ({alert.watch_id})",
                 f'<a href="{esc(alert.url)}">Open listing</a>',
             ]
         )
@@ -111,8 +124,8 @@ def _marks(alert: Alert, now: datetime) -> list[str]:
     if unit.junk:
         marks.append("JUNK")
     if unit.modded:
-        # Says which kind, so that custom firmware is not taken for a reshell.
-        marks.append(f"MODDED ({' + '.join(kind.value for kind in unit.mod_kinds)})")
+        # Says how. The words may be Claude's, about seller text.
+        marks.append(f"MODDED ({untrusted(' + '.join(unit.mods), 80)})")
     if unit.unclear:
         marks.append("CHECK YOURSELF")
     if not marks:
@@ -126,10 +139,12 @@ def _marks(alert: Alert, now: datetime) -> list[str]:
         lines.append(f"Late: {duration(now - alert.event_at)} old, may be gone")
     if not alert.judged:
         lines.append("Photos not checked: text filters only")
+    if alert.possible_relist:
+        lines.append("Possible relist: same photo as an earlier alert")
     return lines
 
 
-def _prices(alert: Alert, packs: Packs) -> list[str]:
+def _prices(alert: Alert) -> list[str]:
     decision = alert.decision
     total = f"<b>{yen(decision.total_jpy)}</b> total"
     added = decision.total_jpy - alert.price_jpy
@@ -150,7 +165,7 @@ def _prices(alert: Alert, packs: Packs) -> list[str]:
         if usual.model_id != alert.model_id:
             what += f" of {usual.model_id}"
         if decision.classification.bundle:
-            what += ", console only"
+            what += ", product only"
         lines.append(f"{what}: {yen(usual.median_jpy)}, from {usual.sample_count} sales")
         if decision.percent_below is not None:
             below = decision.percent_below
@@ -167,9 +182,16 @@ def _prices(alert: Alert, packs: Packs) -> list[str]:
 # --- /status ----------------------------------------------------------------------------------
 
 
-def status_text(health: HealthStatus, settings: GlobalSettings, unknown: list[Alert]) -> str:
+def status_text(
+    health: HealthStatus, settings: GlobalSettings, unknown: list[Alert], targets: Targets
+) -> str:
+    def name(watch_id: str) -> str:
+        watch = targets.watch(watch_id)
+        return f"{untrusted(watch.spec.name, 40)} ({watch_id})" if watch else watch_id
+
     state = {
         RunState.RUNNING: "Running",
+        RunState.IDLE: "Idle: no active watch. /add one",
         RunState.PAUSED: "PAUSED. /pause off resumes",
         RunState.BLOCKED: "BLOCKED by Mercari. /pause off clears it",
     }[health.state]
@@ -182,6 +204,22 @@ def status_text(health: HealthStatus, settings: GlobalSettings, unknown: list[Al
     )
     if health.last_gap_from and health.last_gap_to:
         lines.append(f"Last gap: {jst(health.last_gap_from)} to {jst(health.last_gap_to)}")
+
+    lines += ["", f"<b>Watches: {health.active_watches} active</b>"]
+    for watch_id in health.poll_plan.slowed[:MAX_LISTED]:
+        pace = health.poll_plan.pace_of(watch_id)
+        if pace:
+            lines.append(f"- slowed to {pace.day_minutes} min: {name(watch_id)}")
+    if left := len(health.poll_plan.slowed) - MAX_LISTED:
+        lines += [f"- and {left} more slowed"] if left > 0 else []
+    broad = sorted(((n, i) for i, n in health.unopened_today.items() if n), reverse=True)
+    for count, watch_id in broad[:MAX_BROAD]:
+        lines.append(f"- too broad, {count} not opened today: {name(watch_id)}")
+    if broad[MAX_BROAD:]:
+        lines.append(f"- and {len(broad) - MAX_BROAD} more too broad")
+    for watch_id, problem in list(targets.problems().items())[:MAX_LISTED]:
+        lines.append(f"- NOT WORKING: {name(watch_id)}: {esc(clip(problem, 100))}")
+
     spend = health.spend
     if health.text_only_reason:
         ai = f"off, text filters only ({untrusted(health.text_only_reason, 200)})"
@@ -189,18 +227,32 @@ def status_text(health: HealthStatus, settings: GlobalSettings, unknown: list[Al
         ai = "on"
     today, cap = spend.running_today_micro_usd / 1e6, spend.running_cap_micro_usd / 1e6
     lines += [
-        f"Up since: {jst(health.started_at)}",
-        f"Mercari requests today: {health.requests_today:,} of {health.requests_cap:,}",
-        f"AI: {ai}",
-        f"AI cost today: ${today:.2f} of ${cap:.2f}",
-        f"Waiting for a price drop: {health.watch_count}",
-        f"Late alerts in 24 h: {health.late_alerts_24h}",
-        f"Alerts waiting to be sent: {health.undelivered_alerts}",
-        f"Alerts that may not have arrived: {health.unknown_delivery_alerts}",
+        f"Waiting for a price drop: {health.reread_count}",
+        "",
+        "<b>Today</b>",
+        f"Mercari requests: {health.requests_today:,} of {health.requests_cap:,}",
+        "(pages and photos I opened; for each page the browser also loads many more files)",
+        f"AI: {ai}, ${today:.2f} of ${cap:.2f}",
+        "",
+        "<b>Alerts</b>",
+        f"Waiting to be sent: {health.undelivered_alerts}",
+        f"Late in 24 h: {health.late_alerts_24h}",
+        f"May not have arrived: {health.unknown_delivery_alerts}",
     ]
-    for alert in unknown[-MAX_UNKNOWN:]:
-        name = esc(clip(alert.model_name, 80))
-        lines.append(f'- <a href="{esc(alert.url)}">{name}, {yen(alert.decision.total_jpy)}</a>')
+    for alert in unknown[-MAX_LISTED:]:
+        what = f"{esc(clip(alert.model_name, 80))}, {yen(alert.decision.total_jpy)}"
+        lines.append(f'- <a href="{esc(alert.url)}">{what}</a>')
     junk, modded = ("on" if on else "off" for on in (settings.junk_on, settings.modded_on))
-    lines.append(f"Junk alerts {junk}, modded alerts {modded}")
+    lines += [
+        f"Junk {junk}, modded {modded}, quiet hours {quiet(settings)}",
+        "",
+        f"Up since {jst(health.started_at)}",
+    ]
     return "\n".join(lines)
+
+
+def quiet(settings: GlobalSettings) -> str:
+    start, end = settings.quiet_start_hour_jst, settings.quiet_end_hour_jst
+    if start is None or end is None or start == end:
+        return "off"
+    return f"{start}:00 to {end}:00 JST"

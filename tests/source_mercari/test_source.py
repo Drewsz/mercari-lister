@@ -1,27 +1,36 @@
 """Short tests for what could get the owner blocked or leak personal data."""
 
+import asyncio
 import io
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from PIL import Image
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from pydantic import SecretBytes
 
 from contracts.errors import RequestBudgetExhausted, SourceBlocked, SourceChanged
 from contracts.fixtures import load_fixtures
-from contracts.models import ItemCondition, SearchQuery, Shipping
-from contracts.packs import load_pack
+from contracts.matching import match_text, plain_target
+from contracts.models import ItemCondition, SearchQuery, SellerRating, Shipping
+from contracts.packs import load_cases, load_pack
 from contracts.ratelimit import MercariRateLimiter
+from contracts.retention import delete_all, expire
 from dealfinder.source_mercari.browser import (
     BLOCKED_URLS,
+    Browser,
     LoadedPage,
     LoadedPhoto,
     is_refusal,
     looks_refused,
 )
-from dealfinder.source_mercari.record import BLOCK_FILE, Recorder
+from dealfinder.source_mercari.mask import hide_text
+from dealfinder.source_mercari.record import Recorder, _clear_block
 from dealfinder.source_mercari.review import Review, mark, pending, release
 from dealfinder.source_mercari.source import MercariSource
 from fakes.clock import FakeClock
@@ -38,6 +47,7 @@ class FakeLoader:
         self.opened: list[str] = []
         self.scrolled: str | None = None  # the page after scrolling
         self.error: Exception | None = None
+        self.on_block: Callable[[str], None] = lambda _: None
 
     async def open_page(
         self, url: str, ready: str, needs_scroll: Callable[[str], bool]
@@ -91,6 +101,9 @@ async def test_a_block_stops_every_later_request(how: str) -> None:
     with pytest.raises(SourceBlocked):
         await source.fetch_photo(pages.PHOTOS[0])
     assert len(loader.opened) == limiter.count == 1
+    source.clear_block()  # the owner said so
+    loader.html = pages.search(pages.tile("m1"))
+    assert len((await source.search(QUERY)).listings) == 1
 
 
 async def test_every_request_waits_for_the_limiter(tmp_path: Path) -> None:
@@ -130,6 +143,7 @@ async def test_item_page_is_read_without_the_seller() -> None:
     assert (detail.price_jpy, detail.condition) == (1200, ItemCondition.FAIR)
     assert detail.shipping is Shipping.BUYER_PAYS
     assert detail.photo_urls == tuple(pages.PHOTOS)
+    assert detail.seller_rating == SellerRating(stars=4.5, reviews=1234)
     text = detail.model_dump_json()
     assert pages.SELLER_ID not in text
     assert pages.SELLER_NAME not in text
@@ -171,6 +185,10 @@ async def test_an_unknown_search_page_is_never_an_empty_result(html: str) -> Non
         await source.search(QUERY)
 
 
+def _names(folder: Path) -> set[str]:
+    return {p.name for p in folder.rglob("*") if p.is_file()}
+
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -184,7 +202,9 @@ async def test_recorder_resumes_and_releases_only_reviewed_photos(tmp_path: Path
         ) -> LoadedPage:
             loader.opened.append(url)
             if "/item/" in url:
-                return LoadedPage(200, pages.item("GBA SP 本体 〒123-4567 090-1234-5678"))
+                return LoadedPage(
+                    200, pages.item("GBA SP 本体 たろう様専用 〒123-4567 090-1234-5678")
+                )
             sold = "sold_out" in url
             status = "sold_out|trading" if sold else "on_sale"
             return LoadedPage(200, pages.search(pages.tile("m900"), status=status))
@@ -192,37 +212,194 @@ async def test_recorder_resumes_and_releases_only_reviewed_photos(tmp_path: Path
     source, _ = make(Pages())
     requests = []
     for _ in range(2):
-        recorder = Recorder(source, tmp_path / "raw")
-        await recorder.run(recorder.pages(pack, 1))
-        await recorder.run(recorder.listings(pack, ["m900"], "general"))
+        recorder = Recorder(source, tmp_path / "data/recording")
+        await recorder.pages(pack, 1)
+        await recorder.listings(pack, ["m900"], "general")
         requests.append(len(loader.opened))
     assert requests[0] == requests[1]
 
-    raw, out = tmp_path / "raw" / pack.id, tmp_path / "out" / pack.id
+    raw, out = tmp_path / "data/recording" / pack.id, tmp_path / "fixtures/real" / pack.id
     saved = (raw / "m900.json").read_text()
     assert "123-4567" not in saved
     assert "090-1234" not in saved
+    assert "たろう" not in saved
     mark(raw, "m900", "a", Review(hide={"m900-1.png": ((0, 0, 20, 20),)}))
     assert (pending(raw, "a"), len(pending(raw, "b"))) == ([], 1)
     assert release(raw, out) == (0, 1)
-    assert load_fixtures(tmp_path / "out") == []
+    assert load_fixtures(tmp_path / "fixtures/real") == []
     mark(raw, "m900", "b", Review(drop=("m900-2.png",)))
     assert release(raw, out) == (1, 0)
-    (fixture,) = load_fixtures(tmp_path / "out")
+    (fixture,) = load_fixtures(tmp_path / "fixtures/real")
     assert [p.file for p in fixture.photos] == ["m900-1.jpg"]
     with Image.open(io.BytesIO((out / "m900-1.jpg").read_bytes())) as image:
         covered = image.convert("L").crop((0, 0, 50, 50)).tobytes()
     assert max(covered) < 10
     assert not list(raw.glob("m900-*"))
 
+    broken = raw / "m1.json"
+    broken.write_text("{")
+    read_at = fixture.listing.observed_at
+    assert expire(tmp_path, read_at + timedelta(days=30)).emptied == 0
+    done = expire(tmp_path, read_at + timedelta(days=31))
+    assert (done.emptied, len(done.problems)) == (1, 1)
+    (old,) = load_fixtures(tmp_path / "fixtures/real")
+    assert (old.photos, old.listing.description) == ((), "")
+    assert "GBA SP" not in (raw / "m900.json").read_text()
+    assert _names(tmp_path) == {"m900.json", "m1.json", "m900.a.json", "m900.b.json"}
+    delete_all(tmp_path)
+    assert _names(tmp_path) == set()
 
-async def test_recorder_stays_stopped_after_a_block(tmp_path: Path) -> None:
+
+def test_mask_hides_people_and_leaves_products_alone() -> None:
+    for path in sorted((ROOT / "packs").glob("*.yaml")):
+        pack = load_pack(path)
+        target = plain_target(pack)
+        for case in load_cases(path.with_suffix(".cases.jsonl"), pack):
+            masked = hide_text(case.title), hide_text(case.description)
+            assert match_text(target, *masked) == match_text(target, case.title, case.description)
+            if "様専用" not in case.title:  # an invented buyer
+                assert masked == (case.title, case.description)
+        for model in pack.models:
+            for text in (model.model_number, model.name, *model.aliases):
+                assert hide_text(text) == text
+    for text in ("本体仕様 です", "お客様 へ", "JAN 4902370505566", "製造番号 XJF10123456"):
+        assert hide_text(text) == text
+    for secret in (
+        "たろう様専用", "たろうさん専用", "たろうちゃん専用", "090−1234−5678", "03(1234)5678",
+        "+81 90 1234 5678", "０９０ー１２３４ー５６７８", "LINE ID: taro_123", "a@example.com",
+        "〒123-4567", "東京都見本区例町1-2-3", "見本市例町1丁目2-3",
+    ):  # fmt: skip
+        hidden = hide_text(f"本体 {secret} です")
+        assert hidden.startswith("本体 [hidden]"), secret
+        assert not set("1234１２３４た") & set(hidden), secret
+
+
+async def test_a_block_stops_every_process_until_the_owner_clears_it(tmp_path: Path) -> None:
     pack = load_pack(ROOT / "packs" / "gba-sp.yaml")
+    clock = FakeClock()
     loader = FakeLoader(status=429)
-    for _ in range(2):  # a new source each time, as after a restart
-        source, _ = make(loader)
-        recorder = Recorder(source, tmp_path)
-        with pytest.raises(SourceBlocked):
-            await recorder.run(recorder.pages(pack, 1))
+    sources = []
+    for _ in range(2):  # the recorder and the app, or one of them after a restart
+        limiter = MercariRateLimiter(tmp_path / "s", clock, seconds_per_request=5, max_per_day=99)
+        sources.append(MercariSource(loader, limiter, clock, SecretBytes(b"s" * 32)))
+    with pytest.raises(SourceBlocked):
+        await sources[0].search(QUERY)
+    loader.status = 200
+    with pytest.raises(SourceBlocked):
+        await Recorder(sources[1], tmp_path).pages(pack, 1)
     assert len(loader.opened) == 1
-    assert (tmp_path / BLOCK_FILE).exists()
+    assert _clear_block(limiter) == 2  # a test, like a script, is nobody at a terminal
+    assert limiter.blocked_reason() == "HTTP 429"
+    sources[0].clear_block()
+    loader.html = pages.item()
+    assert await sources[1].fetch_detail("m900")
+
+
+async def test_unknown_pages_in_a_row_and_a_web_page_for_a_photo_are_blocks() -> None:
+    source, limiter = make(FakeLoader("<main>new</main>"))
+    for expected in (SourceChanged, SourceChanged, SourceBlocked, SourceBlocked):
+        with pytest.raises(expected):
+            await source.search(QUERY)
+    assert limiter.count == 3
+
+    class HtmlPhoto(FakeLoader):
+        async def open_photo(self, url: str) -> LoadedPhoto:
+            return LoadedPhoto(200, "text/html", b"<html>")
+
+    source, limiter = make(HtmlPhoto())
+    with pytest.raises(SourceBlocked):
+        await source.fetch_photo(pages.PHOTOS[0])
+    assert limiter.blocked_reason()
+
+
+class FakeTab:
+    """A Playwright page that loads with status 200 but without the expected layout."""
+
+    def __init__(self, *, frame: str = "", url: str = "", text: str = "", refuse: int = 0) -> None:
+        self.frame, self.moved_to, self.text, self.refuse = frame, url, text, refuse
+        self.url = ""
+        self.context = self
+        self.close_with: Exception | None = None
+        self.close_hangs = False
+        self.handler: Callable[[Any], None] = lambda _: None
+
+    def on(self, event: str, handler: Callable[[Any], None]) -> None:
+        if event == "response":
+            self.handler = handler
+
+    async def new_page(self) -> "FakeTab":
+        return self
+
+    async def new_cdp_session(self, page: object) -> "FakeTab":
+        return self
+
+    async def send(self, *args: object) -> None: ...
+
+    async def goto(self, url: str, **_: object) -> SimpleNamespace:
+        self.url = url
+        if self.refuse:
+            self.handler(SimpleNamespace(status=self.refuse, url="https://api.mercari.jp/v2/x"))
+        return SimpleNamespace(status=200)
+
+    async def wait_for_selector(self, *_: object, **__: object) -> None:
+        self.url = self.moved_to or self.url
+        raise PlaywrightTimeout("nothing")
+
+    async def content(self) -> str:
+        return ""
+
+    async def title(self) -> str:
+        return ""
+
+    async def inner_text(self, _: str) -> str:
+        return self.text
+
+    async def query_selector_all(self, selector: str) -> list["FakeTab"]:
+        return [self] if self.frame and selector.startswith("iframe") else []
+
+    async def get_attribute(self, _: str) -> str:
+        return self.frame
+
+    async def close(self) -> None:
+        if self.close_with:
+            raise self.close_with
+        if self.close_hangs:
+            await asyncio.Event().wait()
+
+
+def browser_with(tab: FakeTab) -> tuple[MercariSource, FakeRateLimiter]:
+    browser = Browser()
+    browser._context = cast(Any, tab)
+    clock = FakeClock()
+    limiter = FakeRateLimiter(clock)
+    return MercariSource(browser, limiter, clock, SecretBytes(b"s" * 32)), limiter
+
+
+@pytest.mark.parametrize(
+    "tab",
+    [
+        FakeTab(frame="https://example.com/turnstile/x"),
+        FakeTab(url="https://login.jp.mercari.com/signin"),
+        FakeTab(text="Verify you are human"),
+        FakeTab(text="アクセスが一時的に制限されています"),
+    ],
+)
+async def test_block_pages_with_status_200_stop_everything(tab: FakeTab) -> None:
+    source, limiter = browser_with(tab)
+    with pytest.raises(SourceBlocked):
+        await source.search(QUERY)
+    assert limiter.blocked_reason()
+
+
+@pytest.mark.parametrize("closing", ["fails", "hangs"])
+async def test_a_block_survives_a_tab_that_does_not_close(
+    closing: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("dealfinder.source_mercari.browser.CLOSE_TIMEOUT_S", 0.01)
+    tab = FakeTab(refuse=429)
+    tab.close_with = PlaywrightError("crashed") if closing == "fails" else None
+    tab.close_hangs = closing == "hangs"
+    source, limiter = browser_with(tab)
+    with pytest.raises(SourceBlocked):
+        await source.search(QUERY)
+    assert "429" in str(limiter.blocked_reason())

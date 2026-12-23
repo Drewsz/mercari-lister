@@ -3,11 +3,12 @@
 What "alerts as good" means here. An alert's heading is `Classification.heading`
 (contracts/models.py), and PricingEngine.classify works it out without looking at any price. So a
 listing alerts as good exactly when it is not rejected and its heading is GOOD: neither JUNK, nor
-MODDED, nor CHECK YOURSELF. Whether it then really goes out depends on price, max price, mutes and
-switches; none of these is looked at, so a mistake cannot hide behind a high price.
+MODDED, nor CHECK YOURSELF. Whether it then really goes out depends on price, max price and
+the owner's switches; none of these is looked at, so a mistake cannot hide behind a high price.
 
-For the same reason the filter sees every listing as on sale and inside the pack's price range:
-otherwise a bad listing dropped for its price would count as caught.
+For the same reason the filter sees every listing as on sale at a fixed price inside the watch's
+price range: otherwise a bad listing dropped for its price would count as caught. The watches used
+are plain ones, one for each group: they take every condition, seller and model.
 
 Calls saved without changing either pass rule: if the filter's result can never end as GOOD,
 whatever Claude says (dropped, or marked junk or modded: a verdict cannot clear a mark), Claude is
@@ -29,8 +30,9 @@ from contracts.models import (
     ListingDetail,
     ListingStatus,
     ReadStage,
+    SaleFormat,
 )
-from contracts.packs import Pack
+from contracts.packs import Target
 from eval.labels import Truth
 from eval.photos import photo_from
 from eval.record import NotRecorded
@@ -66,7 +68,8 @@ class Outcome:
 
 @dataclass(frozen=True)
 class Parts:
-    packs: Mapping[str, Pack]
+    targets: Mapping[str, Target]  # by watch id
+    watch_ids: Mapping[str, str]  # group -> its watch
     listing_filter: ListingFilter
     pricing: PricingEngine
     judge: Judge
@@ -79,11 +82,12 @@ class Run:
     stopped: str | None  # why paid work ended early
 
 
-def _without_price(listing: ListingDetail, pack: Pack) -> ListingDetail:
+def _without_price(listing: ListingDetail, target: Target) -> ListingDetail:
     price = listing.price_jpy
-    if not any(s.price_min_jpy <= price <= s.price_max_jpy for s in pack.searches):
-        price = pack.searches[0].price_min_jpy
-    return listing.model_copy(update={"price_jpy": price, "status": ListingStatus.ON_SALE})
+    if not any(s.price_min_jpy <= price <= s.price_max_jpy for s in target.searches):
+        price = target.searches[0].price_min_jpy
+    plain = {"status": ListingStatus.ON_SALE, "sale_format": SaleFormat.FIXED_PRICE}
+    return listing.model_copy(update={"price_jpy": price, **plain})
 
 
 class Evaluator:
@@ -94,23 +98,24 @@ class Evaluator:
         self._first_only = first_only
         self._probe = probe
 
-    def _filter(self, listing: ListingDetail, pack_id: str) -> FilterResult:
-        summary = self._parts.listing_filter.check_summary(listing, pack_id)
+    def _filter(self, listing: ListingDetail, watch_id: str) -> FilterResult:
+        summary = self._parts.listing_filter.check_summary(listing, watch_id)
         if not summary.passed:
             return summary
-        return self._parts.listing_filter.check_detail(listing, pack_id)
+        return self._parts.listing_filter.check_detail(listing, watch_id)
 
-    def _could_be_good(self, result: FilterResult, pack: Pack) -> bool:
-        ideal = (GOOD_VERDICT.model_copy(update={"model_id": m.id}) for m in pack.models)
+    def _could_be_good(self, result: FilterResult, target: Target) -> bool:
+        ideal = (GOOD_VERDICT.model_copy(update={"model_id": m.id}) for m in target.models)
         found = (self._parts.pricing.classify(result, v, unconfirmed=False) for v in ideal)
         return any(c.heading is Heading.GOOD for c in found)
 
     async def one(self, fixture: ListingFixture, truth: Truth, item: str) -> Outcome:
-        parts, pack = self._parts, self._parts.packs[fixture.pack_id]
-        plain = _without_price(fixture.listing, pack)
+        parts = self._parts
+        target = parts.targets[parts.watch_ids[fixture.group]]
+        plain = _without_price(fixture.listing, target)
         ignored = plain != fixture.listing
-        result = self._filter(plain, pack.id)
-        if not self._could_be_good(result, pack):
+        result = self._filter(plain, target.watch_id)
+        if not self._could_be_good(result, target):
             c = parts.pricing.classify(result, None, unconfirmed=False)
             return Outcome(truth, item, c, by_text=True, price_ignored=ignored)
         photos = [
@@ -133,8 +138,8 @@ class Evaluator:
                 with suppress(AIBadResponse, NotRecorded):
                     await read(ReadStage.SECOND)
             return Outcome(truth, item, None, price_ignored=ignored)
-        right = truth.model_id is None or _price_model(pack, truth.model_id) == _price_model(
-            pack, c.model_id
+        right = truth.model_id is None or _price_model(target, truth.model_id) == _price_model(
+            target, c.model_id
         )
         return Outcome(truth, item, c, price_ignored=ignored, right_model=right)
 
@@ -166,15 +171,16 @@ class Evaluator:
         return Run(outcomes, stopped[0] if stopped else None)
 
 
-def _price_model(pack: Pack, model_id: str | None) -> str | None:
-    if model_id is None or pack.model(model_id) is None:
+def _price_model(target: Target, model_id: str | None) -> str | None:
+    if model_id is None or target.model(model_id) is None:
         return None
-    return pack.price_model(model_id)
+    return target.price_model(model_id)
 
 
-def check_models(truths: Sequence[Truth], packs: Mapping[str, Pack]) -> None:
+def check_models(truths: Sequence[Truth], parts: Parts) -> None:
     """A labelled model must exist, or it would silently count as a wrong answer."""
     for t in truths:
-        known = t.model_id is None or packs[t.pack_id].model(t.model_id) is not None
+        target = parts.targets[parts.watch_ids[t.group]]
+        known = t.model_id is None or target.model(t.model_id) is not None
         if t.label is LabelKind.GOOD and not known:
-            raise PackError(f"{t.fixture_id}: {t.model_id} is not a model of {t.pack_id}")
+            raise PackError(f"{t.fixture_id}: {t.model_id} is not a model of {t.group}")

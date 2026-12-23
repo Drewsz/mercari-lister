@@ -7,11 +7,11 @@ from collections import Counter
 from collections.abc import Coroutine
 from datetime import datetime, timedelta
 
-from contracts.config import PaceConfig
 from contracts.errors import DeliveryUnknown, NotDelivered, SourceError
 from contracts.interfaces import Clock, Notifier, Store
 from contracts.models import Alert, Notice, NoticeKind, Photo
-from contracts.rules import is_late, jst_day
+from contracts.rules import is_late, is_quiet, jst_day
+from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.state import Memory
 from dealfinder.pipeline.traffic import Halted, Traffic
 
@@ -30,14 +30,14 @@ class Sender:
         store: Store,
         traffic: Traffic,
         memory: Memory,
-        pace: PaceConfig,
+        schedule: Schedule,
         clock: Clock,
     ) -> None:
         self._notifier = notifier
         self._store = store
         self._traffic = traffic
         self._memory = memory
-        self._pace = pace
+        self._schedule = schedule
         self._clock = clock
         self._failures: Counter[int] = Counter()
         self._photos: dict[int, Photo | None] = {}
@@ -87,14 +87,28 @@ class Sender:
         # Those that failed least go first, so that one bad alert cannot hold up the others.
         waiting = sorted(self._store.pending_alerts(), key=lambda a: self._failures[a.alert_id])
         for alert in waiting:
+            if self._schedule.stopped(alert.watch_id):
+                continue
             photo = await self._photo(alert)
             if self._store.global_settings().paused:
                 return
+            if self._schedule.stopped(alert.watch_id):
+                continue  # the next step cancels it
             if not await _finish(self._send_alert(alert, photo)):
                 self._failed_at = self._clock.now()
                 failed += 1
                 if failed == GIVE_UP_ROUND_AFTER:
                     return
+
+    def stopped(self) -> list[Alert]:
+        """Alerts that wait, of watches that the owner paused or deleted."""
+        waiting = self._store.pending_alerts()
+        return [a for a in waiting if self._schedule.stopped(a.watch_id)]
+
+    def cancel(self, alert: Alert) -> None:
+        self._store.cancel_alert(alert.alert_id)
+        self._photos.pop(alert.alert_id, None)
+        self._failures.pop(alert.alert_id, None)
 
     async def _send_notice(self, notice: Notice) -> bool:
         try:
@@ -123,12 +137,14 @@ class Sender:
 
     async def _send_alert(self, alert: Alert, photo: Photo | None) -> bool:
         """False if this round should slow down."""
-        late = is_late(alert.event_at, self._clock.now(), self._pace)
+        now = self._clock.now()
+        late = is_late(alert.event_at, now, self._schedule.late_after(alert.watch_id, now))
+        silent = is_quiet(now, self._store.global_settings())
         self._store.mark_sending(alert.alert_id, late=late)
         try:
             async with asyncio.timeout(SEND_SECONDS):
                 message_id = await self._notifier.send_alert(
-                    self._store.get_alert(alert.alert_id) or alert, photo
+                    self._store.get_alert(alert.alert_id) or alert, photo, silent=silent
                 )
         except NotDelivered:
             self._store.mark_pending(alert.alert_id)

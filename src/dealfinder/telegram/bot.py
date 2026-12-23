@@ -3,18 +3,25 @@
 import asyncio
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel, Field, ValidationError
 
-from contracts.config import PaceConfig, TelegramConfig
+from contracts.config import DealConfig, PaceConfig, TelegramConfig
 from contracts.errors import DeliveryUnknown, NotDelivered, NotFound, NotifyError
-from contracts.interfaces import Clock, StatusProvider, Store
-from contracts.models import Alert, FeedbackKind, Notice, Photo
-from contracts.rules import is_late
-from contracts.wiring import Packs
-from dealfinder.telegram.commands import Commands
-from dealfinder.telegram.text import MESSAGE_LIMIT, alert_text, clip, duration, esc
+from contracts.interfaces import Clock, StatusProvider, Store, WatchParser
+from contracts.models import Alert, FeedbackKind, Notice, NoticeKind, Photo
+from contracts.watches import Targets
+from dealfinder.telegram.dialog import Dialog, Reading, Reply, Rows
+from dealfinder.telegram.text import (
+    MESSAGE_LIMIT,
+    alert_text,
+    clip,
+    duration,
+    esc,
+    split,
+    untrusted,
+)
 from dealfinder.telegram.transport import Api, Rejected
 
 log = logging.getLogger(__name__)
@@ -24,6 +31,11 @@ SECONDS_BETWEEN_MESSAGES = 1.0  # "avoid sending more than one message per secon
 MAX_PHOTO_BYTES = 10_000_000
 POLL_SECONDS = 25  # short, because after a sleep the dead connection must time out first
 MAX_BACKOFF_SECONDS = 60.0
+FORWARDED = (
+    "I ignore forwarded messages, because someone else wrote them. Please say it in your own words."
+)
+MAX_BUTTON_DATA = 64  # bytes
+OLD = timedelta(minutes=5)  # an answer to an older message says how old it is
 
 BUTTONS = {"g": FeedbackKind.GOOD, "b": FeedbackKind.BAD, "m": FeedbackKind.MUTE}
 _BUTTON_DATA = re.compile(r"v1:([gbm]):([0-9]{1,18})")
@@ -33,11 +45,39 @@ class _Id(BaseModel):
     id: int
 
 
+class _Button(BaseModel):
+    callback_data: str | None = None
+
+
+class _Keyboard(BaseModel):
+    inline_keyboard: list[list[_Button]]
+
+
+class _RepliedTo(BaseModel):
+    sender: _Id | None = Field(default=None, alias="from")
+    reply_markup: _Keyboard | None = None
+
+
 class _Message(BaseModel):
+    message_id: int
     chat: _Id
     sender: _Id | None = Field(default=None, alias="from")
     date: int  # 0 for a message that is no longer accessible
     text: str | None = None
+    reply_to_message: _RepliedTo | None = None
+    forward_origin: object = None
+    via_bot: object = None
+
+    @property
+    def is_his_own(self) -> bool:
+        """Telegram names the owner as sender of what he forwards, too."""
+        return self.forward_origin is None and self.via_bot is None
+
+    def replied_to(self) -> list[str]:
+        """The button data of the message this one replies to."""
+        markup = self.reply_to_message.reply_markup if self.reply_to_message else None
+        rows = markup.inline_keyboard if markup else []
+        return [b.callback_data for row in rows for b in row if b.callback_data]
 
 
 class _Press(BaseModel):
@@ -58,52 +98,63 @@ class Bot:
         api: Api,
         telegram: TelegramConfig,
         store: Store,
-        packs: Packs,
+        targets: Targets,
+        watch_parser: WatchParser | None,
         pace: PaceConfig,
+        deal: DealConfig,
         clock: Clock,
     ) -> None:
         self._api = api
         self._owner = telegram.owner_chat_id
         self._store = store
-        self._packs = packs
-        self._pace = pace
+        self._targets = targets
         self._clock = clock
-        self._commands = Commands(store, packs, clock)
+        self._dialog = Dialog(store, targets, watch_parser, pace, deal, clock)
+        self._reading: asyncio.Task[None] | None = None  # Dialog allows one at a time
         self._one_at_a_time = asyncio.Lock()
         self._next_send = 0.0  # monotonic
         self._flood_until = 0.0  # monotonic; Telegram told us to wait until then
 
     # --- Notifier -----------------------------------------------------------------------------
 
-    async def send_alert(self, alert: Alert, photo: Photo | None) -> int:
-        text = alert_text(alert, self._packs, self._clock.now())
-        names = {"g": "Good", "b": "Bad", "m": "Mute model"}
-        row = [
-            {"text": name, "callback_data": f"v1:{key}:{alert.alert_id}"}
-            for key, name in names.items()
+    async def send_alert(self, alert: Alert, photo: Photo | None, *, silent: bool = False) -> int:
+        text = alert_text(alert, self._clock.now())
+        watch = self._targets.watch(alert.watch_id)
+        mute = "Mute model" if watch and watch.spec.pack_id else "Pause watch"
+        rows = [
+            [("Good", f"v1:g:{alert.alert_id}"), ("Bad", f"v1:b:{alert.alert_id}")],
+            [(mute, f"v1:m:{alert.alert_id}"), ("Open watch", f"w:o:{alert.watch_id}")],
         ]
-        markup: dict[str, object] = {"reply_markup": {"inline_keyboard": [row]}}
+        more = {"disable_notification": silent, **_markup(rows)}
         if photo is not None and len(photo.content) <= MAX_PHOTO_BYTES:
             try:
                 return await self._send(
                     "sendPhoto",
-                    {"caption": text, "parse_mode": "HTML", **markup},
+                    {"caption": text, "parse_mode": "HTML", **more},
                     photo=(photo.content, photo.media_type),
                 )
             except Rejected as e:
                 if e.status not in (400, 413):
                     raise
                 log.warning("photo refused, sending the alert without it: %s", e)
-        return await self._send_text(text, **markup)
+        return await self._send_text(text, more)
 
     async def send_notice(self, notice: Notice) -> None:
-        await self._send_text(esc(clip(notice.text, MESSAGE_LIMIT // 2)))
+        if notice.kind is NoticeKind.TOO_BROAD:  # it holds names of watches
+            text = "\n".join(untrusted(line, 2000) for line in notice.text.splitlines())
+            await self._send_text(
+                split([text])[0], _markup([[("My watches", "w:l"), ("Status", "w:st")]])
+            )
+            return
+        await self._send_text(esc(clip(notice.text, MESSAGE_LIMIT // 2)), {})
 
-    async def _send_text(self, text: str, **more: object) -> int:
+    async def _send_text(
+        self, text: str, more: dict[str, object], method: str = "sendMessage"
+    ) -> int:
         # No preview: Telegram would fetch the listing page from Mercari to make one.
         no_preview = {"is_disabled": True}
         return await self._send(
-            "sendMessage",
+            method,
             {"text": text, "parse_mode": "HTML", "link_preview_options": no_preview, **more},
         )
 
@@ -135,6 +186,14 @@ class Bot:
     async def run(self, status: StatusProvider) -> None:
         """Updates that came in while the Mac slept (Telegram keeps them 24 h) are handled in
         order."""
+        try:
+            await self._poll(status)
+        finally:
+            if self._reading is not None:
+                self._reading.cancel()
+                await asyncio.wait([self._reading])
+
+    async def _poll(self, status: StatusProvider) -> None:
         offset: int | None = None
         failures = 0
         while True:
@@ -169,7 +228,9 @@ class Bot:
                 except Exception:
                     # One bad update must not stop the bot, nor come back for ever.
                     log.exception("could not handle an update")
-                    await self._reply("That failed. The log has the details.")
+                    await self._reply(
+                        Reply("That failed. The log has the details. /list shows what is saved.")
+                    )
                 offset = int(update["update_id"]) + 1
 
     async def _handle(self, raw: object, status: StatusProvider) -> None:
@@ -181,48 +242,126 @@ class Bot:
         if (press := update.callback_query) is not None:
             chat = press.message.chat.id if press.message else None
             if press.sender.id == self._owner and chat == self._owner:
-                await self._on_press(press)
+                await self._on_press(press, status)
         elif (message := update.message) is not None:
             sender = message.sender.id if message.sender else None
             if sender == self._owner and message.chat.id == self._owner and message.text:
-                await self._on_text(message.text, message.date, status)
+                if message.is_his_own:
+                    await self._on_text(message, message.text, status)
+                else:
+                    await self._reply(Reply(FORWARDED))
 
-    async def _on_text(self, text: str, date: int, status: StatusProvider) -> None:
-        sent_at = datetime.fromtimestamp(date, UTC)
-        now = self._clock.now()
-        replies = self._commands.answer(text, sent_at, status)
-        if is_late(sent_at, now, self._pace):
-            replies[0] = f"(You sent this {duration(now - sent_at)} ago.)\n{replies[0]}"
-        for reply in replies:
-            await self._reply(reply)
+    async def _on_text(self, message: _Message, text: str, status: StatusProvider) -> None:
+        sent_at = datetime.fromtimestamp(message.date, UTC)
+        age = self._clock.now() - sent_at
+        replies = self._dialog.on_text(text, sent_at, message.replied_to(), status)
+        note = f"(You sent this {duration(age)} ago.)\n" if age > OLD else ""
+        for i, reply in enumerate(replies):
+            await self._show(reply, note="" if i else note)
 
-    async def _on_press(self, press: _Press) -> None:
-        answer = self._apply(press.data or "")
-        try:
-            await self._api.call(
-                "answerCallbackQuery", {"callback_query_id": press.id, "text": clip(answer, 200)}
+    async def _on_press(self, press: _Press, status: StatusProvider) -> None:
+        data = press.data or ""
+        if not data.startswith("w:"):
+            toast, reply = self._feedback(data)
+            if not await self._toast(press.id, toast) and reply is None:
+                reply = Reply(esc(toast))  # pressed too long ago to be answered in place
+            if reply is not None:
+                await self._reply(reply)
+            return
+        await self._toast(press.id)  # stops the waiting sign; the answer is in the chat
+        message_id = press.message.message_id if press.message else None
+        for reply in self._dialog.on_press(data, status):
+            await self._show(reply, message_id if reply.edit else None)
+
+    async def _show(self, reply: Reply, message_id: int | None = None, note: str = "") -> None:
+        reply.text = note + reply.text
+        if reply.reading is None:
+            await self._reply(reply, message_id)
+        else:  # not awaited: /pause must work while Claude reads
+            self._reading = asyncio.create_task(
+                self._read(reply, reply.reading, message_id, note), name="telegram-reading"
             )
-        except Rejected:
-            await self._reply(esc(answer))  # pressed too long ago to be answered in place
-        except NotifyError as e:
-            log.warning("could not confirm a button press: %s", e)
 
-    def _apply(self, data: str) -> str:
+    async def _read(
+        self, waiting: Reply, reading: Reading, message_id: int | None, note: str
+    ) -> None:
+        """Say that it is being read, and put the proposal in place of that message."""
+        shown = None
+        try:
+            shown = await self._reply(waiting, message_id)
+            answer = await self._dialog.read(reading)
+            answer.text = note + answer.text
+        except Exception:
+            log.exception("could not read a sentence")
+            answer = Reply("That failed, and nothing was changed. The log has the details.")
+        finally:
+            self._dialog.reading_over()
+        await self._reply(answer, shown)
+
+    def _feedback(self, data: str) -> tuple[str, Reply | None]:
         parsed = _BUTTON_DATA.fullmatch(data)
         if parsed is None:
-            return "This button is not known any more."
+            return "This button is not known any more.", None
         kind, alert_id = BUTTONS[parsed[1]], int(parsed[2])
         try:
+            if kind is FeedbackKind.MUTE:
+                return self._dialog.muted(alert_id)
             self._store.add_feedback(alert_id, kind, self._clock.now())
         except NotFound:
-            return "This alert is not known any more."
-        if kind is not FeedbackKind.MUTE:
-            return f"Marked as {kind.value}."
-        alert = self._store.get_alert(alert_id)
-        return f"Muted. To undo: /add {alert.model_id}" if alert else "Muted."
+            return "This alert is not known any more.", None
+        return f"Marked as {kind.value}.", None
 
-    async def _reply(self, text: str) -> None:
+    async def _toast(self, press_id: str, text: str = "") -> bool:
+        return await self._quietly(
+            "answerCallbackQuery", {"callback_query_id": press_id, "text": clip(text, 200)}
+        )
+
+    async def _quietly(self, method: str, params: dict[str, object]) -> bool:
+        """For what is nice to have. False if it did not work."""
         try:
-            await self._send_text(text)
+            await self._api.call(method, params)
+        except NotifyError as e:
+            log.info("%s", e)
+            return False
+        return True
+
+    async def _reply(self, reply: Reply, message_id: int | None = None) -> int | None:
+        """A new message, or a new text for an old one if that is still possible. Returns the id
+        of the message that now shows it; None if it could not be sent."""
+        *before, last = split(reply.text.split("\n"))
+        try:
+            # Too long for one message: the buttons come last, and only if all before it arrived,
+            # so nothing can be confirmed unseen.
+            for part in before:
+                await self._put(part, [], message_id)
+                message_id = None
+            return await self._put(last, reply.rows, message_id)
         except NotifyError as e:
             log.warning("could not reply: %s", e)
+            return None
+
+    async def _put(self, text: str, rows: Rows, message_id: int | None) -> int:
+        more = _markup(rows)
+        if message_id is not None:
+            try:
+                edited = {"message_id": message_id, **more}
+                return await self._send_text(text, edited, "editMessageText")
+            except Rejected as e:
+                if "not modified" in str(e):
+                    return message_id
+                if e.status != 400:
+                    raise
+        return await self._send_text(text, more)
+
+
+def _markup(rows: Rows) -> dict[str, object]:
+    """Telegram refuses the whole message for one button with too much data, so leave it out."""
+    keyboard = [
+        [
+            {"text": label, "callback_data": data}
+            for label, data in row
+            if len(data.encode()) <= MAX_BUTTON_DATA
+        ]
+        for row in rows
+    ]
+    return {"reply_markup": {"inline_keyboard": [row for row in keyboard if row]}}

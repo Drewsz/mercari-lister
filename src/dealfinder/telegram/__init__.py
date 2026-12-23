@@ -1,10 +1,10 @@
-"""Telegram alerts, buttons and commands for one owner."""
+"""Telegram for one owner: alerts, and everything about his watches."""
 
 from pydantic import SecretStr
 
-from contracts.config import PaceConfig, TelegramConfig
-from contracts.interfaces import Clock, Store, TelegramBot
-from contracts.wiring import Packs
+from contracts.config import DealConfig, PaceConfig, TelegramConfig
+from contracts.interfaces import Clock, Store, TelegramBot, WatchParser
+from contracts.watches import Targets
 from dealfinder.telegram.bot import Bot
 from dealfinder.telegram.transport import Api
 
@@ -15,8 +15,10 @@ def create_telegram(
     token: SecretStr,
     telegram: TelegramConfig,
     store: Store,
-    packs: Packs,
+    targets: Targets,
+    watch_parser: WatchParser | None,
     pace: PaceConfig,
+    deal: DealConfig,
     clock: Clock,
 ) -> TelegramBot:
-    return Bot(Api(token), telegram, store, packs, pace, clock)
+    return Bot(Api(token), telegram, store, targets, watch_parser, pace, deal, clock)

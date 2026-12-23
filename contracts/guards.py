@@ -34,6 +34,7 @@ TEST_EXTRAS = {
     SOURCE: SOURCE_LIBS,
     "judge": frozenset({"anthropic", "httpx", "httpx2"}),
     "telegram": frozenset({"httpx"}),
+    "e2e": frozenset({"httpx", "httpx2"}),  # fake servers under the real HTTP clients
 }
 
 # Standard library ways to the network, or around these rules.

@@ -18,6 +18,7 @@ from contracts.errors import AIBadResponse, AIError, AIUnavailable, BudgetExceed
 from contracts.models import AIRequest, AIUsage, SpendScope
 from dealfinder.judge.client import ClaudeClient
 from dealfinder.judge.ledger import SqliteLedger
+from dealfinder.judge.slots import Slots
 from fakes import make_world
 
 KEY = "INVENTED-TEST-KEY"
@@ -69,9 +70,10 @@ class Setup:
             self.sent += 1
             return handler(r)
 
-        self.ledger = SqliteLedger(tmp_path / "ledger.sqlite3", w.config.ai, w.clock)
+        self.ledger = SqliteLedger(w.config.storage.ledger_path, w.config.ai, w.clock)
         self.client = ClaudeClient(
             SecretStr(KEY),
+            w.config.storage,
             self.ledger,
             SpendScope.RUNNING,
             w.config.ai,
@@ -125,8 +127,8 @@ async def test_unusable_answers_are_still_paid_for(tmp_path: Path) -> None:
     assert s.spent == 300
 
 
-async def test_at_most_two_calls_at_once(tmp_path: Path) -> None:
-    s = Setup(tmp_path, lambda _: answer())
+async def test_at_most_two_calls_at_once_over_separate_clients(tmp_path: Path) -> None:
+    clients = [Setup(tmp_path, lambda _: answer()).client for _ in range(3)]
     running = most = 0
 
     async def slow(*_: object) -> object:
@@ -137,8 +139,9 @@ async def test_at_most_two_calls_at_once(tmp_path: Path) -> None:
         running -= 1
         return anthropic.types.Message.model_validate(json.loads(answer().content))
 
-    s.client._send = slow  # type: ignore[assignment, method-assign]
-    await asyncio.gather(*(s.client.complete(request()) for _ in range(6)))
+    for client in clients:
+        client._send = slow  # type: ignore[assignment, method-assign]
+    await asyncio.gather(*(c.complete(request()) for c in clients * 3))
     assert most == 2
 
 
@@ -166,6 +169,36 @@ async def test_errors_and_logs_hold_no_key_prompt_or_listing_text(
         said += "".join(traceback.format_exception(caught.value)) + repr(vars(s.client))
     for secret in (KEY, SELLER, SYSTEM):
         assert secret not in said + caplog.text
+
+
+HOLDER = """
+import asyncio, sys
+from pathlib import Path
+from contracts.clock import SystemClock
+from dealfinder.judge.slots import Slots
+async def main():
+    slots = Slots(Path(sys.argv[1]), 2, SystemClock())
+    async with slots.one(), slots.one():
+        print("held", flush=True)
+        sys.stdin.read()
+asyncio.run(main())
+"""
+
+
+@pytest.mark.allow_subprocess
+async def test_slots_hold_across_processes_and_a_kill_frees_them(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.sqlite3"
+    child = subprocess.Popen(  # noqa: ASYNC220 - nothing else runs meanwhile
+        [sys.executable, "-c", HOLDER, str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    assert child.stdout is not None
+    assert child.stdout.readline() == b"held\n"
+    slots = Slots(path, 2, make_world(tmp_path).clock)
+    assert slots._try() is None
+    child.kill()
+    child.communicate()
+    async with slots.one(), slots.one():
+        assert slots._try() is None
 
 
 CHILD = """

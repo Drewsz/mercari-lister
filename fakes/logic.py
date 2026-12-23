@@ -157,8 +157,18 @@ class FakePricing:
             reason = "fake"
         named = target.model(v.model_id or "")
         model = named or target.model(f.model_id or "")
+        titled = target.model(f.model_id or "")
+        differ = (
+            named is not None
+            and titled is not None
+            and target.price_model(named.id) != target.price_model(titled.id)
+        )
         unclear = (
             unconfirmed
+            or differ
+            or (v.damage_level is Damage.NONE and bool(v.damage))
+            or (v.authenticity is Authenticity.GENUINE and bool(v.fake_signs))
+            or (v.altered is Altered.NO and bool(v.alterations))
             or named is None
             or bool(model and model.check_yourself)
             or v.item_kind is ItemKind.UNCLEAR

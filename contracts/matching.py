@@ -182,8 +182,14 @@ def match_text(target: Target, title: str, description: str = "") -> TextMatch:
         found = _words_in(head, group, head_off) + _words_in(body, group, body_off)
         return tuple(dict.fromkeys(found))
 
-    skip = _skips_in(head, (*words.skip, *words.skip_anywhere, *target.exclude), head_off)
-    skip += _skips_in(body, words.skip_anywhere, body_off)
+    # A watch may be for the very thing others skip ("... 箱のみ"): its own search words never skip.
+    asked = " / ".join(normalise(p) for p in target.phrases)
+    skip_title, skip_anywhere = (
+        tuple(w for w in group if normalise(w) not in asked)
+        for group in (words.skip, words.skip_anywhere)
+    )
+    skip = _skips_in(head, (*skip_title, *skip_anywhere, *target.exclude), head_off)
+    skip += _skips_in(body, skip_anywhere, body_off)
     if not any(_spans(head, u) for u in UNIT_WORDS):
         skip += _words_in(head, words.accessory, head_off)
     junk = (*anywhere(words.junk), *_words_in(body, words.junk_in_description, body_off))

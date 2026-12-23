@@ -28,14 +28,26 @@ class FakeRateLimiter:
         self._clock = clock
         self._max = max_per_day
         self.count = 0
+        self._blocked: str | None = None
 
     async def acquire(self) -> None:
+        if self._blocked is not None:
+            raise SourceBlocked(self._blocked)
         if self.count >= self._max:
             raise RequestBudgetExhausted("fake cap")
         self.count += 1
 
     def requests_today(self) -> RequestCount:
         return RequestCount(day=jst_day(self._clock.now()), count=self.count)
+
+    def block(self, reason: str) -> None:
+        self._blocked = reason or "blocked"
+
+    def blocked_reason(self) -> str | None:
+        return self._blocked
+
+    def clear_block(self) -> None:
+        self._blocked = None
 
 
 def draw(url: str) -> bytes:
@@ -129,6 +141,7 @@ class FakeSource:
 
     def clear_block(self) -> None:
         self._blocked = False
+        self._limiter.clear_block()
 
     async def close(self) -> None:
         self.closed = True

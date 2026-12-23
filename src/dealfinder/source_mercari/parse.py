@@ -33,6 +33,8 @@ _PROFILE_PATH = re.compile(r"/user/profile/(\d+)/?")
 _PRICE = re.compile(r"[¥￥]\s*(\d[\d,]*)")
 _AGO = re.compile(r"(\d+)\s*(秒|分|時間|日)前")
 _AGO_UNITS = {"秒": "seconds", "分": "minutes", "時間": "hours", "日": "days"}
+_REVIEWS = re.compile(r"(\d[\d,]*)件のレビュー")
+_STARS = re.compile(r"5段階評価中(\d(?:\.\d+)?)")
 _AUCTION = ("現在", "入札", "オークション")
 
 
@@ -58,11 +60,13 @@ class Item:
     title: str
     price_jpy: int
     sold: bool
+    auction: bool  # then the price is only the current bid
     shipping: str  # Mercari's words
     condition: str
     description: str
     photo_urls: tuple[str, ...]
     seller_hash: str
+    stars_and_reviews: tuple[float, int] | None
     age: timedelta | None  # "4分前"
 
 
@@ -147,18 +151,17 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         raise SourceChanged("item page: shows another listing")
     price_text = _text(info, "price", "item page")
     button = _text(info, "checkout-button-container", "item page")
-    if any(word in price_text or word in button for word in _AUCTION):
-        raise SourceChanged("item page: an auction, not supported")
+    auction = any(word in price_text or word in button for word in _AUCTION)
     price = _yen(price_text, "item page")
     offer = product.get("offers")
-    if not isinstance(offer, dict) or offer.get("price") != price:
+    if not isinstance(offer, dict) or (offer.get("price") != price and not auction):
         raise SourceChanged("item page: the two prices on the page differ")
     seller = info.css_first('a[data-location="item_details:seller_info"]') or tree.css_first(
         'a[data-location="item_details:seller_info"]'
     )
     path = urlsplit((seller.attributes.get("href") or "") if seller else "").path
     profile = _PROFILE_PATH.fullmatch(path)
-    if profile is None:
+    if seller is None or profile is None:
         raise SourceChanged("item page: no seller link")
     condition = tree.css_first('[data-testid="商品の状態"]')
     if condition is None:
@@ -167,12 +170,14 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         listing_id=listing_id,
         title=_text(info, "name", "item page"),
         price_jpy=price,
-        sold=_sold(str(offer.get("availability")), button),
+        sold="売り切れ" in button if auction else _sold(str(offer.get("availability")), button),
+        auction=auction,
         shipping=_text(tree, "配送料の負担", "item page"),
         condition=condition.text(deep=False).strip(),
         description=_text(info, "description", "item page", may_be_empty=True),
         photo_urls=_photos(product, listing_id),
         seller_hash=hash_seller(profile[1]),
+        stars_and_reviews=_rating(seller.attributes.get("aria-label") or ""),
         age=_age(info),
     )
 
@@ -209,6 +214,15 @@ def _sold(availability: str, button: str) -> bool:
     if not in_stock and "売り切れ" in button:
         return True
     raise SourceChanged("item page: cannot tell whether it is sold")
+
+
+def _rating(label: str) -> tuple[float, int] | None:
+    """The label is "NAME, 12件のレビュー, 5段階評価中5, ...". Only the numbers are taken. The
+    last match counts, because the name could hold anything."""
+    stars, reviews = _STARS.findall(label), _REVIEWS.findall(label)
+    if not stars or not reviews or float(stars[-1]) > 5:
+        return None
+    return float(stars[-1]), int(reviews[-1].replace(",", ""))
 
 
 def _age(info: LexborNode) -> timedelta | None:

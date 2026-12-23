@@ -47,6 +47,33 @@ It runs only while you are logged in and the Mac is awake. After sleep it catche
    scripts/install-launchd.sh
    ```
 
+## Managing watches from Telegram
+
+A watch is one thing you are looking for. On the first start the app makes one watch for each file
+in `packs/` and begins to look for all of them: pause or delete those you do not want. Changes
+count from the next check, without a restart. With no active watch the app sends Mercari nothing.
+
+| To | Send to the bot |
+|---|---|
+| add a watch | a sentence saying what you want, or `/add <words>`; then press Confirm |
+| see all watches | `/list`; press one for its card |
+| change one | `/watch <id>` and its buttons, or `/set <id> <field> <value>` |
+| set the highest total price | `/max <id> <yen>`, or `off` instead of the yen |
+| pause, resume or delete one | `/pause <id>`, `/resume <id>`, `/delete <id>` |
+| pause or resume the whole app | `/pause`, `/pause off` |
+| set quiet hours (alerts still come, without a sound) and a slower pace | `/settings` |
+| see the state | `/status`; all commands: `/help` |
+
+- "Under 15,000" in a sentence means: ignore anything dearer, and alert on anything cheaper that
+  fits, whatever its usual price is.
+- Mute under an alert mutes that model in the watch. A watch without a pack is paused instead.
+- Sentences need Claude. Without it `/add` takes your words as the search words.
+- The more watches, the slower each is checked. The bot shows this before you confirm.
+- After "Mercari blocked us" everything stops. Only `/pause off` starts it again: look at Mercari
+  in your browser first.
+- The AI spending caps, the Mercari limits and the chat ID can be changed only in the config,
+  followed by a restart.
+
 ## Every day
 
 | To | Run |
@@ -57,8 +84,30 @@ It runs only while you are logged in and the Mac is awake. After sleep it catche
 | restart | `launchctl kickstart -k gui/$(id -u)/local.dealfinder` |
 | stop until the next login | `launchctl bootout gui/$(id -u)/local.dealfinder` |
 | start again after that | `scripts/install-launchd.sh` |
-| remove for good | stop it, then `rm ~/Library/LaunchAgents/local.dealfinder.plist` |
-| update | `git pull && uv sync --frozen --no-dev && .venv/bin/playwright install chromium`, then restart |
+| remove for good | see [Remove for good](#remove-for-good) |
+| update | `git pull && uv sync --frozen --no-dev && .venv/bin/playwright install chromium`, check the config (see below), then restart |
+
+## What "requests" means
+
+The app counts one request for each page or photo it opens: at most one per 5 seconds and 7,000 a
+day. The real load on Mercari is much higher. Behind each page the browser also fetches scripts,
+styles and data, and Mercari's page itself calls Mercari's internal API; the app makes no such calls
+of its own. With images blocked that is about 100 files for a fresh page, and 30 to 40 when the
+scripts are already cached. So 1,000 pages a day are 30,000 to 100,000 files. Fewer watches and a
+slower pace (`/settings`) lower it.
+
+## Run the evaluation
+
+Use `scripts/eval.sh` wherever the help says `python -m eval`:
+
+```sh
+scripts/eval.sh judge                     # what it would cost; loads no key
+scripts/eval.sh judge --spend-up-to 3     # buys
+```
+
+It loads the Claude key as the start script does. Never paste the key into a shell. The caps and the
+limit of two Claude calls at once are shared through `ledger_path`, so it must be the same in this
+clone's config and the app's. The script refuses if it differs from the installed app's.
 
 ## When something is wrong
 
@@ -70,6 +119,11 @@ It runs only while you are logged in and the Mac is awake. After sleep it catche
 | "another copy of the app is already running" | It tries again every minute | Stop the copy you started by hand |
 | "The Keychain cannot be read" | It tries again every minute | Unlock the login Keychain |
 
+After an update the config may need new or fewer keys: unknown ones are refused, and the error
+names them. If you made your config before watches existed, delete `late_after_minutes` and
+`no_poll_warning_minutes` from `[pace]`, and copy that section's values from the example: polls are
+now every 15 minutes by day and 30 at night.
+
 An AWS login does not last, so expect the first message after some restarts. A running app keeps
 the key it has. If AWS cannot be reached at start, the script retries for 5 to 10 minutes first.
 
@@ -79,9 +133,37 @@ the key it has. If AWS cannot be reached at start, the script retries for 5 to 1
   the lock and `launchd.log`. All clones share it. Do not delete the salt: relisted items would no
   longer be recognised, and would alert again.
 - `data/` and `logs/` in the clone: the database and the logs (6 files of 5 MB at most).
-- Keys are in no file, log or command line. They are in the environment of the running app, so
-  programs running as you, or as an administrator, could read them from its memory.
+- Keys are in no file, log, command line or environment: the start script hands them over through a
+  pipe. An administrator, or a debugger running as you, could still read the app's memory.
+- `~/.dealfinder/mercari-rate.json.blocked` exists while a Mercari block stands. It stops every
+  program here that opens Mercari, whichever met the block. Clear it with `/pause off` in Telegram.
 - Logs hold no listing text: Japanese text and the messages of most errors are masked.
+
+## Your data
+
+- **Telegram** keeps every alert's title, photo and link until you delete them. Set the chat's
+  auto-delete timer to one month: open the chat with the bot, then its menu, Auto-Delete.
+- **Recordings for the evaluation** hold listing texts and photos (`data/`, `fixtures/real/` and
+  `labels/` in the clone used for recording). If that clone is in a synced folder, such as Documents
+  with iCloud Drive on, they are copied to the cloud and to your other devices. Keep it elsewhere.
+- The 30-day clean-up of the database runs only while the app runs. For recordings, run
+  `.venv/bin/python -m dealfinder.source_mercari.review expire` in the recording clone.
+
+## Remove for good
+
+```sh
+launchctl bootout gui/$(id -u)/local.dealfinder
+rm ~/Library/LaunchAgents/local.dealfinder.plist
+rm -rf ~/dealfinder/data ~/dealfinder/logs     # database and logs; the paths in your config
+rm -rf ~/.dealfinder                           # salt, limiter and block files, AI spending
+security delete-generic-password -a REPLACE_ME -s REPLACE_ME
+```
+
+- `~/.dealfinder` is shared. Deleting it also resets the AI spending count, today's Mercari count and
+  a standing block, so do it only when no clone is used any more.
+- In a clone used for recording, first run
+  `.venv/bin/python -m dealfinder.source_mercari.review delete-all --yes`.
+- Then delete the clones and the Telegram chat, and remove the bot with BotFather.
 
 ## Later: a server
 

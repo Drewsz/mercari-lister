@@ -4,11 +4,15 @@ No login, no disguise, no requests of our own to Mercari's internal API. If the 
 refused, that is the answer: we stop.
 
 What one page costs. The limiter counts one page or one photo that we open as one request, but the
-page itself then loads much more. Measured on 2026-12-23 with an empty browser cache:
+page itself then loads much more, Mercari's internal API included. Answers from Mercari's servers,
+measured on 2026-12-23:
 
-    search page, nothing blocked, scrolled to the end   about 204 answers from Mercari's servers
-    of those, images                                    118
-    item page, images blocked, scrolled                 101 answers (68 scripts and stylesheets)
+    search page, nothing blocked, scrolled to the end      204, of which 118 images
+    search page, images blocked, empty browser cache       106 to 110
+    search page, images blocked, scripts already cached    39 to 41
+    item page, images blocked, empty browser cache         101 to 119
+    item page, images blocked, scripts already cached      32 to 45, usually about 41
+    photo                                                  1
 
 We block images on Mercari's own photo servers and nothing else. Ads and analytics do not load
 Mercari's servers, and some of them bring in traffic-quality checks, so they are left alone, like
@@ -16,7 +20,9 @@ the anti-fraud script (Forter). Do not add either to BLOCKED_URLS.
 """
 
 import asyncio
-from collections.abc import Callable, Coroutine
+import re
+from collections.abc import Awaitable, Callable, Coroutine
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -48,10 +54,18 @@ SCROLL_PX = 900
 SCROLL_PAUSE_MS = 500
 MAX_SCROLLS = 25
 
-_REFUSAL_TEXT = (
-    "captcha", "access denied", "アクセスが制限", "アクセスを制限", "不正なアクセス",
-    "ロボットではありません", "too many requests", "forbidden",
-)  # fmt: skip
+CLOSE_TIMEOUT_S = 5.0
+
+# Guesses, because no real block page has been seen. Only for pages without the expected layout.
+_REFUSAL_TEXT = re.compile(
+    "captcha|access denied|forbidden|too many requests|unusual traffic|security check|are human"
+    "|not a robot|checking your browser|you have been blocked|アクセスが.{0,8}(制限|拒否|集中)"
+    "|アクセスを.{0,8}(制限|拒否)|不正なアクセス|ロボット|通常と異なる|しばらく(して|時間を)|ログインしてください",
+    re.IGNORECASE,
+)
+_CHALLENGE_FRAME = re.compile(
+    "captcha|challenge|turnstile|arkose|datadome|perimeterx|px-cloud", re.IGNORECASE
+)
 
 
 def is_mercari(host: str) -> bool:
@@ -71,8 +85,7 @@ def is_refusal(status: int, url: str) -> bool:
 
 def looks_refused(visible_text: str) -> bool:
     """Only for a page without the expected layout: a listing may contain any of these words."""
-    text = visible_text.lower()
-    return any(word in text for word in _REFUSAL_TEXT)
+    return _REFUSAL_TEXT.search(visible_text) is not None
 
 
 @dataclass(frozen=True)
@@ -91,6 +104,8 @@ class LoadedPhoto:
 class PageLoader(Protocol):
     """What the source needs from a browser. Tests use a stand-in."""
 
+    on_block: Callable[[str], None]  # called the moment a block is seen, before any clean-up
+
     async def open_page(
         self, url: str, ready: str, needs_scroll: Callable[[str], bool]
     ) -> LoadedPage: ...
@@ -104,6 +119,7 @@ class Browser:
     """One Chromium, started on first use. One context, so scripts are cached between pages."""
 
     def __init__(self) -> None:
+        self.on_block: Callable[[str], None] = lambda _: None
         self._playwright: Playwright | None = None
         self._chromium: Chromium | None = None
         self._context: BrowserContext | None = None
@@ -125,13 +141,15 @@ class Browser:
             status = _status(response)
             _check_address(page.url, url)
             if status != 200:
+                self.last_html = await page.content()
+                if status >= 500:  # challenges are sometimes sent as 503
+                    await _refuse_block_page(page, url)
                 return LoadedPage(status, "")
             try:
                 await page.wait_for_selector(ready, state="attached", timeout=READY_TIMEOUT_MS)
             except PlaywrightTimeout:
-                if looks_refused(await page.inner_text("body")):
-                    raise SourceBlocked("the page shows an access or CAPTCHA message") from None
                 self.last_html = await page.content()
+                await _refuse_block_page(page, url)
                 return LoadedPage(status, self.last_html)
             await page.wait_for_timeout(SETTLE_MS)
             await _refuse_captcha(page)
@@ -164,14 +182,10 @@ class Browser:
     async def close(self) -> None:
         chromium, playwright = self._chromium, self._playwright
         self._chromium = self._playwright = self._context = None
-        try:
-            if chromium is not None:
-                await chromium.close()
-        except PlaywrightError:
-            pass  # it had already crashed
-        finally:
-            if playwright is not None:
-                await playwright.stop()
+        if chromium is not None:
+            await _quietly(chromium.close())
+        if playwright is not None:
+            await _quietly(playwright.stop())
 
     def _count(self, event: dict[str, Any]) -> None:
         response = event["response"]
@@ -183,14 +197,24 @@ class Browser:
         refused: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
         def watch(response: Response) -> None:
-            if is_refusal(response.status, response.url) and not refused.done():
+            if is_refusal(response.status, response.url):
                 parts = urlsplit(response.url)
-                refused.set_result(f"HTTP {response.status} from {parts.hostname}{parts.path}")
+                reason = f"HTTP {response.status} from {parts.hostname}{parts.path}"
+                self.on_block(reason)
+                if not refused.done():
+                    refused.set_result(reason)
+
+        async def guarded(page: Page) -> T:
+            try:
+                return await visit(page)
+            except SourceBlocked as e:
+                self.on_block(str(e))
+                raise
 
         try:
             page = await (await self._ready_context()).new_page()
             page.on("response", watch)
-            task = asyncio.create_task(visit(page))
+            task = asyncio.create_task(guarded(page))
             try:
                 both: set[asyncio.Future[Any]] = {task, refused}
                 await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
@@ -198,10 +222,11 @@ class Browser:
                     raise SourceBlocked(refused.result())
                 return await task
             finally:
-                if not task.done():
-                    task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
-                await page.close()
+                task.cancel()
+                await _quietly(page.close())
+                await asyncio.wait({task}, timeout=CLOSE_TIMEOUT_S)
+                if task.done() and not task.cancelled():
+                    task.exception()  # seen, so that asyncio does not complain
         except SourceBlocked:
             await self.close()
             raise
@@ -236,6 +261,27 @@ def _check_address(actual: str, wanted: str) -> None:
 
 
 async def _refuse_captcha(page: Page) -> None:
-    for frame in await page.query_selector_all('iframe[src*="captcha" i]'):
-        if await frame.is_visible():
+    """For a page with the expected layout: a challenge laid over it."""
+    for frame in await page.query_selector_all("iframe[src]"):
+        if _CHALLENGE_FRAME.search(await frame.get_attribute("src") or "") and (
+            await frame.is_visible()
+        ):
             raise SourceBlocked("the page shows a CAPTCHA")
+
+
+async def _refuse_block_page(page: Page, wanted: str) -> None:
+    """For a page without the expected layout: look for every sign of a block, shown or not."""
+    _check_address(page.url, wanted)
+    for frame in await page.query_selector_all("iframe[src]"):
+        if _CHALLENGE_FRAME.search(await frame.get_attribute("src") or ""):
+            raise SourceBlocked("a challenge frame instead of the page")
+    if await page.query_selector_all('input[type="password"]'):
+        raise SourceBlocked("a login form instead of the page")
+    if looks_refused(f"{await page.title()} {await page.inner_text('body')}"):
+        raise SourceBlocked("an access or CAPTCHA message instead of the page")
+
+
+async def _quietly(closing: Awaitable[None]) -> None:
+    """Clean-up may fail or hang; it must never hide or delay a block."""
+    with suppress(PlaywrightError, TimeoutError):
+        await asyncio.wait_for(closing, CLOSE_TIMEOUT_S)

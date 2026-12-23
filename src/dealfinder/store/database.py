@@ -7,9 +7,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import contracts
-from contracts.errors import ConfigError, DealfinderError, NotFound
+from contracts.errors import ConfigError, NotFound, StoreError
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = Path(contracts.__file__).with_name("schema.sql")
 
 log = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def connect(path: Path) -> sqlite3.Connection:
         db.execute("PRAGMA synchronous = FULL")
         db.execute("PRAGMA fullfsync = ON")
         db.execute("PRAGMA secure_delete = ON")
-    except sqlite3.Error as e:
+    except (sqlite3.Error, StoreError) as e:
         db.close()
         raise ConfigError(f"cannot use the database {path}: {e}") from e
     except BaseException:
@@ -60,20 +60,34 @@ def _create(db: sqlite3.Connection) -> None:
 
 
 def _check(db: sqlite3.Connection, path: Path) -> None:
+    # The spend ledger's path sits next to ours in the config, so they are easily mixed up.
+    if not db.execute("SELECT 1 FROM sqlite_schema WHERE name = 'listings'").fetchone():
+        raise ConfigError(f"{path} is another program's or the ledger's database; not touched")
     version = _version(db)
     if version != SCHEMA_VERSION:
         raise ConfigError(
-            f"{path} has schema version {version}, this app needs {SCHEMA_VERSION}; not touched"
+            f"{path} has schema version {version}, this app needs {SCHEMA_VERSION} and cannot"
+            " convert it; not touched. Move the file away to start with a new one"
         )
-    # The spend ledger is also "version 1", and its path sits next to ours in the config.
-    if not db.execute("SELECT 1 FROM sqlite_schema WHERE name = 'listings'").fetchone():
-        raise ConfigError(f"{path} is another program's or the ledger's database; not touched")
+
+
+@contextmanager
+def translated_errors() -> Iterator[None]:
+    """SQLite's errors become ours."""
+    try:
+        yield
+    except sqlite3.IntegrityError as e:
+        if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+            raise NotFound("unknown listing or alert") from e
+        raise ValueError(f"refused by the database: {e}") from e
+    except sqlite3.Error as e:
+        raise StoreError(f"database error: {e}") from e
 
 
 @contextmanager
 def transaction(db: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
-    """Commit on success, roll back on any exception. SQLite's errors become ours."""
-    try:
+    """Commit on success, roll back on any exception."""
+    with translated_errors():
         db.execute("BEGIN IMMEDIATE")
         try:
             yield db
@@ -82,12 +96,6 @@ def transaction(db: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             raise
-    except sqlite3.IntegrityError as e:
-        if e.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
-            raise NotFound("unknown listing or alert") from e
-        raise ValueError(f"refused by the database: {e}") from e
-    except sqlite3.Error as e:
-        raise DealfinderError(f"database error: {e}") from e
 
 
 def scrub(db: sqlite3.Connection) -> None:

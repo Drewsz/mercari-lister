@@ -78,10 +78,22 @@ class RateLimiter(Protocol):
 
     async def acquire(self) -> None:
         """Wait for the next free slot. Call once before EVERY request to a Mercari host: search
-        page, item page, photo. Raises RequestBudgetExhausted without waiting."""
+        page, item page, photo. Raises RequestBudgetExhausted without waiting, and
+        SourceBlocked while a block stands, whichever process met it."""
         ...
 
     def requests_today(self) -> RequestCount: ...
+
+    def block(self, reason: str) -> None:
+        """Stop every process that shares this limiter, also after a restart. Called by the source
+        the moment it sees a block, before any clean-up that could fail."""
+        ...
+
+    def blocked_reason(self) -> str | None: ...
+
+    def clear_block(self) -> None:
+        """Only from ListingSource.clear_block, that is, only when the owner says so."""
+        ...
 
 
 class ListingSource(Protocol):
@@ -195,7 +207,10 @@ class PricingEngine(Protocol):
         unclear    no verdict; unconfirmed; works, damage, authenticity or item_kind UNCLEAR;
                    works NOT_APPLICABLE although Target.can_be_tested is true; authenticity
                    SUSPECT; altered SUSPECTED; damage MAJOR; photos UNUSABLE; confidence LOW;
-                   instructions_in_listing; verdict.model_id None or not in this target;
+                   instructions_in_listing; verdict.model_id None or not in this target; the
+                   verdict and the filter name models with different price models (an edition with
+                   its own price differs from its base, an import priced as the base does not);
+                   authenticity GENUINE, altered NO or damage NONE although signs of it are listed;
                    must_haves UNCLEAR, or NONE_ASKED although the watch asks for some; or the
                    model says check_yourself.
         model_id   verdict's if it is in this target, else the filter's.
@@ -381,10 +396,15 @@ class ListingStore(Protocol):
         """None if unknown or already stripped by purge."""
         ...
 
-    def forget_unalerted(self, watch_id: str) -> int:
-        """Delete this watch's records that never alerted, have no alert row and are not on the
-        re-read list, so that they count as unseen again. Returns how many. Called after an
-        edit."""
+    def unalerted(self, watch_id: str) -> list[str]:
+        """Listing ids of this watch's records that never alerted, have no alert row and are not
+        on the re-read list. Newest first_seen_at first. After an edit they may deserve another
+        look: see README, Edits."""
+        ...
+
+    def forget(self, listing_id: str, watch_id: str) -> None:
+        """Delete one such record with its content and verdicts, so that the listing counts as
+        unseen again. Does nothing if it is absent, has an alert row or is on the re-read list."""
         ...
 
 
@@ -431,9 +451,9 @@ class PriceStore(Protocol):
 class AlertStore(Protocol):
     def create_alert(self, draft: AlertDraft) -> Alert:
         """State PENDING. NotFound if the listing is unknown for this watch. If the listing already
-        has a PENDING or SENDING alert, or a SENT one with the same or a lower total, for
+        has a PENDING alert, or a SENDING or SENT one with the same or a lower total, for
         whichever watch, that alert is returned instead: safe to repeat. CANCELLED ones do not
-        count."""
+        count. So an alert whose delivery is unknown does not hold back a later price drop."""
         ...
 
     def mark_sending(self, alert_id: int, *, late: bool) -> None:
@@ -441,7 +461,8 @@ class AlertStore(Protocol):
         ...
 
     def mark_pending(self, alert_id: int) -> None:
-        """SENDING -> PENDING, only after NotDelivered."""
+        """SENDING -> PENDING, only after NotDelivered. If a cheaper alert for the listing is
+        PENDING by now, this one becomes CANCELLED instead: the cheaper one says it all."""
         ...
 
     def cancel_alert(self, alert_id: int) -> None:
@@ -466,7 +487,7 @@ class AlertStore(Protocol):
 
     def add_feedback(self, alert_id: int, kind: FeedbackKind, at: datetime) -> None:
         """Repeat presses are harmless. MUTE also, in the same transaction, adds the alert's model
-        to muted_models of a watch with a pack, or sets a watch without one PAUSED.
+        to muted_models of a watch with a pack, or sets an ACTIVE watch without one PAUSED.
         NotFound if the alert is unknown."""
         ...
 
@@ -527,8 +548,10 @@ class Store(
 
     def purge(self, now: datetime) -> PurgeReport:
         """For listings first seen over 30 days ago: delete description, photo URLs, verdicts and
-        the re-read entry, and blank the photo URL and risks of their alerts. Records, titles and
-        prices stay. Sold samples over 90 days old go too. Safe to repeat."""
+        the re-read entry, and blank the photo URL and risks of their alerts; their mods, which
+        may quote the listing, become ("altered",). Titles, which may name a buyer, become "" in
+        records and alerts. Records and prices stay. Sold samples over 90 days old go too. Safe to
+        repeat."""
         ...
 
     def close(self) -> None: ...
