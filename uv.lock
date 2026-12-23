@@ -118,6 +118,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "selectolax" },
+    { name = "truststore" },
     { name = "tzdata" },
 ]
 
@@ -140,6 +141,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "selectolax", specifier = ">=0.3.21" },
+    { name = "truststore", specifier = ">=0.10" },
     { name = "tzdata", specifier = ">=2024.1" },
 ]
 

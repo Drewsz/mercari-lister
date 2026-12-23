@@ -5,10 +5,12 @@ the client only ever sees URLs without it; `_TelegramOnly`, below all of that, p
 """
 
 import json
+import ssl
 from collections.abc import Mapping
 from urllib.parse import quote
 
 import httpx
+import truststore
 from pydantic import SecretStr
 
 from contracts.errors import DeliveryUnknown, NotDelivered
@@ -61,8 +63,12 @@ class Api:
     def __init__(self, token: SecretStr, inner: httpx.AsyncBaseTransport | None = None) -> None:
         # No connection is kept for reuse: after the Mac slept, an old one would be dead, and
         # sending on it would end as DeliveryUnknown, a lost alert. A new one fails cleanly.
+        # Certificates are checked against the Mac's own list, as browsers do. A managed Mac may
+        # have a gateway that signs traffic anew, which the public list in httpx does not know.
         inner = inner or httpx.AsyncHTTPTransport(
-            trust_env=False, limits=httpx.Limits(max_keepalive_connections=0)
+            verify=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
+            trust_env=False,
+            limits=httpx.Limits(max_keepalive_connections=0),
         )
         self._client = httpx.AsyncClient(
             transport=_TelegramOnly(token, inner), follow_redirects=False, trust_env=False

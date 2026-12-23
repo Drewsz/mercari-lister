@@ -11,6 +11,7 @@ dependencies = [
     "pillow>=11.0",       # dedup: photo hash; judge: downscaling; source_mercari: blurring
     "anthropic>=2.25,<3", # judge/client.py only
     "httpx>=0.27",        # telegram/transport.py and source_mercari only
+    "truststore>=0.10",   # telegram/transport.py only: the certificates the Mac itself trusts
     "playwright>=1.48",   # source_mercari only
     "selectolax>=0.3.21", # source_mercari only: HTML parsing
 ]

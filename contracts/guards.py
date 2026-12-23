@@ -27,8 +27,9 @@ SOURCE_LIBS = frozenset({"httpx", "playwright", "selectolax"})
 # Extra third-party packages, allowed in one file only.
 FILE_EXTRAS = {
     ("judge", "client.py"): frozenset({"anthropic"}),
-    ("telegram", "transport.py"): frozenset({"httpx"}),
+    ("telegram", "transport.py"): frozenset({"httpx", "truststore"}),
 }
+FILE_STDLIB = {("telegram", "transport.py"): ("ssl",)}  # to say whose certificates to trust
 TEST_EXTRAS = {
     "contracts": frozenset({"httpx"}),  # to prove that it is blocked
     SOURCE: SOURCE_LIBS,
@@ -99,7 +100,8 @@ def _zone(relative: Path) -> _Zone:
         if package == "ops":
             ours = frozenset({"contracts", "dealfinder"})
             return _Zone("package", package, stdlib_exceptions=OPS_MAY, ours=ours)
-        return _Zone("package", package, COMMON | extras, ours=own)
+        allowed = FILE_STDLIB.get((package, "/".join(parts[3:])), ())
+        return _Zone("package", package, COMMON | extras, stdlib_exceptions=allowed, ours=own)
     if parts[0] == "tests":
         package = parts[1] if len(parts) > 2 else ""
         libs = COMMON | TEST_ONLY | TEST_EXTRAS.get(package, frozenset())
