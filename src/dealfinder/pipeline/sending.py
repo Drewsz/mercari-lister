@@ -68,8 +68,7 @@ class Sender:
     # sending
     def keep_photo(self, alert_id: int, photo: Photo | None) -> None:
         """Saves asking Mercari for it again."""
-        if photo is not None:
-            self._photos[alert_id] = photo
+        self._photos[alert_id] = photo
 
     async def deliver(self, *, alerts: bool) -> None:
         """Send all that waits. After a failure, nothing until RETRY has passed."""

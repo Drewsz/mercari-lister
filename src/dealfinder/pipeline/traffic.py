@@ -10,6 +10,7 @@ from contracts.errors import (
     RequestBudgetExhausted,
     SourceBlocked,
     SourceChanged,
+    SourceError,
     SourceUnavailable,
 )
 from contracts.interfaces import Clock, ListingSource, RateLimiter, SettingsStore
@@ -19,6 +20,12 @@ from dealfinder.pipeline.state import Memory
 ASK_SECONDS = 120.0  # real time; a hung browser must not hang the whole app
 OUTAGE_AFTER = 3  # failures in a row
 _log = logging.getLogger(__name__)
+
+
+def reason(e: Exception) -> str:
+    """For the log. Only our own errors are quoted: another's message may hold listing text."""
+    name = type(e).__name__
+    return f"{name}: {e}" if isinstance(e, SourceError) else name
 
 
 class Halted(Exception):

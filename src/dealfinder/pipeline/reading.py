@@ -25,10 +25,11 @@ from contracts.rules import jst_day
 from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.sending import Sender
 from dealfinder.pipeline.shares import Shares
-from dealfinder.pipeline.traffic import Traffic
+from dealfinder.pipeline.traffic import Traffic, reason
 
 JUDGE_SECONDS = 240.0  # real time, the wrapper's own back-off included
 Photos = dict[str, Photo | None]  # by URL; None = could not be had
+_GIVE_UP_AFTER = 2  # photos in a row; the source takes a third unusable answer for a block
 _log = logging.getLogger(__name__)
 
 
@@ -111,17 +112,21 @@ class Reader:
     async def fetch(
         self, urls: Sequence[str], photos: Photos, watch_id: str, stamp: WatchSpec
     ) -> None:
-        """Add the missing ones to `photos`. A photo that fails is left out. Raises Changed before
-        the next one once the watch is paused, deleted or edited."""
+        """Add the missing ones to `photos`. A photo that fails is left out, and after two in a row
+        so are the others of the listing. Raises Changed before the next one once the watch is
+        paused, deleted or edited."""
         for url in urls:
             if url in photos:
                 continue
+            last = list(photos.values())[-_GIVE_UP_AFTER:]
+            if len(last) == _GIVE_UP_AFTER and not any(last):
+                return
             self._schedule.check(watch_id, stamp)
             try:
                 photos[url] = await self._traffic.ask(self._traffic.source.fetch_photo, url)
             except (SourceError, ValueError) as e:
                 photos[url] = None
-                _log.info("a photo was left out: %s", type(e).__name__)
+                _log.info("a photo was left out: %s", reason(e))
                 if self._traffic.outage:
                     return
 

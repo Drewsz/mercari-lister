@@ -7,7 +7,13 @@ from typing import Any
 
 import pytest
 
-from contracts.errors import DeliveryUnknown, NotDelivered, SourceBlocked, SourceUnavailable
+from contracts.errors import (
+    DeliveryUnknown,
+    NotDelivered,
+    SourceBlocked,
+    SourceChanged,
+    SourceUnavailable,
+)
 from contracts.interfaces import Notifier
 from contracts.models import (
     Alert,
@@ -115,6 +121,22 @@ async def test_block_stops_all_traffic_also_after_a_restart(w: World) -> None:
     w.store.save_global_settings(settings.model_copy(update={"blocked_reason": None}))
     await run_for(w, again, 60)
     assert sent_ids(w)
+
+
+async def test_unusable_photos_of_one_listing_are_not_tried_to_the_end(w: World) -> None:
+    """The source takes a third unusable answer in a row for a block, and every app stops."""
+    real, in_a_row = w.source._request, [0]
+
+    async def odd(kind: str, argument: str) -> None:
+        await real(kind, argument)
+        in_a_row.append(in_a_row[-1] + 1 if kind == "photo" else 0)
+        if kind == "photo":
+            raise SourceChanged("photo: not an image we can use")
+
+    w.source._request = odd  # type: ignore[method-assign]
+    await run_for(w, start(w), 120)
+    assert max(in_a_row) == 2
+    assert w.telegram.alerts  # read without photos
 
 
 @pytest.mark.parametrize("where", ["detail", "photo"])

@@ -35,7 +35,6 @@ _CONDITIONS = {
     "全体的に状態が悪い": ItemCondition.BAD,
 }
 _STATUS = {ListingStatus.ON_SALE: parse.ON_SALE, ListingStatus.SOLD: parse.SOLD}
-_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
 _MAX_UNREADABLE = 3  # pages in a row; more likely a block we do not recognise
 _REMEMBERED = 120  # listings per search, about one page
 _MAX_SEARCHES = 100  # the owner changes the watches at any time, so old searches must go
@@ -163,10 +162,14 @@ class MercariSource:
                         raise SourceBlocked("a web page instead of a photo")
             if photo.status in (404, 410):
                 return None
-            if photo.media_type not in _MEDIA_TYPES or not photo.content:
-                raise SourceChanged("photo: the answer is not an image")
+            media_type = _image_type(photo.content)
+            if media_type is None:
+                said = re.sub(r"[^a-z0-9/+.-]", "", photo.media_type)[:40] or "no type"
+                raise SourceChanged(
+                    f"photo: not an image we can use ({said}, {len(photo.content)} bytes)"
+                )
             self._unreadable = 0
-            return Photo(url=url, media_type=photo.media_type, content=photo.content)
+            return Photo(url=url, media_type=media_type, content=photo.content)
 
     def clear_block(self) -> None:
         self._blocked = None
@@ -242,6 +245,19 @@ def _shipping(text: str) -> Shipping:
     if "送料込み" in text:
         return Shipping.SELLER_PAYS
     return Shipping.BUYER_PAYS if "着払い" in text else Shipping.UNKNOWN
+
+
+def _image_type(content: bytes) -> str | None:
+    """By the first bytes: the server's own word for the type is not always a usual one."""
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 def _is_photo_url(url: str | None) -> bool:

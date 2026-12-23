@@ -16,7 +16,7 @@ from dealfinder.pipeline.reading import Reader
 from dealfinder.pipeline.schedule import Changed, DueSearch, Schedule
 from dealfinder.pipeline.sending import Sender
 from dealfinder.pipeline.state import Memory, Review
-from dealfinder.pipeline.traffic import Halted, Traffic
+from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 LAST_POLL_KEY = "last_successful_poll_at"
 TICK_SECONDS = 15.0  # the longest nap, so that edits, /pause and waking up are noticed soon
@@ -260,7 +260,7 @@ class DealPipeline:
             self._memory.save()
             raise
         except Exception as e:
-            _log.warning("search %s failed: %s", key, type(e).__name__)
+            _log.warning("search %s failed: %s", key, reason(e))
             if isinstance(e, SourceUnavailable) and regular:
                 retries[key] = self._clock.now() + RETRY_SEARCH  # once; then the next poll
                 self._memory.save()

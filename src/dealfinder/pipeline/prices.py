@@ -11,7 +11,7 @@ from contracts.rules import jst_day, sold_total_jpy
 from contracts.watches import PriceJob, Targets
 from dealfinder.pipeline.sending import Sender
 from dealfinder.pipeline.state import Memory
-from dealfinder.pipeline.traffic import Halted, Traffic
+from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 RETRY = timedelta(minutes=10)
 MAX_TRIES = 3
@@ -90,7 +90,7 @@ class Prices:
             self._memory.save()
             raise
         except Exception as e:
-            _log.warning("sold page of %s failed: %s", job.model_id, type(e).__name__)
+            _log.warning("sold page of %s failed: %s", job.model_id, reason(e))
             if self._traffic.outage:  # that says nothing about this page
                 tries[job.model_id] = before
                 self._memory.save()

@@ -459,3 +459,21 @@ async def test_recorder_skips_only_clearly_ordinary_pages_and_not_many(tmp_path:
     with pytest.raises(SourceBlocked):
         await record("m9", odd.replace("works", "Access denied"), night="3")
     assert len(refused) == 1
+
+
+async def test_a_photo_is_judged_by_its_content_not_by_the_stated_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loader = FakeLoader()
+    source, _ = make(loader)
+    answers = [LoadedPhoto(200, "image/jpg", b"\xff\xd8\xff\xe0"), LoadedPhoto(200, "x", b"")]
+
+    async def open_photo(url: str) -> LoadedPhoto:
+        return answers.pop(0)
+
+    monkeypatch.setattr(loader, "open_photo", open_photo)
+    photo = await source.fetch_photo(pages.PHOTOS[0])
+    assert photo is not None
+    assert photo.media_type == "image/jpeg"
+    with pytest.raises(SourceChanged, match="x, 0 bytes"):
+        await source.fetch_photo(pages.PHOTOS[0])

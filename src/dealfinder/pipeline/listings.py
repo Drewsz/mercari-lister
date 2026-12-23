@@ -39,7 +39,7 @@ from dealfinder.pipeline.schedule import Changed, Schedule
 from dealfinder.pipeline.sending import Sender
 from dealfinder.pipeline.shares import Shares
 from dealfinder.pipeline.state import Candidate, Memory, Review
-from dealfinder.pipeline.traffic import Halted, Traffic
+from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 RETRY_LISTING = timedelta(minutes=5)
 RETRY_REREAD = timedelta(hours=1)
@@ -434,7 +434,7 @@ class Listings:
             if self._traffic.outage:
                 candidate.attempts -= 1
             self._memory.save()
-            _log.warning("listing %s failed: %s", candidate.key, type(e).__name__)
+            _log.warning("listing %s failed: %s", candidate.key, reason(e))
             if not isinstance(e, SourceError):
                 _log.exception("unexpected")
                 self._sender.error(e)
@@ -552,7 +552,8 @@ class Listings:
         target = self._targets[watch_id]
         model = target.model(decision.classification.model_id or "")
         if decision.outcome is Outcome.ALERT and model:
-            photo_url = next(iter(listing.photo_urls), listing.thumbnail_url)
+            usable = (u for u in listing.photo_urls if photos.get(u))
+            photo_url = next(usable, None) or next(iter(listing.photo_urls), listing.thumbnail_url)
             alert = self._store.create_alert(
                 AlertDraft(
                     listing_id=listing.listing_id,
@@ -573,7 +574,8 @@ class Listings:
                     created_at=now,
                 )
             )
-            self._sender.keep_photo(alert.alert_id, photos.get(photo_url) if photo_url else None)
+            if photo_url in photos:  # one that could not be had is not asked for again
+                self._sender.keep_photo(alert.alert_id, photos[photo_url])
         if decision.outcome is Outcome.TOO_EXPENSIVE and model:
             self._put(
                 RereadEntry(
@@ -657,7 +659,7 @@ class Listings:
             self._put(entry.model_copy(update={"next_read_at": later}))
             if not isinstance(e, SourceError):
                 raise
-            _log.info("re-read of %s failed: %s", entry.listing_id, type(e).__name__)
+            _log.info("re-read of %s failed: %s", entry.listing_id, reason(e))
             return False
         return True
 
