@@ -1,0 +1,194 @@
+"""ListingSource on top of the browser and the parser."""
+
+import asyncio
+import re
+from collections.abc import Callable
+from urllib.parse import urlsplit
+
+from pydantic import SecretBytes
+
+from contracts.errors import SourceBlocked, SourceChanged, SourceUnavailable
+from contracts.interfaces import Clock, RateLimiter
+from contracts.models import (
+    ItemCondition,
+    ListingDetail,
+    ListingStatus,
+    ListingSummary,
+    Photo,
+    SearchPage,
+    SearchQuery,
+    Shipping,
+)
+from contracts.privacy import hash_seller_id
+from dealfinder.source_mercari import parse
+from dealfinder.source_mercari.browser import PHOTO_HOSTS, PageLoader, is_refusal
+
+_CONDITIONS = {
+    "新品、未使用": ItemCondition.NEW,
+    "未使用に近い": ItemCondition.LIKE_NEW,
+    "目立った傷や汚れなし": ItemCondition.GOOD,
+    "やや傷や汚れあり": ItemCondition.FAIR,
+    "傷や汚れあり": ItemCondition.POOR,
+    "全体的に状態が悪い": ItemCondition.BAD,
+}
+_STATUS = {ListingStatus.ON_SALE: parse.ON_SALE, ListingStatus.SOLD: parse.SOLD}
+_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
+_REMEMBERED = 120  # about one page
+
+
+class MercariSource:
+    """Results leave out auctions and Shops products.
+
+    To spare Mercari, a repeated first-page search is not scrolled when the last listing visible
+    without scrolling was already there last time: everything new is above it. The rest of the page
+    is then given from memory, with the `observed_at` of the time it was really read. The memory
+    is lost on restart, which only means one full read."""
+
+    def __init__(
+        self, loader: PageLoader, limiter: RateLimiter, clock: Clock, seller_salt: SecretBytes
+    ) -> None:
+        self._loader = loader
+        self._limiter = limiter
+        self._clock = clock
+        self._salt = seller_salt
+        self._lock = asyncio.Lock()  # one page at a time
+        self._blocked: str | None = None
+        self._last: dict[SearchQuery, tuple[ListingSummary, ...]] = {}
+
+    async def search(self, query: SearchQuery) -> SearchPage:
+        status = _STATUS[query.status]
+        url = parse.search_url(
+            query.keywords,
+            status=status,
+            price_min=query.price_min_jpy,
+            price_max=query.price_max_jpy,
+            page=query.page,
+        )
+        before = self._last.get(query, ())
+        known = {x.listing_id for x in before}
+
+        def complete(result: parse.SearchResult) -> bool:
+            return result.unloaded == 0 or result.last_tile_id in known
+
+        html = await self._page(
+            url, parse.SEARCH_READY, lambda h: not complete(parse.parse_search(h, status))
+        )
+        if html is None:
+            raise SourceChanged("search page: not found")
+        result = parse.parse_search(html, status)
+        if not complete(result):
+            raise SourceChanged("search page: some listings never loaded")
+        now = self._clock.now()
+        listings = tuple(
+            ListingSummary(
+                listing_id=t.listing_id,
+                url=parse.item_url(t.listing_id),
+                title=t.title,
+                price_jpy=t.price_jpy,
+                status=query.status,
+                thumbnail_url=t.thumbnail_url if _is_photo_url(t.thumbnail_url) else None,
+                observed_at=now,
+            )
+            for t in result.tiles
+        )
+        if result.unloaded:
+            fresh = {x.listing_id for x in listings}
+            listings += tuple(x for x in before if x.listing_id not in fresh)
+            listings = listings[:_REMEMBERED]
+        if query.page == 1:
+            self._last[query] = listings
+        return SearchPage(query=query, fetched_at=now, listings=listings, has_more=result.has_more)
+
+    async def fetch_detail(self, listing_id: str) -> ListingDetail | None:
+        if not re.fullmatch(r"m\d{1,30}", listing_id):
+            raise ValueError("not the id of an ordinary Mercari listing")
+        url = parse.item_url(listing_id)
+        html = await self._page(url, parse.ITEM_READY, lambda _: False)
+        item = None if html is None else parse.parse_item(html, listing_id, self._hash)
+        if item is None:
+            return None
+        if not all(_is_photo_url(u) for u in item.photo_urls):
+            raise SourceChanged("item page: a photo is on an unknown server")
+        now = self._clock.now()
+        return ListingDetail(
+            listing_id=listing_id,
+            url=url,
+            title=item.title,
+            price_jpy=item.price_jpy,
+            status=ListingStatus.SOLD if item.sold else ListingStatus.ON_SALE,
+            shipping=_shipping(item.shipping),
+            condition=_CONDITIONS.get(item.condition, ItemCondition.UNKNOWN),
+            thumbnail_url=item.photo_urls[0],
+            seller_hash=item.seller_hash,
+            # The page only says "4分前", and it is not proven that an edit leaves that alone.
+            # For a sold listing it says nothing about the sale, so sold_at stays unknown.
+            listed_at=now - item.age if item.age is not None and not item.sold else None,
+            observed_at=now,
+            description=item.description,
+            photo_urls=item.photo_urls,
+            # seller_rating: the page has stars and a review count, not good and bad counts.
+        )
+
+    async def fetch_photo(self, url: str) -> Photo | None:
+        if not _is_photo_url(url):
+            raise ValueError("not an address on Mercari's photo servers")
+        async with self._lock:
+            await self._before_request()
+            try:
+                photo = await self._loader.open_photo(url)
+                self._check_status(photo.status, url)
+            except SourceBlocked as e:
+                self._blocked = str(e)
+                raise
+        if photo.status in (404, 410):
+            return None
+        if photo.media_type not in _MEDIA_TYPES or not photo.content:
+            raise SourceChanged("photo: the answer is not an image")
+        return Photo(url=url, media_type=photo.media_type, content=photo.content)
+
+    async def close(self) -> None:
+        async with self._lock:
+            await self._loader.close()
+
+    async def _page(self, url: str, ready: str, needs_scroll: Callable[[str], bool]) -> str | None:
+        """The page's HTML; None for 404 or 410."""
+        async with self._lock:
+            await self._before_request()
+            try:
+                page = await self._loader.open_page(url, ready, needs_scroll)
+                self._check_status(page.status, url)
+            except SourceBlocked as e:
+                self._blocked = str(e)
+                raise
+        return None if page.status in (404, 410) else page.html
+
+    async def _before_request(self) -> None:
+        if self._blocked is None:
+            await self._limiter.acquire()
+        if self._blocked is not None:
+            raise SourceBlocked(self._blocked)
+
+    @staticmethod
+    def _check_status(status: int, url: str) -> None:
+        if is_refusal(status, url):
+            raise SourceBlocked(f"HTTP {status}")
+        if status >= 500:
+            raise SourceUnavailable(f"HTTP {status}")
+        if status not in (200, 404, 410):
+            raise SourceBlocked(f"unexpected HTTP {status}")  # unclear counts as a block
+
+    def _hash(self, seller_id: str) -> str:
+        return hash_seller_id(seller_id, self._salt.get_secret_value())
+
+
+def _shipping(text: str) -> Shipping:
+    if "送料込み" in text:
+        return Shipping.SELLER_PAYS
+    return Shipping.BUYER_PAYS if "着払い" in text else Shipping.UNKNOWN
+
+
+def _is_photo_url(url: str | None) -> bool:
+    if url is None:
+        return False
+    parts = urlsplit(url)
+    return parts.scheme == "https" and parts.netloc in PHOTO_HOSTS

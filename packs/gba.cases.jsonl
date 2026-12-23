@@ -1,0 +1,49 @@
+{"case_id": "plain", "title": "ゲームボーイアドバンス 本体 バイオレット", "description": "動作確認済みです。電池カバーあり。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "abbreviation", "title": "任天堂 GBA本体 ミルキーブルー AGB-001", "description": "起動、音、ボタン問題なし。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "full-width", "title": "ＧＢＡ　本体　ブラック　ＡＧＢ－００１", "description": "動作品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "console-only", "title": "初代ゲームボーイアドバンス ホワイト 本体のみ", "description": "箱、説明書はありません。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "本体のみ is a good listing"}
+{"case_id": "no-box-no-charger", "title": "ゲームボーイアドバンス 本体 シルバー 箱なし", "description": "充電器なし、単三電池で動きます。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "accessories negated"}
+{"case_id": "boxed", "title": "ゲームボーイアドバンス 本体 箱説付き 美品", "description": "箱、説明書、本体のセットです。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "box and manual are no bundle"}
+{"case_id": "not-sp-in-text", "title": "GAMEBOY ADVANCE 本体 オレンジ", "description": "SPではなく初代のアドバンスです。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "sp-for-compatibility", "title": "ゲームボーイアドバンス本体 ミルキーピンク", "description": "ソフトはゲームボーイアドバンスSPやDS Liteでも遊べます。今回は本体だけです。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "title decides"}
+{"case_id": "not-sp-in-title", "title": "ゲームボーイアドバンス 本体 ※ゲームボーイアドバンスSPではありません", "description": "", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "SP negated in the title"}
+{"case_id": "with-games", "title": "ゲームボーイアドバンス 本体 ソフト3本セット", "description": "動作確認済み。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "bundle": true}}
+{"case_id": "lot-of-two", "title": "GBA 本体 2台まとめ売り", "description": "どちらも動作します。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "bundle": true}}
+{"case_id": "second-unit", "title": "ゲームボーイアドバンス 本体 ブラック", "description": "2台目として買いましたが使わないので出品します。動作品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "2台目 is one unit"}
+{"case_id": "junk-title", "title": "ゲームボーイアドバンス 本体 ジャンク", "description": "電源が入りません。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "junk": true}, "note": "marked, not dropped"}
+{"case_id": "junk-hidden", "title": "ゲームボーイアドバンス 本体 ブラック", "description": "電池がないため動作未確認です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "junk": true}, "note": "junk only in the text"}
+{"case_id": "not-junk", "title": "ゲームボーイアドバンス 本体 動作品", "description": "ジャンクではありません。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "game-untested", "title": "ゲームボーイアドバンス 本体 動作品 ソフト付き", "description": "本体は動作確認済み。ソフトは動作未確認です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "bundle": true}, "note": "only the game is untested"}
+{"case_id": "ips", "title": "ゲームボーイアドバンス IPS液晶 本体 クリア", "description": "輝度調整できます。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}}
+{"case_id": "ips-kit-fitted", "title": "ゲームボーイアドバンス 本体 IPS液晶キット取付済み", "description": "明るい画面です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}, "note": "a console, unlike ips-kit"}
+{"case_id": "reshelled", "title": "GBA 本体 外装交換済み 紫", "description": "新品シェルに交換しました。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}}
+{"case_id": "shell-only-changed", "title": "ゲームボーイアドバンス 本体 外装のみ交換", "description": "液晶は純正です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}, "note": "外装のみ is not the item here"}
+{"case_id": "not-modded", "title": "ゲームボーイアドバンス 本体 純正", "description": "IPS化はしていません。液晶も外装も純正です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "cover-aftermarket-text", "title": "ゲームボーイアドバンス 本体 バイオレット 動作品", "description": "電池カバーのみ互換品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "互換品 is one part"}
+{"case_id": "cover-aftermarket-title", "title": "ゲームボーイアドバンス 本体 電池カバーのみ互換品", "description": "動作します。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "same, in the title"}
+{"case_id": "cover-missing", "title": "ゲームボーイアドバンス 本体 電池カバーのみ欠品", "description": "動作します。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "box-damaged", "title": "ゲームボーイアドバンス 本体 箱のみ傷みあり", "description": "本体は美品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "two-words-negated", "title": "ゲームボーイアドバンス 本体 ケースなし", "description": "部品取りではありません、普通に遊べます。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
+{"case_id": "parts-in-text", "title": "ゲームボーイアドバンス 本体", "description": "電源が入りません。部品取りにどうぞ。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "junk": true}, "note": "a whole broken unit"}
+{"case_id": "suicune", "title": "ゲームボーイアドバンス スイクンブルー ポケモンセンター限定", "description": "本体と箱です。動作確認済み。", "price_jpy": 4500, "expect": {"model_id": "agb-001-suicune"}, "note": "limited edition"}
+{"case_id": "latias-latios", "title": "GBA本体 ラティアス・ラティオス 限定", "description": "動作品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001-latias-latios"}}
+{"case_id": "vague-title", "title": "レトロゲーム機 本体 紫", "description": "動作品です。", "price_jpy": 4500, "expect": {"model_id": null}, "note": "no name anywhere: cannot tell"}
+{"case_id": "sp", "title": "ゲームボーイアドバンスSP 本体 アチャモオレンジ", "description": "充電器付き。", "price_jpy": 4500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "sp-full-width", "title": "ゲームボーイアドバンス　ＳＰ 本体", "description": "折りたたみ式です。", "price_jpy": 4500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "sp-number-only", "title": "ゲームボーイアドバンス 本体 AGS-001 シルバー", "description": "折りたたみの充電式です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}, "note": "the names alone would say agb-001"}
+{"case_id": "sp-colour-only", "title": "ゲームボーイアドバンス 本体 パールブルー", "description": "動作品です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}, "note": "a colour only the SP had"}
+{"case_id": "sp-undetectable", "title": "ゲームボーイアドバンス 本体 シルバー 折りたたみ", "description": "充電器付き。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "really an SP; text rules let it through, the judge must reject it from the photos"}
+{"case_id": "micro", "title": "ゲームボーイミクロ 本体 シルバー", "description": "ゲームボーイアドバンスのソフトが遊べます。", "price_jpy": 4500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "ds-lite", "title": "ニンテンドーDS Lite 本体 GBAソフトも遊べる", "description": "", "price_jpy": 4500, "expect": {"drop_reason": "wrong_model"}, "note": "GBA named for its games"}
+{"case_id": "game-boy-player", "title": "ゲームキューブ ゲームボーイプレーヤー ゲームボーイアドバンス", "description": "ソフトがテレビで遊べます。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "clone", "title": "ゲームボーイアドバンス 互換機 本体", "description": "カセットが遊べる新しい機械です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "box-only", "title": "ゲームボーイアドバンス 本体の箱のみ", "description": "中身はありません。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "games-only", "title": "ゲームボーイアドバンス ソフトのみ 5本", "description": "本体はありません。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "manual-only", "title": "ゲームボーイアドバンス 本体 説明書のみ", "description": "取扱説明書です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "cover-only", "title": "GBA 本体用 電池カバーのみ", "description": "社外品です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "shell-kit", "title": "ゲームボーイアドバンス 交換用シェル クリアブルー", "description": "ボタン、ネジ付き。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "ips-kit", "title": "GBA IPS液晶キット 40pin 32pin 対応", "description": "取り付けには加工が必要です。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}, "note": "not a modded console"}
+{"case_id": "console-not-included", "title": "ゲームボーイアドバンス ポーチ 紫", "description": "写真の本体は付属しません。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}, "note": "said only in the text"}
+{"case_id": "parts", "title": "ゲームボーイアドバンス 本体 部品取り", "description": "基板が割れています。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "price-low", "title": "ゲームボーイアドバンス 本体 バイオレット", "description": "", "price_jpy": 300, "expect": {"drop_reason": "price_range"}}
+{"case_id": "sold", "title": "ゲームボーイアドバンス 本体 バイオレット", "description": "", "price_jpy": 4500, "expect": {"drop_reason": "not_on_sale"}, "status": "sold"}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Filled in by scripts/install-launchd.sh. No keys here: scripts/start.sh loads them. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.dealfinder</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>REPO</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>DEALFINDER_SUPERVISED</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <!-- Start again after a crash, but not after exit 0 (stopped, or the owner must act). -->
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+    <key>ExitTimeOut</key>
+    <integer>30</integer>
+    <!-- 077 in octal -->
+    <key>Umask</key>
+    <integer>63</integer>
+    <key>StandardOutPath</key>
+    <string>/dev/null</string>
+    <key>StandardErrorPath</key>
+    <string>LAUNCHD_LOG</string>
+</dict>
+</plist>

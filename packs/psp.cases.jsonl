@@ -1,0 +1,52 @@
+{"case_id": "no-box", "title": "PSP-3000 本体 ピアノブラック 動作確認済み", "description": "箱なし、充電器付き", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}, "note": "箱なし is not 箱のみ"}
+{"case_id": "plain-1000", "title": "PSP-1000 本体 ブラック 初期化済み", "description": "バッテリーカバーあり。UMD読み込み確認しました", "price_jpy": 8000, "expect": {"model_id": "psp-1000"}}
+{"case_id": "plain-go", "title": "PSP go 本体 PSP-N1000 パールホワイト", "description": "充電ケーブル付き、スライド良好", "price_jpy": 8000, "expect": {"model_id": "psp-n1000"}}
+{"case_id": "full-width", "title": "ＰＳＰ－２０００　本体 フェリシアブルー", "price_jpy": 8000, "expect": {"model_id": "psp-2000"}}
+{"case_id": "no-hyphen", "title": "psp3000 本体 レッド 美品", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "long-vowel-hyphen", "title": "PSPー3000 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "number-after-hontai", "title": "PSP 本体 2000 ホワイト", "price_jpy": 8000, "expect": {"model_id": "psp-2000"}}
+{"case_id": "no-battery-tested", "title": "PSP-3000 バッテリーなし 本体のみ", "description": "手持ちの電池で起動確認済みです", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}, "note": "missing part, not junk"}
+{"case_id": "junk-umd", "title": "PSP-2000 本体 ジャンク", "description": "UMDを読み込みません", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "junk": true}}
+{"case_id": "swollen-untested", "title": "PSP-1000 バッテリー膨張 動作未確認", "description": "蓋が浮いています", "price_jpy": 8000, "expect": {"model_id": "psp-1000", "junk": true}}
+{"case_id": "scan-lines-normal", "title": "PSP-3000 本体", "description": "画面に走査線が見えますが仕様です。動作良好", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "cfw", "title": "PSP-3000 CFW導入済み 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["firmware"]}}
+{"case_id": "no-cfw", "title": "PSP-3000 本体", "description": "CFW未導入、未改造です", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}, "note": "negated mod words"}
+{"case_id": "reshell", "title": "PSP-3000 外装交換済み クリアブルー", "description": "新品の社外シェルに交換", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware"]}}
+{"case_id": "shell-only-swapped", "title": "PSP-2000 本体 シェルのみ交換済み", "description": "動作良好です", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "mod_kinds": ["hardware"]}, "note": "not a shell sold alone"}
+{"case_id": "ips", "title": "PSP-3000 IPS液晶換装", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware"]}}
+{"case_id": "ips-and-cfw", "title": "PSP-3000 IPS液晶 CFW 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware", "firmware"]}}
+{"case_id": "with-games", "title": "PSP-3000 本体 ソフト付き 5本セット", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "bundle": true}}
+{"case_id": "hunters-model", "title": "PSP-3000MHB モンハン ハンターズモデル 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000-mhp3"}}
+{"case_id": "dissidia", "title": "PSP-3000 ディシディア Chaos & Cosmos 本体のみ", "price_jpy": 8000, "expect": {"model_id": "psp-3000-dissidia"}}
+{"case_id": "crisis-core-game", "title": "PSP-2000 本体 クライシスコア ソフト付き", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "bundle": true}, "note": "ordinary game, not the anniversary edition"}
+{"case_id": "ff7-edition", "title": "PSP-2000 FF7 10th ANNIVERSARY LIMITED 本体", "price_jpy": 8000, "expect": {"model_id": "psp-2000-ff7-10th"}}
+{"case_id": "import", "title": "PSP-3001 本体 北米版", "price_jpy": 8000, "expect": {"model_id": "psp-3000-import"}}
+{"case_id": "two-units", "title": "PSP本体 2台まとめ", "description": "PSP-1000とPSP-3000です", "price_jpy": 8000, "expect": {"model_id": null, "bundle": true}}
+{"case_id": "no-number", "title": "PSP 本体 シルバー", "description": "型番はわかりません。電源は入ります", "price_jpy": 8000, "expect": {"model_id": null}}
+{"case_id": "as-is", "title": "PSP-2000 本体 現状品", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "junk": true}}
+{"case_id": "not-junk", "title": "PSP-2000 本体", "description": "ジャンクではありません。正常に動作します", "price_jpy": 8000, "expect": {"model_id": "psp-2000"}}
+{"case_id": "third-party-battery", "title": "PSP-3000 本体", "description": "バッテリーは互換品です。動作良好", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "third-party-battery-title", "title": "PSP-3000 本体 バッテリーは互換品", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "go-downloads-only", "title": "PSP go 本体 ダウンロードソフトのみ対応", "description": "UMDは使えません", "price_jpy": 8000, "expect": {"model_id": "psp-n1000"}}
+{"case_id": "cover-missing", "title": "PSP-3000 バッテリーカバーのみ欠品 本体", "description": "他は揃っています", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "parts-in-description", "title": "PSP-1000 本体", "description": "電源が入りません。部品取りにどうぞ", "price_jpy": 8000, "expect": {"model_id": "psp-1000", "junk": true}}
+{"case_id": "price-is-not-a-model", "title": "PSP 本体 3000円 値下げしました", "price_jpy": 8000, "expect": {"model_id": null}, "note": "3000 is a price"}
+{"case_id": "adapter-number", "title": "PSP 純正ACアダプター PSP-100", "price_jpy": 8000, "expect": {"model_id": null}, "note": "PSP-100 is not PSP-1000; the judge rejects it as an accessory"}
+{"case_id": "accessory-fits-many", "title": "PSP 本体 シルバー ケース付き", "description": "ケースはPSP-1000/2000/3000対応です", "price_jpy": 8000, "expect": {"model_id": null}, "note": "a fitting list does not name the unit"}
+{"case_id": "ship-together", "title": "PSP-2000 本体", "description": "他の商品とまとめて発送できます", "price_jpy": 8000, "expect": {"model_id": "psp-2000"}}
+{"case_id": "box-only", "title": "PSP-3000 箱のみ バイブラントブルー", "description": "本体は入っていません", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "empty-box", "title": "PSP-3000 空箱 説明書付き", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "games-only", "title": "PSP ソフトのみ 10本 まとめ売り", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "case-only", "title": "PSP ケースのみ ポーチ", "description": "PSP-1000/2000/3000対応", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "for-parts", "title": "PSP-1000 部品取り 基板", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "teardown", "title": "PSP-1000 分解パーツ 修理用", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "battery-alone", "title": "PSP バッテリー PSP-S110 互換品", "description": "PSP-2000/3000用", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "case-for-3000", "title": "PSP-3000用 ハードケース クリア", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "cradle", "title": "PSP クレードル PSP-S410", "description": "本体は付属しません", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "adapter-no-console", "title": "PSP 純正ACアダプター PSP-100 本体なし", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "charger-only", "title": "PSP-1000 充電器のみ", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "vita", "title": "PS Vita PCH-1000 本体 PSPのゲームも遊べます", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "street", "title": "PSP-E1000 本体 海外版", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}, "note": "Europe only, not a wanted model"}
+{"case_id": "clone", "title": "PSP風 携帯ゲーム機 内蔵ゲーム1000本", "price_jpy": 3000, "expect": {"drop_reason": "fake_word"}}
+{"case_id": "too-cheap", "title": "PSP-3000 本体", "price_jpy": 300, "expect": {"drop_reason": "price_range"}}
+{"case_id": "sold", "title": "PSP-3000 本体 レッド", "price_jpy": 8000, "status": "sold", "expect": {"drop_reason": "not_on_sale"}}

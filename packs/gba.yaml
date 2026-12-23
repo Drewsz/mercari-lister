@@ -1,0 +1,284 @@
+# Original Game Boy Advance (AGB-001). The SP and the micro have their own packs.
+# Pages were read through a summarising tool. Where a source note says "unverified", the wording or
+# number next to it has no source.
+format: 1
+id: gba
+name: Game Boy Advance
+models:
+  - id: agb-001
+    model_number: AGB-001
+    name: Game Boy Advance
+    aliases:
+      - ゲームボーイアドバンス
+      - ゲームボーイアドヴァンス
+      - GAMEBOY ADVANCE
+      - GBA
+      - 初代アドバンス
+      - アドバンス本体
+      - AGB-S              # retail codes AGB-S-MBA(JPN) and so on, one per colour
+      - ミルキーブルー      # colours only the original had
+      - ミルキーピンク
+    sold_keywords: ゲームボーイアドバンス 本体
+    cites: [nintendo-gba, ja-wikipedia, ifixit-device]
+  # Pokemon Center editions. No official code was found, so model_number is the edition name.
+  # That they sell for more than plain units is unverified; "own" keeps them out of the median.
+  - id: agb-001-suicune
+    model_number: スイクンブルー
+    name: Game Boy Advance Suicune Blue (Pokemon Center)
+    aliases: [スイクンバージョン, スイクンカラー, スイクンモデル]
+    variant_of: agb-001
+    pricing: own
+    cites: [ja-wikipedia, surugaya-archive]
+  - id: agb-001-celebi
+    model_number: セレビィグリーン
+    name: Game Boy Advance Celebi Green (Pokemon Center)
+    aliases: [セレビィバージョン, セレビィカラー, セレビィモデル, セレビーグリーン]
+    variant_of: agb-001
+    pricing: own
+    cites: [ja-wikipedia]
+  - id: agb-001-latias-latios
+    model_number: ラティアス・ラティオスバージョン
+    name: Game Boy Advance Latias and Latios (Pokemon Center)
+    aliases: [ラティアス・ラティオス, ラティオス・ラティアス, ラティアス&ラティオス, ラティオス&ラティアス]
+    variant_of: agb-001
+    pricing: own
+    cites: [ja-wikipedia]
+  - id: agb-001-pokecen-ny
+    model_number: ポケモンセンターNYバージョン
+    name: Game Boy Advance Pokemon Center NY
+    aliases: [ポケモンセンターニューヨークバージョン]
+    variant_of: agb-001
+    pricing: own
+    cites: [ja-wikipedia]
+searches:
+  # No sold prices were checked, so the range is wide on purpose.
+  - {keywords: ゲームボーイアドバンス 本体, price_min_jpy: 500, price_max_jpy: 40000}
+other_names:
+  - ゲームボーイアドバンスSP
+  - ゲームボーイアドヴァンスSP
+  - アドバンスSP
+  - GAMEBOY ADVANCE SP
+  - GBA SP
+  - AGS-001
+  - AGS-101
+  - ゲームボーイミクロ
+  - ゲームボーイアドバンスミクロ
+  - GAMEBOY MICRO
+  - OXY-001
+  - ゲームボーイカラー
+  - ゲームボーイポケット
+  - ゲームボーイライト
+  - ニンテンドーDS
+  - DS Lite
+  - DSi
+  - 2DS
+  - 3DS
+  - ゲームキューブ
+  - ゲームボーイプレーヤー
+  - ゲームボーイプレイヤー
+  - ポケットHDMIアドバンス
+  - Analogue Pocket
+words:
+  skip:
+    - 空箱
+    - カセットのみ
+    - カバーのみ
+    - 電池蓋のみ
+    - 電池フタのみ
+    - シェルのみ
+    - 外装のみ
+    - 基板のみ
+    - 液晶パネルのみ
+    - ボタンのみ
+    - 充電器のみ
+    - アダプタのみ
+    - アダプターのみ
+    - ケーブルのみ
+    - 交換用シェル
+    - 交換用液晶
+    - シェルキット
+    - 液晶キット
+    - 保護フィルム
+    - 本体用ケース
+    - 本体なし
+    - 互換機
+    # GameCube add-on; its titles often name the GBA too, which would hide it from other_names.
+    - ゲームボーイプレーヤー
+    - ゲームボーイプレイヤー
+    # An SP whose title says only "ゲームボーイアドバンス": its number, or a colour only it had.
+    - AGS-001
+    - AGS001
+    - パールブルー
+    - パールピンク
+    - アズライトブルー
+    - オニキスブラック
+    - プラチナシルバー
+  skip_anywhere:
+    - 本体は付属しません
+    - 本体は付属しておりません
+    - 本体は含まれません
+    - 本体は付きません
+    - 本体はつきません
+  fake: [クローン機]
+  junk:
+    - 動作不良
+    - 起動不良
+    - 故障品
+    - 電源が入りません
+    - 電源入りません
+    - 電源が入らない
+    - 動作確認していません
+    - 動作確認しておりません
+    - 動作確認できていません
+  mods_hardware:
+    - バックライト液晶
+    - バックライト搭載
+    - バックライト仕様
+    - フロントライト
+    - AGS-101液晶
+    - 液晶交換
+    - 液晶換装
+    - 液晶のみ交換
+    - 外装のみ交換
+    - シェルのみ交換
+    - 外装を交換
+    - シェルを交換
+    - シェルに交換
+    - 新品シェル
+    - 社外シェル
+    - 社外外装
+    - 社外品シェル
+    - 輝度調整
+    - Type-C化
+    - USB-C化
+  bundle:
+    - ソフト付
+    - ソフトセット
+    - ソフト同梱
+    - 本セット
+    - カセット付
+    - ケーブル付
+    - ケース付
+    - 2台
+    - 3台
+    - 4台
+    - 5台
+    - 台セット
+  exceptions:
+    # skip words that describe a console
+    - 空箱付
+    - カバーのみ互換品
+    - カバーのみ社外
+    - カバーのみ非純正
+    - カバーは互換品
+    - カバー互換品
+    - 互換品カバー付
+    - 外装のみ交
+    - シェルのみ交
+    - 液晶キット使用
+    - 液晶キット取付
+    - 液晶キット組込
+    - 液晶キット搭載
+    - 保護フィルム付
+    - 保護フィルム貼
+    - 本体用ケース付
+    - 互換機ではな
+    - 互換機ではありません
+    - 部品取りではありません
+    - 部品取りではない
+    - SP本体は付属しません
+    # the console is named only as a comparison or for its games
+    - ゲームボーイアドバンスSPではな
+    - ゲームボーイアドバンスSPではありません
+    - ゲームボーイアドバンス SPではな
+    - GBA SPではな
+    - ゲームボーイアドバンスソフトも
+    - ゲームボーイアドバンスのソフトも
+    - GBAソフトも
+    - GBAのソフトも
+    # junk
+    - クローン機ではありません
+    - ソフトは動作未確認
+    - ソフトの動作確認していません
+    - 動作不良はありません
+    - 動作不良なし
+    - 起動不良はありません
+    - 起動不良なし
+    # mods
+    - IPSではありません
+    - IPSではない
+    - IPS化はしていません
+    - IPS化していません
+    - IPS液晶ではありません
+    - IPS液晶ではない
+    - 非IPS
+    - バックライト液晶ではありません
+    - バックライト搭載ではありません
+    - フロントライトはありません
+    - フロントライトなし
+    - 液晶交換はしていません
+    - 液晶交換なし
+    - 外装交換はしていません
+    - 外装交換なし
+    - シェル交換はしていません
+    - シェル交換なし
+    # bundle
+    - ソフト付いていません
+    - ソフト付いてません
+    - ソフト付きではありません
+    - 2台目
+    - 2台持ち
+seller_wording:
+  - {phrase: 本体のみ, meaning: "console only, no box or manual; a normal good listing"}
+  - {phrase: 箱説なし / 箱・説明書欠け, meaning: no box and no manual}
+  - {phrase: 内箱欠品, meaning: the inner tray of the box is missing}
+  - {phrase: 電池蓋欠品 / 電池カバーなし, meaning: battery cover missing}
+  - {phrase: 本体状態難, meaning: the console body is in poor cosmetic condition}
+  - {phrase: 液晶画面重度劣化, meaning: the screen is badly aged}
+  - {phrase: 音声出力不良, meaning: sound fault}
+  - {phrase: ボタン認識不良, meaning: some buttons do not register}
+  - {phrase: 通電確認済み / 通電のみ確認, meaning: "only the power lamp was checked; no game was run, so untested"}
+  - {phrase: 完動品, meaning: seller says everything works}
+  - {phrase: 画面が暗い / 見えにくい, meaning: "normal: the original has no light of any kind; not a fault by itself"}
+  - {phrase: 充電器なし, meaning: "not a missing part: it runs on two AA cells and the adapter was sold separately"}
+  - phrase: ゲームボーイアドバンス
+    meaning: >-
+      also used loosely for the SP and the micro. Decide from the photos. Original: wide bar, screen
+      in the middle, controls left and right, never folds. SP: folds. Micro: very small thin bar.
+  - phrase: クリアオレンジ / クリアブラック / クリアブルー / ミッドナイトブルー / リフレクトピンク
+    meaning: "official Japanese shop or bundle editions exist in these colours, so the colour alone is no reshell sign"
+faults:
+  - {sign: "does not turn on, or cuts out (worn or dirty power switch): 電源が入らない, 起動不良", where: both, severity: major, cites: [ifixit-trouble, gb-wiki]}
+  - {sign: "corroded battery contacts, green or white crust in the battery bay: 液漏れ, 端子のサビ, 腐食", where: both, severity: major, cites: [ifixit-trouble]}
+  - {sign: "lines, dead pixels or no picture: 縦線, 横線, ドット抜け, 画面が映らない", where: both, severity: major, cites: [ifixit-lcd]}
+  - {sign: "discoloured or badly aged screen: 液晶劣化, 画面焼け, シミ", where: both, severity: major, cites: [ifixit-lcd, surugaya-violet]}
+  - {sign: "no sound or bad sound: 音が出ない, 音割れ, 音声出力不良", where: text, severity: major, cites: [ifixit-trouble, surugaya-archive]}
+  - {sign: "buttons or L/R do not register: ボタン認識不良, 効きが悪い", where: text, severity: major, cites: [ifixit-trouble, surugaya-archive]}
+  - {sign: "does not read games: ソフトを読み込まない, 認識しない", where: both, severity: major, cites: [ifixit-trouble]}
+  - {sign: "battery cover missing: 電池蓋欠品, 電池カバーなし", where: both, severity: minor, cites: [surugaya-archive]}
+  - {sign: "red power lamp while on: low batteries, or a dirty power switch", where: photo, severity: minor, cites: [ifixit-trouble, gb-wiki]}
+fake_signs: []  # no source describing counterfeit AGB-001 consoles was found
+reshell_signs:
+  - {sign: "the screen is lit by itself, bright and even: a mod, because the original has no light", where: photo, cites: [ifixit-device, game-watch]}
+  - {sign: "screen window larger than normal or with an uneven cut edge", where: photo, cites: [game-watch]}
+  - {sign: "text says IPS液晶, バックライト液晶, 液晶交換 or 輝度調整", where: text, cites: [choge-blog, game-watch]}
+  - {sign: "glossy, very smooth shell instead of the original texture (known of one maker only)", where: photo, cites: [gb-wiki]}
+  - {sign: "shell in a colour never sold in Japan, such as clear green or glow in the dark", where: photo, cites: [retromodding, ja-wikipedia]}
+  - {sign: "back screws are not six Y-type plus one Phillips inside the battery bay", where: photo, cites: [game-watch, ifixit-reshell]}
+  - {sign: "a back label with AGB-001 proves nothing: replacement shells come with a new label", where: photo, cites: [retromodding]}
+complete:
+  required: [console, battery cover]
+  optional: [box, inner box, manual, AC adapter, battery pack and its charger]
+sources:
+  - {id: nintendo-gba, url: "https://www.nintendo.co.jp/n08/hardware/gba/index.html", note: "standard colours, their AGB-S codes and dates"}
+  - {id: ja-wikipedia, url: "https://ja.wikipedia.org/wiki/ゲームボーイアドバンス", note: "AGB-001, colours, limited editions, power source. Resale value of the editions and short names such as スイクンカラー are unverified"}
+  - {id: ifixit-device, url: "https://www.ifixit.com/Device/Game_Boy_Advance", note: "AGB-001 on the back label, no backlight"}
+  - {id: ifixit-trouble, url: "https://www.ifixit.com/Wiki/Nintendo_Game_Boy_Advance_Troubleshooting", note: "power, sound, button, screen and cartridge faults. Japanese fault wording is partly unverified"}
+  - {id: ifixit-lcd, url: "https://www.ifixit.com/Guide/game-boy-advance-lcd-screen-replacement/2002", note: "screen faults; read only as a search extract"}
+  - {id: ifixit-reshell, url: "https://www.ifixit.com/Guide/How+to+Reshell+Your+Game+Boy+Advance/191804", note: "screw types and counts"}
+  - {id: game-watch, url: "https://game.watch.impress.co.jp/docs/kikaku/1231909.html", note: "IPS swap on a GBA: look, window cutting, screws, brightness control"}
+  - {id: choge-blog, url: "https://www.choge-blog.com/hobby/gba-ips/", note: "Japanese wording for screen and shell mods"}
+  - {id: gb-wiki, url: "https://gameboy.github.io/consoles/advance", note: "aftermarket shells and power switch faults"}
+  - {id: retromodding, url: "https://retromodding.com/products/gameboy-advance-replacement-shells", note: "aftermarket shell colours and the label supplied with them"}
+  - {id: surugaya-violet, url: "https://www.suruga-ya.jp/product/other/175010000", note: "shop condition wording"}
+  - {id: surugaya-archive, url: "https://www.suruga-ya.jp/product_archives/20011214_3", note: "shop titles and condition wording, スイクンブルー included"}

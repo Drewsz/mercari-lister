@@ -1,0 +1,47 @@
+{"case_id": "plain-2000", "title": "PS Vita 本体 PCH-2000 ブラック 動作確認済み", "description": "初期化済みです。USBケーブル付き。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "console-only-1000", "title": "PSVITA PCH-1000 クリスタルブラック 本体のみ", "description": "充電器、箱はありません。動作OK。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "本体のみ is a console"}
+{"case_id": "3g-1100", "title": "PlayStation Vita 3G/Wi-Fiモデル PCH-1100 AB01 美品", "description": "画面焼けなし。", "price_jpy": 12000, "expect": {"model_id": "pch-1100"}}
+{"case_id": "full-width", "title": "ＰＳ Ｖｉｔａ ＰＣＨ－２０００ ライトブルー/ホワイト", "description": "目立つ傷はありません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "katakana-no-hyphen", "title": "プレイステーションヴィータ 本体 pch1000 レッド", "description": "メモリーカードなし。ゲームカードで起動確認。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "no memory card is not a defect"}
+{"case_id": "oled-no-number", "title": "PSVita 有機ELモデル 本体 箱なし", "description": "3Gモデルではありません。", "price_jpy": 12000, "expect": {"model_id": null}, "note": "OLED fits two models; the negated 3G must not name the PCH-1100"}
+{"case_id": "with-games", "title": "PS Vita 本体 ソフト5本セット PCH-2000", "description": "まとめてお譲りします。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "bundle": true}}
+{"case_id": "accessories-included", "title": "PS Vita PCH-2000 ケース・充電器付き 本体", "description": "充電器は互換品です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "only-box-missing", "title": "PSVita 本体 PCH-1000 箱のみ欠品", "description": "ほかの付属品はそろっています。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}}
+{"case_id": "console-and-charger-only", "title": "PS Vita PCH-2000 本体と充電器のみ", "description": "箱はありません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}, "note": "充電器のみ inside a console phrase"}
+{"case_id": "console-charger-dot", "title": "PSVita PCH-1000 本体・充電器のみ", "description": "動作します。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}}
+{"case_id": "miku-number", "title": "PS Vita 初音ミク Limited Edition PCHJ-10002", "description": "箱、説明書あり。動作確認済み。", "price_jpy": 30000, "expect": {"model_id": "pch-1000-miku"}, "note": "no 本体 in the title"}
+{"case_id": "miku-game-with-plain", "title": "PSVita PCH-2000 本体 初音ミク Project DIVA f ソフト付き", "description": "通常の本体です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "bundle": true}, "note": "the game is not the edition"}
+{"case_id": "god-eater-edition", "title": "PSVita GOD EATER 2 Fenrir Edition 本体", "description": "PCHJ-10010 ソフトは付きません。", "price_jpy": 25000, "expect": {"model_id": "pch-2000-god-eater"}}
+{"case_id": "value-pack-number", "title": "PS Vita バリューパック PCHJ-10033 美品", "description": "動作確認済み。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}, "note": "plain bundle number"}
+{"case_id": "import-2001", "title": "PS Vita PCH-2001 北米版 本体", "description": "日本語表示できます。", "price_jpy": 12000, "expect": {"model_id": "pch-2000-import"}}
+{"case_id": "junk-dead", "title": "ジャンク PS Vita PCH-1000 本体", "description": "通電しません。部品取りにどうぞ。", "price_jpy": 4000, "expect": {"model_id": "pch-1000", "junk": true}, "note": "部品取り in a description is junk, not a skip"}
+{"case_id": "untested", "title": "PS Vita 本体 PCH-2000 動作未確認", "description": "充電器がないため確認できません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "junk": true}}
+{"case_id": "not-junk", "title": "PS Vita PCH-2000 本体", "description": "ジャンクではありません。動作不良なし。ソフトは動作未確認です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "drift", "title": "PSVita PCH-1000 本体 左スティック ドリフトあり", "description": "勝手に動くことがあります。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "the fault is for the judge; the filter has no mark for it"}
+{"case_id": "burn-in", "title": "PS Vita PCH-1100 本体 画面に焼き付きあり", "description": "ゲームは遊べます。", "price_jpy": 12000, "expect": {"model_id": "pch-1100"}, "note": "as above"}
+{"case_id": "cfw", "title": "PSVita PCH-2000 本体 変革 導入済み FW3.65", "description": "SD2Vita付き。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mod_kinds": ["firmware"]}}
+{"case_id": "cfw-enso-body", "title": "PS Vita PCH-1000 本体 美品", "description": "HENkaku Ensoを入れてあります。", "price_jpy": 12000, "expect": {"model_id": "pch-1000", "mod_kinds": ["firmware"]}}
+{"case_id": "low-firmware-stock", "title": "PS Vita 本体 PCH-1000 FW3.60", "description": "改造はしていません。CFW導入可能なバージョンです。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "a low version is not a mod"}
+{"case_id": "reshell", "title": "PSVita PCH-2000 本体 外装交換済み クリア", "description": "シェルは社外品です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mod_kinds": ["hardware"]}}
+{"case_id": "reshell-negated", "title": "PSVita PCH-2000 本体", "description": "外装交換はしていません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "model-unknown", "title": "PS Vita 本体 ブラック", "description": "型番は分かりません。写真でご確認ください。", "price_jpy": 12000, "expect": {"model_id": null}}
+{"case_id": "vita-with-psp-game", "title": "PS Vita 本体 PSPソフトも遊べます", "description": "型番はPCH-2000です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}, "note": "PSP in the title is not another console"}
+{"case_id": "tv-in-description", "title": "PS Vita PCH-2000 本体", "description": "Vita TVではありません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
+{"case_id": "bare-memory-card", "title": "PSVita メモリーカード 64GB 純正", "description": "フォーマット済み。", "price_jpy": 7000, "expect": {"model_id": null}, "note": "An accessory the word rules cannot tell from a console sold with a card. Left to the judge"}
+{"case_id": "own-cable-included", "title": "PSVita 本体 PCH-1000 専用ケーブル付き", "description": "動作確認済み。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "the proprietary cable is included"}
+{"case_id": "console-card-charger", "title": "PS Vita PCH-1000 本体 メモリーカード・充電器のみ", "description": "箱なし。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}}
+{"case_id": "box-only", "title": "PSVita PCH-2000 箱のみ", "description": "本体は入っていません。", "price_jpy": 2500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "empty-box", "title": "PS Vita PCH-1000 空箱 説明書付き", "description": "箱と説明書です。", "price_jpy": 2500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "film-all-models", "title": "PSVita PCH-1000/1100/2000 対応 保護フィルム", "description": "新品です。", "price_jpy": 2100, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "cover-for-2000", "title": "PS Vita PCH-2000用 シリコンカバー ブルー", "description": "本体は付属しません。", "price_jpy": 2100, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "cable-1000", "title": "PCH-1000 専用 USBケーブル 充電器 PSVita", "description": "純正品です。", "price_jpy": 2500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "card-only", "title": "PSVita メモリーカードのみ 32GB", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "charger-only", "title": "PS Vita PCH-2000 充電器のみ", "description": "純正です。", "price_jpy": 2500, "expect": {"drop_reason": "skip_word"}, "note": "no console word before it"}
+{"case_id": "game-only", "title": "PSVita ペルソナ4 ザ・ゴールデン ソフトのみ", "description": "ケースなし。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "cradle-for-console", "title": "PSVita 本体用 スタンド クレードル PCH-ZCL1J", "description": "PCH-1000シリーズ用です。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}, "note": "本体用 is not 本体"}
+{"case_id": "parts-board", "title": "PS Vita PCH-1000 部品取り 基板", "description": "基板だけです。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "vita-tv", "title": "PlayStation Vita TV 本体 VTE-1000", "description": "HDMIケーブル付き。", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "vita-tv-joined", "title": "PSVitaTV 本体 ホワイト", "description": "動作確認済み。", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "psp-names-vita", "title": "PSP-3000 本体 PS Vitaソフト1本おまけ", "description": "PSPは動作確認済み。", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "too-cheap", "title": "PS Vita PCH-2000 本体", "description": "専用ページです。", "price_jpy": 500, "expect": {"drop_reason": "price_range"}}
+{"case_id": "already-sold", "title": "PS Vita PCH-2000 本体", "description": "動作確認済み。", "price_jpy": 12000, "status": "sold", "expect": {"drop_reason": "not_on_sale"}}

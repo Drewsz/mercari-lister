@@ -1,0 +1,357 @@
+# Game Boy Color. Web sources were read through a summarising tool, not word by word.
+# Words without a source are general knowledge of Japanese listings: unverified until F1's samples.
+format: 1
+id: gbc
+name: Game Boy Color
+models:
+  - id: cgb-001
+    model_number: CGB-001   # the only console model; CGB-002/003/005 are cartridge, cable, adapter
+    name: Game Boy Color
+    aliases:
+      - ゲームボーイカラー
+      - ゲームボーイColor
+      - ゲームボーイカーラー
+      - ゲームボウイカラー
+      - GBカラー
+      - GB Color
+      - GBC
+      - Game Boy Color
+      - 任天堂 CGB
+    sold_keywords: ゲームボーイカラー 本体
+    cites: [ja-wiki, maru-chang]
+  # Only the Pokemon Center units are priced apart: search results showed asking prices in the
+  # hundreds of dollars. That is weak evidence, not sold prices.
+  - id: cgb-001-pokemon-center
+    model_number: CGB-001 Pokemon Center
+    name: Game Boy Color, Pokemon Center edition (3rd anniversary or Gold & Silver)
+    aliases: [ポケモンセンター, ポケセン, ポケモン3周年, ポケットモンスター3周年, 金銀記念, 金・銀発売記念]
+    variant_of: cgb-001
+    pricing: own
+    flag: Limited edition; look-alike aftermarket shells may exist, check shell and label
+    cites: [ja-wiki, bulbapedia]
+  # Price difference not checked, so compared with the plain unit: an edition under the usual
+  # price of a plain unit is worth an alert, unless it is a reshell.
+  - id: cgb-001-limited
+    model_number: CGB-001 Limited
+    name: Game Boy Color, other limited edition
+    aliases:
+      - アイスブルー
+      - ミッドナイトブルー
+      - トイザらス
+      - トイザラス
+      - ローソン
+      - TSUTAYA
+      - ツタヤ
+      - ダイエーホークス
+      - ホークス優勝
+      - エイデン
+      - カードキャプターさくら
+      - CCさくら
+      - サクラ大戦
+      - ハローキティ
+      - キティちゃん
+      - ジャスコ
+      - JUSCO
+      - ANA
+      - 全日空
+      - パナソニックモデル
+      - パナソニック限定
+    variant_of: cgb-001
+    pricing: base
+    flag: Possible limited edition, may be worth more than a plain unit; or a reshell, or only a bundled game
+    cites: [ja-wiki]
+  - id: cgb-001-import
+    model_number: CGB-001 Import
+    name: Game Boy Color (sold outside Japan)
+    aliases: [Atomic Purple, アトミックパープル, キウイ, Kiwi, 海外版, 北米版, 欧州版, CGB-EUR, CGB-USA]
+    variant_of: cgb-001
+    pricing: base
+    flag: Import or reshell (overseas colour or label)
+    check_yourself: true
+    cites: [ja-wiki, en-wiki, gbhwdb]
+
+searches:
+  # Price range not researched, so kept wide.
+  - {keywords: ゲームボーイカラー 本体, price_min_jpy: 500, price_max_jpy: 60000}
+
+# Bare ゲームボーイ is left out on purpose: a sloppy title may leave out カラー, and the
+# description or the judge then decides.
+other_names:
+  - ゲームボーイポケット
+  - ゲームボーイライト
+  - ゲームボーイブロス
+  - ゲームボーイアドバンス
+  - ゲームボーイアドバンスSP
+  - ゲームボーイミクロ
+  - スーパーゲームボーイ
+  - GBポケット
+  - GBライト
+  - GBA
+  - GBASP
+  - DMG-01
+  - MGB-001
+  - MGB-101
+  - AGB-001
+  - AGS-001
+  - OXY-001
+  - ワンダースワンカラー
+  - ネオジオポケットカラー
+  - Analogue Pocket
+  - アナログポケット
+  - ModRetro Chromatic
+  - FPGBC
+  - GB Boy Colour
+  - ReBoi
+  - ゲームボーイカラー互換機
+  - ゲームボーイカラー 互換ゲーム機
+  - ゲームボーイ互換機
+  - GBC互換機
+
+words:
+  skip:
+    # games
+    - カラー専用
+    - カラー対応
+    - カラーソフト
+    - カラー用
+    - GBC用
+    - GBC専用
+    - GBC対応
+    - GBCソフト
+    - カセットのみ
+    - カートリッジのみ
+    # empty packaging and paper
+    - 空箱
+    - 攻略本
+    - カタログ
+    - チラシ
+    # parts
+    - 単品
+    - カバーのみ
+    - 電池蓋のみ
+    - 電池フタのみ
+    - シェルのみ
+    - 外装のみ
+    - 基板のみ
+    - 液晶のみ
+    - 交換用シェル
+    - 交換用液晶
+    - 交換用レンズ
+    - 液晶キット
+    - IPSキット
+    - 保護フィルム
+    # accessories
+    - 本体ケース
+    - 本体収納
+    - 本体カバー
+    - 本体用
+    - 充電器のみ
+    - アダプタのみ
+    - アダプターのみ
+    - 通信ケーブル
+    - モバイルアダプタ
+    - CGB-003
+    - CGB-005
+    - MGB-005
+    # merchandise, and the anime also shortened to GBC
+    - キーホルダー
+    - ガチャ
+    - ミニチュア
+    - アクリルスタンド
+    - 缶バッジ
+    - ガールズバンドクライ
+  fake: [偽物, 模造品, コピー品, レプリカ]
+  junk:
+    - 不動品
+    - 故障品
+    - 未確認品
+    - 動作未チェック
+    - 動作確認していません
+    - 動作確認しておりません
+    - 動作確認はしていません
+    - 動作確認はしておりません
+    - 動作確認できていません
+    - 動作確認できません
+    - 通電のみ確認
+    - 通電確認のみ
+    - 現状渡し
+    - 電源が入りません
+    - 電源は入りません
+    - 電源入りません
+    - 電源がつきません
+    - 電源が入らず
+  mods_hardware:
+    - 外装を交換
+    - シェルを交換
+    - 外装換装
+    - シェル換装
+    - 外装新品
+    - 新品外装
+    - 新品シェル
+    - 互換シェル
+    - 社外シェル
+    - 社外品シェル
+    - 社外外装
+    - リシェル
+    - ハウジング交換
+    - 液晶交換済
+    - バックライト搭載
+    - バックライト付
+    - バックライト内蔵
+    - バックライト液晶
+    - 有機EL
+    - AMOLED
+    - 改造
+    - カスタム品
+    - Type-C充電
+    - USB-C充電
+  bundle:
+    - ソフト付
+    - ソフト付き      # reaches past the exception カラー専用ソフト付, so the bundle mark stays
+    - ソフト付属
+    - ソフトセット
+    - カセット付
+    - カセットセット
+    - 本セット
+    - 2台セット
+    - 3台セット
+  exceptions:
+    # negated junk
+    - ジャンクではございません
+    - ジャンク品ではございません
+    - ジャンクじゃありません
+    - ジャンクでは無い
+    - 部品取りではありません
+    - 部品取りではない
+    # negated or intended mods
+    - 未改造
+    - 無改造
+    - 改造なし
+    - 改造無し
+    - 改造品ではありません
+    - 改造はしていません
+    - 改造していません
+    - 改造ベース
+    - 改造用
+    - 改造のベース
+    - 外装交換なし
+    - 外装交換はしていません
+    - 外装交換していません
+    - 外装交換品ではありません
+    - 外装交換用
+    - 外装交換のベース
+    - シェル交換なし
+    - シェル交換はしていません
+    - シェル交換していません
+    - シェル交換品ではありません
+    - シェル交換のベース
+    - IPSではありません
+    - IPSではない
+    - IPS液晶ではありません
+    - IPS化していません
+    - IPS化はしていません
+    - IPS化のベース
+    - IPS化ベース
+    - バックライト化していません
+    - バックライト化はしていません
+    - バックライト付ではありません
+    - バックライト付きではありません
+    # negated fakes
+    - 偽物ではありません
+    - 偽物ではない
+    - コピー品ではありません
+    - レプリカではありません
+    # skip words inside a console title; ソフトセ is cut short so that ソフトセット still marks a bundle
+    - 本体単品
+    - 本体 単品
+    - 空箱付
+    - 電池カバーは互換品
+    - 電池カバーのみ互換品
+    - カラー専用ソフト付
+    - カラー専用ソフトセ
+    - カラー対応ソフト付
+    - カラーソフト付
+    - カラーソフトセ
+    - カラー用ソフト付
+    - GBCソフト付
+    - 通信ケーブル付
+    - 通信ケーブルセット
+    - MGB-005付
+    - 本体ケース付
+    - 本体カバー付
+    # no games after all
+    - ソフト付属しません
+    - ソフト付属していません
+    - ソフト付属なし
+    - ソフト付いていません
+    - ソフト付きません
+    - ソフト付きではありません
+    # カラー as a colour field, and other consoles that play Color games
+    - "ゲームボーイ カラー:"
+    - "ゲームボーイカラー:"
+    - ゲームボーイカラーのソフト
+    - ゲームボーイカラーも遊べ
+    - ゲームボーイカラーも動作
+    - GBCのソフト
+    - GBCも遊べ
+
+seller_wording:
+  - {phrase: 本体のみ, meaning: "console only, no box or extras; not a defect"}
+  - {phrase: 箱なし / 箱無し, meaning: no box; the console is there}
+  - {phrase: 箱説付き, meaning: with box and manual}
+  - {phrase: 完動品 / 動作品, meaning: fully working}
+  - {phrase: 動作確認済み, meaning: seller says it was tested}
+  - {phrase: 通電確認済み, meaning: only the power light was checked; treat as untested unless a game is shown running}
+  - {phrase: 起動確認済み, meaning: "it starts; sound, buttons and lines may be untested"}
+  - {phrase: 電池カバーなし / 電池蓋欠品, meaning: battery cover missing}
+  - {phrase: 液漏れ跡, meaning: traces of battery leakage}
+  - {phrase: 端子サビ, meaning: rust on the battery or cartridge contacts}
+  - {phrase: 線抜け / 縦線, meaning: missing or stuck lines on the screen}
+  - {phrase: 液晶劣化, meaning: degraded screen}
+  - {phrase: 画面カバー外れ, meaning: screen lens has come off}
+  - {phrase: 黄ばみ / 色ヤケ, meaning: yellowed or faded plastic}
+  - {phrase: 分解清掃済み, meaning: "opened and cleaned; look for swapped parts"}
+  - {phrase: カラー対応 / カラー専用, meaning: "describes a game cartridge, not a console"}
+  - {phrase: "カラー：シルバー", meaning: "a colour field; says nothing about the Game Boy Color"}
+
+faults:
+  - {sign: "does not power on (dirty contacts, corroded switch)", where: both, severity: major, cites: [ifixit, ifixit-power, silvestron]}
+  - {sign: "battery leakage: green or white crust, or brown springs in the battery bay", where: both, severity: major, cites: [ifixit-power, silvestron]}
+  - {sign: "no, weak or distorted sound", where: text, severity: major, cites: [ifixit, silvestron]}
+  - {sign: "dark or runny blotches on the screen, visible even when off (cracked LCD)", where: both, severity: major, cites: [ifixit]}
+  - {sign: "cracked shell or broken plastic", where: both, severity: major, cites: [silvestron]}
+  - {sign: "unresponsive or sticky buttons", where: text, severity: major, cites: [ifixit]}
+  - {sign: "freezes or fails to read games (often a dirty or badly seated cartridge)", where: text, severity: major, cites: [ifixit]}
+  - {sign: "degraded LCD, or a picture dimmer than normal; the original has no backlight, so a dark photo alone is normal", where: both, severity: major, cites: [silvestron, en-wiki, rakuma-54]}
+  - {sign: "screen lens loose or missing", where: both, severity: minor, cites: [rakuma-54]}
+  - {sign: "yellowing, scratches, fading", where: both, severity: minor, cites: [rakuma-54, rakuma-36]}
+
+# No source found on counterfeit CGB-001 consoles. Clones are other products (other_names).
+fake_signs: []
+
+reshell_signs:
+  - {sign: "embossed lettering on the shell is thinner and less sharp than on an original", where: photo, cites: [vintagegamers]}
+  - {sign: "infrared window on the top edge is missing", where: photo, cites: [vintagegamers, ja-wiki]}
+  - {sign: "shell looks more transparent than an original clear one, or the battery cover fits badly", where: photo, cites: [vintagegamers]}
+  - {sign: "bright, evenly lit screen: the original is reflective with no backlight, so this is a screen mod", where: photo, cites: [en-wiki]}
+  - {sign: "IPS screen named in the text: such kits can need shell cutting, so check the shell too", where: text, cites: [gadgetzamurai]}
+  - {sign: "colour that is neither one of the six standard ones (red, purple, yellow, blue, clear, clear purple) nor a known limited edition", where: photo, cites: [ja-wiki, nintendo]}
+
+complete:
+  required: [console, battery cover]
+  optional: [box, manual, AC adapter MGB-005, battery pack and charger, link cable, strap]
+
+sources:
+  - {id: ja-wiki, url: "https://ja.wikipedia.org/wiki/%E3%82%B2%E3%83%BC%E3%83%A0%E3%83%9C%E3%83%BC%E3%82%A4%E3%82%AB%E3%83%A9%E3%83%BC", note: "model and accessory numbers, colours, limited editions, infrared port"}
+  - {id: maru-chang, url: "https://maru-chang.com/hard/gb/english.htm", note: "model and accessory numbers, standard colours"}
+  - {id: nintendo, url: "https://www.nintendo.co.jp/n02/dmg/hardware/color/index.html", note: "six standard colours (page badly decoded by the tool)"}
+  - {id: en-wiki, url: "https://en.wikipedia.org/wiki/Game_Boy_Color", note: "reflective screen without backlight, overseas colour names"}
+  - {id: bulbapedia, url: "https://bulbapedia.bulbagarden.net/wiki/Game_Boy_Color", note: "looks of the Pokemon units; its 2001 date for Gold & Silver differs from ja-wiki's 1999"}
+  - {id: gbhwdb, url: "https://gbhwdb.gekkio.fi/consoles/cgb/", note: "CGB-JPN and CGB-EUR codes; CGB-USA is assumed, not seen"}
+  - {id: ifixit, url: "https://www.ifixit.com/Wiki/Game_Boy_Color_Troubleshooting", note: common faults}
+  - {id: ifixit-power, url: "https://jp.ifixit.com/Answers/View/386160/Game+boy+not+turning+on", note: "power faults, contacts and switch"}
+  - {id: silvestron, url: "https://silvestron.com/tech-doc-nintendo-game-boy-color/", note: "common faults, corrosion, dim screens"}
+  - {id: vintagegamers, url: "https://www.thevintagegamers.com/2013/12/aftermarket-game-boy-color-housing/", note: "original against one aftermarket shell, 2013"}
+  - {id: gadgetzamurai, url: "https://gadgetzamurai.jp/2026/04/05/%e3%82%b2%e3%83%bc%e3%83%a0%e3%83%9c%e3%83%bc%e3%82%a4%e3%82%ab%e3%83%a9%e3%83%bc%e3%81%abips%e6%b6%b2%e6%99%b6%e3%82%92%e5%85%a5%e3%82%8c%e3%82%8b%e9%ad%85%e5%8a%9b%e3%81%a8%e6%b3%a8%e6%84%8f/", note: "IPS kits for the Game Boy Color and shell cutting"}
+  - {id: rakuma-54, url: "https://fril.jp/brand/5306/used/54", note: "seller wording, faults (page changes over time)"}
+  - {id: rakuma-36, url: "https://fril.jp/brand/5306/used/36", note: "seller wording (page changes over time)"}

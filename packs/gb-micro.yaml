@@ -1,0 +1,343 @@
+# Seller wording, spellings and price limits come from the pack author, not from sampled listings.
+format: 1
+id: gb-micro
+name: Game Boy Micro
+models:
+  - id: oxy-001
+    model_number: OXY-001
+    name: Game Boy Micro
+    # OXY-S-AA silver, BA purple, CA black, DA blue: colours of equal value.
+    aliases:
+      [ゲームボーイミクロ, ゲームボーイmicro, GAMEBOY micro, GAMEBOYミクロ, GBミクロ, GB micro, GBM,
+       GBAミクロ, GBA micro, ゲームボーイアドバンスミクロ, ゲームボーイアドバンスmicro, アドバンスミクロ,
+       ゲームボーイマイクロ, OXY-OO1, 0XY-001, OXY-S-AA, OXY-S-BA, OXY-S-CA, OXY-S-DA]
+    sold_keywords: ゲームボーイミクロ 本体
+    cites: [nintendo-top, nintendo-color]
+  - id: oxy-001-famicom
+    model_number: OXY-S-GA
+    name: Game Boy Micro, Famicom version
+    aliases:
+      [ファミコンバージョン, ファミコンカラー, ファミコンver, ファミコン仕様, ファミコンモデル, ファミコン柄,
+       ファミコン版, ファミコンデザイン, ファミリーコンピュータバージョン]
+    variant_of: oxy-001
+    pricing: own
+    flag: Check that the back is dark red too; a Famicom plate also fits a plain Micro
+    cites: [nintendo-color, famitsu, uridoki]
+  - id: oxy-001-pokemon
+    model_number: OXY-S-PA  # unconfirmed: one shop article gives OXY-S-RAA instead
+    name: Game Boy Micro, Pokemon version
+    aliases:
+      [ポケモンバージョン, ポケモンver, ポケモンエディション, ポケモン仕様, ポケモンモデル, ポケモンカラー,
+       ポケモンセンター限定, ポケモンセンターオリジナル, ポケセン限定]
+    variant_of: oxy-001
+    pricing: own
+    flag: Check for the red back and the Pikachu silhouette by the screen
+    cites: [dengeki, uridoki]
+  - id: oxy-001-ff4
+    model_number: 天野喜孝デザインGBミクロFFモデル  # official set name; no OXY-S code found
+    name: Game Boy Micro, Final Fantasy IV model
+    aliases:
+      [天野喜孝, FFモデル, FF4同梱, FFIV同梱, FF4モデル, FFIVモデル, FF4アドバンス同梱,
+       ファイナルファンタジー4同梱, ファイナルファンタジーIV同梱, ファイナルファンタジー4アドバンス同梱,
+       ファイナルファンタジーIVアドバンス同梱, ファイナルファンタジー4アドバンス ゲームボーイミクロ同梱,
+       ファイナルファンタジーIVアドバンス ゲームボーイミクロ同梱]
+    variant_of: oxy-001
+    pricing: own
+    cites: [inside-ff4, uridoki]
+  - id: oxy-001-mother3
+    model_number: OXY-S-VA
+    name: Game Boy Micro, MOTHER 3 model (console, not the full box)
+    aliases:
+      [MOTHER3仕様, MOTHER3モデル, MOTHER3バージョン, MOTHER3デザイン, MOTHER3カラー, MOTHER3特製,
+       マザー3仕様, マザー3モデル, マザー3バージョン, マザー3デザイン, マザー3カラー, マザー3特製]
+    variant_of: oxy-001
+    pricing: own
+    flag: Check for the red body; a MOTHER 3 plate also fits a plain Micro
+    cites: [chromagi, impress-mother3, uridoki]
+  - id: oxy-001-mother3-box
+    model_number: OXY-S-VF3U
+    name: MOTHER 3 Deluxe Box with Game Boy Micro
+    aliases:
+      [デラックスボックス, デラックスBOX, DELUXE BOX, DXボックス, DX BOX, MOTHER3デラックスボックス,
+       MOTHER3 DELUXE BOX, マザー3デラックスボックス]
+    variant_of: oxy-001
+    pricing: own
+    flag: Check that console, game, Franklin badge and box are all included
+    check_yourself: true
+    cites: [chromagi, impress-mother3, uridoki]
+  - id: oxy-001-import
+    model_number: ゲームボーイミクロ海外版  # imports are OXY-001 as well, so no number to tell them by
+    name: Game Boy Micro (overseas version or colour)
+    aliases: [海外版, 北米版, 欧州版, 米国版, USA版, ピンク, グリーン]
+    variant_of: oxy-001
+    pricing: base
+    flag: Pink and green were not sold in Japan, so an import or a reshell
+    check_yourself: true
+    cites: [ja-wikipedia]
+searches:
+  - {keywords: ゲームボーイミクロ, price_min_jpy: 2000, price_max_jpy: 100000}
+other_names:
+  [ゲームボーイアドバンスSP, アドバンスSP, GBA SP, GBASP, AGS-001, AGS-101, ゲームボーイアドバンス, アドバンス,
+   GAMEBOY ADVANCE, GBA, AGB-001, ゲームボーイカラー, ゲームボーイポケット, ゲームボーイライト, ゲームボーイ,
+   ゲームボーイプレーヤー, ニンテンドーDS, DS Lite, ミクロマン]
+words:
+  skip:
+    # one part or accessory
+    - 空箱
+    - 取説のみ
+    - 充電器のみ
+    - アダプタのみ
+    - アダプターのみ
+    - ポーチのみ
+    - プレートのみ
+    - プレート単品
+    - 充電器単品
+    - アダプタ単品
+    - バッテリーのみ
+    - 基板のみ
+    - 外装のみ
+    - シェルのみ
+    - 液晶のみ
+    - 交換用プレート
+    - 交換用フェイスプレート
+    - 交換用シェル
+    - 交換用外装
+    - 交換用バッテリー
+    - 外装キット
+    - シェルキット
+    - 液晶パネル
+    - 保護フィルム
+    - 保護シート
+    # made for the Micro, so not the Micro
+    - ミクロ用
+    - ミクロ専用
+    - ミクロ対応
+    - micro用
+    - micro専用
+    - micro対応
+    # "Micro faceplate" run together: the loose plate
+    - ミクロ フェイスプレート
+    - ミクロフェイスプレート
+    - ミクロのフェイスプレート
+    - micro フェイスプレート
+    - OXY-004
+    - OXY-005
+    - OXY-006
+    - OXY-008
+    - OXY-009
+    - プレイやん
+    - PLAY-YAN
+    - 互換機
+    - 本体なし
+    - 本体無し
+    - ミクロなし
+    - ミクロ無し
+    - 本体はありません
+  skip_anywhere:
+    - 本体は付属しません
+    - 本体は付属していません
+    - 本体は付きません
+    - 本体は含まれません
+    - 本体は含みません
+    - 本体は入っていません
+    - プレートのみの出品
+    - プレートのみの販売
+    - 箱のみの出品
+    - 充電器のみの出品
+  fake: [レプリカ, コピー品, 偽物, 模造品]
+  junk:
+    - 動作確認していません
+    - 動作確認しておりません
+    - 動作確認できません
+    - 動作確認ができません
+    - 動作確認できていません
+    - 動作確認ができていません
+    - 充電器がないため確認
+    - 充電器がないため動作
+    - 動作不明
+    - 通電のみ
+    - 通電確認のみ
+    - 不動品
+    - 故障品
+    - 電源が入らない
+    - 電源が入りません
+    - 電源入らず
+    - 電源入りません
+    - 充電できない
+    - 充電できません
+    - 起動しません
+    - バッテリー膨張
+    - バッテリーが膨張
+  mods_hardware:
+    - 外装を交換
+    - 外装のみ交換済
+    - 外装新品交換
+    - 新品外装
+    - 社外外装
+    - 互換外装
+    - シェルを交換
+    - シェルのみ交換済
+    - 社外シェル
+    - 互換シェル
+    - リシェル
+    - リファビッシュ
+    - 再塗装
+    - 塗装済
+    - リペイント
+    - カスタム品
+    - カスタム済
+    - 改造品
+    - 改造済
+    - USB-C化
+    - Type-C化
+    - TypeC化
+    - タイプC化
+    - オーバークロック
+    - クロックアップ
+  bundle: [ソフト付き, ソフトセット, カセット付き, ソフト1本, ソフト2本, ソフト3本, ソフト4本, ソフト5本, ソフト10本]
+  exceptions:
+    # the console comes with the part
+    - ミクロ専用ACアダプタ付
+    - ミクロ専用ACアダプター付
+    - ミクロ専用充電器付
+    - ミクロ専用ポーチ付
+    - ミクロ用ACアダプタ付
+    - ミクロ用ACアダプター付
+    - ミクロ用充電器付
+    - ミクロ用ポーチ付
+    - ミクロ用ケース付
+    - ミクロ フェイスプレート付
+    - ミクロ フェイスプレート2枚
+    - ミクロ フェイスプレート 2枚
+    - 交換用プレート付
+    - 交換用フェイスプレート付
+    - 交換用シェル付
+    - 交換用バッテリー付
+    - 空箱付
+    - 保護フィルム付
+    - 保護フィルム貼
+    - 保護シート付
+    - 保護シート貼
+    - プレイやん付
+    - プレイやんセット
+    - PLAY-YAN付
+    # the part is flawed, missing or renewed on a console
+    - ミクロ フェイスプレートなし
+    - ミクロ フェイスプレート無
+    - ミクロ フェイスプレート欠
+    - ミクロ フェイスプレート傷
+    - ミクロ フェイスプレートに傷
+    - ミクロ フェイスプレート割れ
+    - ミクロ フェイスプレート交換
+    - プレートのみ交換
+    - プレートのみ社外
+    - バッテリーのみ交換
+    - 液晶のみ交換
+    - 外装のみ交換
+    - シェルのみ交換
+    # console plus charger, nothing else
+    - 本体 充電器のみ
+    - 本体充電器のみ
+    - 本体・充電器のみ
+    - 本体、充電器のみ
+    - 本体と充電器のみ
+    - 本体+充電器のみ
+    - 本体とACアダプタのみ
+    - 本体とアダプタのみ
+    # compatible charger or battery, original console
+    - 充電器互換品
+    - 充電器は互換品
+    - 互換品充電器
+    - 互換品の充電器
+    - アダプタは互換品
+    - バッテリーは互換品
+    # negated
+    - ゲームボーイミクロではありません
+    - 外装交換なし
+    - 外装交換はしていません
+    - 外装交換していません
+    - 外装交換品ではありません
+    - シェル交換なし
+    - シェル交換していません
+    - 社外シェルではありません
+    - 互換シェルではありません
+    - 改造品ではありません
+    - 部品取りではありません
+    - 偽物ではありません
+    - コピー品ではありません
+    - レプリカではありません
+    - ソフト付きません
+    - ソフト付きではありません
+    # not about this console
+    - 偽物が多
+    - 偽物が出回
+    - コピー品が多
+    - コピー品が出回
+    - ソフトはコピー品
+    - ソフトは偽物
+    - ソフトはレプリカ
+    - プレートはレプリカ
+    - レプリカプレート
+    - レプリカフェイスプレート
+    - レプリカのフェイスプレート
+    - 海外版ソフト
+    - ソフトは起動しません
+    - では充電できません
+    # an edition's plate named on its own does not make the console that edition
+    - ファミコンカラーのフェイスプレート
+    - ファミコンカラーフェイスプレート
+    - ファミコン柄のフェイスプレート
+    - ファミコン柄フェイスプレート
+    - ファミコンバージョンのフェイスプレート
+    - MOTHER3デザインのフェイスプレート
+seller_wording:
+  - {phrase: 完品, meaning: "complete: box, manual, charger and pouch"}
+  - {phrase: 箱説なし, meaning: no box and no manual; still a console}
+  - {phrase: 本体のみ, meaning: console only; still a console}
+  - {phrase: 状態難, meaning: poor condition (shop wording)}
+  - {phrase: 通電確認のみ, meaning: only checked that it powers on}
+  - {phrase: 充電器がないため未確認, meaning: "untested; the Micro needs its own charger"}
+  - {phrase: 電池持ちが悪い, meaning: worn battery}
+  - {phrase: LRの効きが悪い, meaning: shoulder buttons respond badly}
+  - {phrase: IIコン, meaning: "Famicom controller II faceplate, a Club Nintendo gift; not a console edition"}
+  - {phrase: プレート交換済み, meaning: faceplate swapped; the plate is removable and this is not a reshell}
+faults:
+  - {sign: "Battery runs down fast, or works only on the charger", where: text, severity: minor, cites: [ifixit]}
+  - {sign: "Swollen battery: back cover bulges or does not close", where: both, severity: major, cites: [price-base]}
+  - {sign: "Does not charge or power on", where: text, severity: major, cites: [ifixit, price-base]}
+  - {sign: "Start and Select stay red after a full charge", where: both, severity: major, cites: [ifixit]}
+  - {sign: "L or R button slow or dead", where: text, severity: major, cites: [price-base]}
+  - {sign: "Lines across the picture on a screen that is on", where: both, severity: major, cites: [ifixit]}
+  - {sign: "Scratched faceplate window; the window is part of the removable plate", where: photo, severity: minor, cites: [ifixit]}
+  - {sign: "Cracked faceplate window; a new plate fixes it only if the LCD is intact", where: photo, severity: major, cites: [ifixit]}
+  - {sign: "Faceplate not flush, or held by tape: broken clips", where: both, severity: major, cites: [gameboy-github]}
+  - {sign: "Cracked inner frame, mostly on silver units", where: both, severity: major, cites: [gameboy-github]}
+  - {sign: "Power switch loose or cuts out", where: text, severity: major, cites: [ifixit]}
+  - {sign: "Sticking buttons", where: text, severity: minor, cites: [ifixit]}
+fake_signs:
+  - {sign: "Runs Game Boy or Game Boy Color cartridges, which a real Micro cannot", where: both, cites: [nintendo-spec]}
+  - {sign: "Shape clearly not 101 x 50 mm landscape with a 2.0 inch screen", where: photo, cites: [nintendo-spec]}
+reshell_signs:
+  - {sign: "Gold or chrome body, sold only as an aftermarket metal shell", where: photo, cites: [zedlabz, handheldlegend, nintendo-color]}
+  - {sign: "Parts that do not fit or uneven gaps between shell parts", where: photo, cites: [handheldlegend]}
+  - {sign: "Famicom, Pokemon or MOTHER 3 plate on a body of another colour: a plate swap, not that edition and not a reshell", where: photo, cites: [nintendo-color, famitsu]}
+  - {sign: "Charging port changed to USB-C or Micro USB; the link port no longer works", where: both, cites: [gameboy-github]}
+complete:
+  required: [console, faceplate, battery, battery cover]
+  optional: [AC adapter OXY-002, pouch OXY-007, box, manual, faceplate removal tool]
+sources:
+  - {id: nintendo-top, url: "https://www.nintendo.co.jp/n08/hardware/micro/index.html", note: "OXY-001, OXY-002, OXY-007, set contents, price"}
+  - {id: nintendo-color, url: "https://www.nintendo.co.jp/n08/hardware/micro/color/index.html", note: the five Japanese colours and their OXY-S codes}
+  - {id: nintendo-spec, url: "https://www.nintendo.co.jp/n08/hardware/micro/spec/index.html", note: "size, screen, no Game Boy cartridges. The fake signs are deduced from it; no source on fake Micros was found"}
+  - {id: ja-wikipedia, url: "https://ja.wikipedia.org/wiki/%E3%82%B2%E3%83%BC%E3%83%A0%E3%83%9C%E3%83%BC%E3%82%A4%E3%83%9F%E3%82%AF%E3%83%AD", note: "limited editions, overseas colours, accessory codes OXY-002 to OXY-009"}
+  - {id: famitsu, url: "https://www.famitsu.com/article/202409/17217", note: "removable faceplate, Famicom version, Club Nintendo II controller plate"}
+  - {id: dengeki, url: "https://dengekionline.com/data/news/2005/10/11/91d15386e96de8e586b324aff86fa4b5.html", note: Pokemon version look and sale; it gives no OXY-S code}
+  - {id: inside-ff4, url: "https://www.inside-games.jp/article/2005/11/15/17409.html", note: Final Fantasy IV set name and faceplate}
+  - {id: impress-mother3, url: "https://game.watch.impress.co.jp/docs/20060223/mother.htm", note: MOTHER 3 Deluxe Box contents}
+  - {id: chromagi, url: "https://chromagi.com/nintendo/gba/oxy-s-va-jpn?lang=en", note: "collector site: OXY-S-VA console, OXY-S-VF3U box, red body"}
+  - {id: uridoki, url: "https://uridoki.net/game/kiji_202095/", note: "trade-in prices of May 2024: editions are worth more than plain colours"}
+  - {id: price-base, url: "https://price-base.com/useful/gbmicro-gbasp-kaitori-ranking", note: "trade-in affiliate article, weak: faults and the OXY-S-RAA code"}
+  - {id: ifixit, url: "https://www.ifixit.com/Wiki/Nintendo_Game_Boy_Micro_Troubleshooting", note: "faults; the loose switch is from a user comment"}
+  - {id: gameboy-github, url: "https://gameboy.github.io/consoles/micro", note: "community page: clips, frames, mods"}
+  - {id: zedlabz, url: "https://www.zedlabz.com/products/full-housing-shell-for-nintendo-game-boy-micro-console-replacement-mod-kit-black-zedlabz", note: chrome aftermarket shell kit}
+  - {id: handheldlegend, url: "https://handheldlegend.com/products/game-boy-micro-shell-full-metal-case", note: "aftermarket metal shell, gold among the colours; fit complaints seen only in a search extract of buyer reviews"}

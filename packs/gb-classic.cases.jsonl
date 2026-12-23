@@ -1,0 +1,49 @@
+{"case_id": "dmg-plain", "title": "ゲームボーイ 初代 本体 DMG-01 グレー 動作確認済み", "description": "電池蓋あり。画面の線抜けなし。", "price_jpy": 6000, "expect": {"model_id": "dmg-01"}}
+{"case_id": "bros-red", "title": "ゲームボーイブロス 本体 レッド", "description": "テトリスで動作確認しました。", "price_jpy": 7000, "expect": {"model_id": "dmg-01"}, "note": "Bros is DMG-01"}
+{"case_id": "pocket-console-only", "title": "ゲームボーイポケット シルバー 本体のみ", "description": "専用ケースはありません。電池カバーあり。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}, "note": "本体のみ is not a skip word"}
+{"case_id": "light-backlight-ok", "title": "ゲームボーイライト ゴールド MGB-101", "description": "バックライト点灯確認済みです。", "price_jpy": 15000, "expect": {"model_id": "mgb-101"}, "note": "its backlight is original, not a mod"}
+{"case_id": "pocket-backlight-mod", "title": "ゲームボーイポケット バックライト化 IPS液晶 本体", "description": "社外シェルに交換しています。", "price_jpy": 12000, "expect": {"model_id": "mgb-001", "mod_kinds": ["hardware"]}, "note": "ライト inside バックライト is not a Light"}
+{"case_id": "dmg-reshell", "title": "初代ゲームボーイ 外装交換済み 美品", "description": "基板は純正、シェルは新品の社外品です。", "price_jpy": 9000, "expect": {"model_id": "dmg-01", "mod_kinds": ["hardware"]}, "note": "modded, not fake"}
+{"case_id": "dmg-not-reshelled", "title": "初代ゲームボーイ 本体 グレー", "description": "外装交換していません。当時のままです。", "price_jpy": 7000, "expect": {"model_id": "dmg-01"}}
+{"case_id": "bare-junk-lines", "title": "ゲームボーイ 本体 ジャンク 縦線あり", "description": "音は出ますが液晶に縦線があります。", "price_jpy": 2500, "expect": {"model_id": null, "junk": true}}
+{"case_id": "pocket-not-junk", "title": "ゲームボーイポケット 本体 ブラック", "description": "ジャンクではありません。通しで遊べました。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}}
+{"case_id": "light-box-only", "title": "ゲームボーイライト 箱のみ シルバー", "description": "本体は付属しません。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "light-box-in-description", "title": "ゲームボーイライト シルバー 外箱", "description": "本体は付属しません。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "light-no-box", "title": "ゲームボーイライト シルバー 箱なし", "description": "本体と電池蓋です。動作品。", "price_jpy": 14000, "expect": {"model_id": "mgb-101"}, "note": "near miss of light-box-only"}
+{"case_id": "software-only", "title": "ゲームボーイ ソフトのみ 10本まとめ", "description": "本体はありません。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "pocket-with-games", "title": "ゲームボーイポケット 本体 ソフト3本付き", "description": "すべて動作しました。", "price_jpy": 7000, "expect": {"model_id": "mgb-001", "bundle": true}}
+{"case_id": "dmg-boxed", "title": "初代ゲームボーイ 箱説付き 完品", "description": "箱、説明書、ヘッドホンが揃っています。", "price_jpy": 15000, "expect": {"model_id": "dmg-01"}}
+{"case_id": "pocket-for-parts", "title": "ゲームボーイポケット 部品取り", "description": "電源入りません。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "dmg-parts-in-description", "title": "ゲームボーイ DMG-01 本体 動作未確認", "description": "部品取りにもどうぞ。", "price_jpy": 2000, "expect": {"model_id": "dmg-01", "junk": true}}
+{"case_id": "color", "title": "ゲームボーイカラー 本体 クリアパープル", "description": "動作確認済み。", "price_jpy": 6000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "advance", "title": "ゲームボーイアドバンス 本体 ミルキーブルー", "description": "動作します。", "price_jpy": 6000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "first-model-advance", "title": "初代ゲームボーイアドバンス 本体", "description": "動作します。", "price_jpy": 6000, "expect": {"drop_reason": "wrong_model"}, "note": "初代ゲームボーイ is inside it"}
+{"case_id": "pocket-colour-word", "title": "ゲームボーイポケット 本体 カラー:イエロー", "description": "動作品です。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}, "note": "カラー means colour"}
+{"case_id": "three-consoles-short", "title": "ゲームボーイ 初代 ポケット カラー 3台まとめ", "description": "初代とポケットは起動しました。", "price_jpy": 12000, "expect": {"model_id": null, "bundle": true}}
+{"case_id": "three-consoles-full", "title": "初代ゲームボーイ ゲームボーイポケット ゲームボーイカラー 3台まとめ", "description": "動作確認済みです。", "price_jpy": 15000, "expect": {"model_id": null, "bundle": true}, "note": "ours are in the lot, so not wrong_model"}
+{"case_id": "bare-title", "title": "ゲームボーイ", "description": "実家から出てきました。写真の本体です。", "price_jpy": 3000, "expect": {"model_id": null}, "note": "photos decide, never assume DMG"}
+{"case_id": "bare-title-model-below", "title": "ゲームボーイ 本体", "description": "裏面にMGB-001とあります。", "price_jpy": 4000, "expect": {"model_id": "mgb-001"}, "note": "the description names the model"}
+{"case_id": "pocket-cover-part", "title": "ゲームボーイポケット用 電池カバー グレー", "description": "社外品の新品です。", "price_jpy": 800, "expect": {"drop_reason": "wrong_model"}, "note": "an accessory: the rules report it as another name"}
+{"case_id": "pocket-no-cover", "title": "ゲームボーイポケット 電池カバーなし 本体", "description": "動作に問題ありません。", "price_jpy": 3500, "expect": {"model_id": "mgb-001"}, "note": "near miss of pocket-cover-part"}
+{"case_id": "pocket-only-cover-missing", "title": "ゲームボーイポケット 本体 電池カバーのみ欠品", "description": "動作します。", "price_jpy": 3500, "expect": {"model_id": "mgb-001"}}
+{"case_id": "dmg-charger", "title": "ゲームボーイ 充電式アダプタ DMG-03", "description": "アダプタのみの出品です。", "price_jpy": 2000, "expect": {"drop_reason": "wrong_model"}, "note": "DMG in the number is not a console"}
+{"case_id": "light-with-adapter", "title": "ゲームボーイライト 本体 ACアダプタ付き", "description": "互換品のACアダプタが付属します。", "price_jpy": 14000, "expect": {"model_id": "mgb-101"}}
+{"case_id": "pocket-monster-cartridge", "title": "ポケットモンスター 赤 ゲームボーイ ソフト", "description": "セーブできました。", "price_jpy": 1500, "expect": {"model_id": null}, "note": "software, but dropping ゲームボーイ ソフト would lose bundles: the judge rejects it. Must not become a Pocket"}
+{"case_id": "pocket-monster-joined", "title": "ゲームボーイ ポケットモンスター 緑", "description": "セーブできました。", "price_jpy": 1500, "expect": {"model_id": null}, "note": "must not be read as ゲームボーイポケット"}
+{"case_id": "first-pokemon-with-pocket", "title": "ゲームボーイポケット 本体 初代ポケットモンスター 赤 ソフト付き", "description": "動作確認済み。", "price_jpy": 7000, "expect": {"model_id": "mgb-001", "bundle": true}}
+{"case_id": "pocket-camera", "title": "ポケットカメラ ゲームボーイ レッド", "description": "撮影できました。", "price_jpy": 2500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "analogue-pocket", "title": "Analogue Pocket ブラック ゲームボーイ互換機", "description": "新品同様です。", "price_jpy": 40000, "expect": {"drop_reason": "skip_word"}, "note": "互換機 in the title comes before the other name"}
+{"case_id": "super-game-boy", "title": "スーパーゲームボーイ スーパーファミコン", "description": "ソフト端子清掃済み。", "price_jpy": 1500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "full-width-pocket", "title": "ＧＡＭＥＢＯＹ　ｐｏｃｋｅｔ　ＭＧＢ－００１　本体　ピンク", "description": "電源ランプ点きます。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}}
+{"case_id": "pocket-and-light", "title": "ゲームボーイポケット ライト ゴールド 本体", "description": "型番は写真でご確認ください。", "price_jpy": 9000, "expect": {"model_id": null}, "note": "names both; gold exists for both"}
+{"case_id": "pocket-no-lamp", "title": "ゲームボーイポケット 本体 グレー", "description": "電源ランプはありませんが、画面は映ります。", "price_jpy": 4500, "expect": {"model_id": "mgb-001"}, "note": "early units have no lamp"}
+{"case_id": "dmg-vinegar", "title": "初代ゲームボーイ ビネガー 液晶焼けあり 現状品", "description": "画面が黒く変色しています。", "price_jpy": 2500, "expect": {"model_id": "dmg-01", "junk": true}}
+{"case_id": "clip-on-light", "title": "ゲームボーイ ライト付き 拡大鏡セット 本体", "description": "動作品です。", "price_jpy": 4000, "expect": {"model_id": null}, "note": "a clip-on light, not a Game Boy Light"}
+{"case_id": "model-f", "title": "ゲームボーイポケット ファミ通 MODEL-F スケルトン", "description": "動作確認済み。", "price_jpy": 12000, "expect": {"model_id": "mgb-001-famitsu"}}
+{"case_id": "light-clear", "title": "ゲームボーイライト スケルトン ファミ通500号記念", "description": "動作確認済み。", "price_jpy": 40000, "expect": {"model_id": "mgb-101-famitsu"}}
+{"case_id": "color-ice-blue", "title": "ゲームボーイカラー トイザらス限定 アイスブルー", "description": "動作品です。", "price_jpy": 9000, "expect": {"drop_reason": "wrong_model"}, "note": "edition words alone must not name a Pocket"}
+{"case_id": "light-with-pikachu-game", "title": "ゲームボーイライト 本体 ピカチュウ版ソフト付き", "description": "動作品です。", "price_jpy": 16000, "expect": {"model_id": "mgb-101", "bundle": true}, "note": "the game, not the Pikachu edition"}
+{"case_id": "reserved", "title": "たろう様専用 ゲームボーイポケット 本体", "description": "ご購入ありがとうございます。", "price_jpy": 5000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "sold-light", "title": "ゲームボーイライト 本体 シルバー", "description": "動作品です。", "price_jpy": 14000, "expect": {"drop_reason": "not_on_sale"}, "status": "sold"}
+{"case_id": "games-untested", "title": "初代ゲームボーイ 本体 ソフト付き", "description": "本体は動作品、ソフトは動作未確認です。", "price_jpy": 6000, "expect": {"model_id": "dmg-01", "bundle": true}, "note": "only the games are untested"}
+{"case_id": "pocket-ana", "title": "ゲームボーイポケット 本体 ANA限定", "description": "動作品です。", "price_jpy": 15000, "expect": {"model_id": "mgb-001-ana"}}

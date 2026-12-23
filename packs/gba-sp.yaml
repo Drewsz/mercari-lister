@@ -1,0 +1,373 @@
+# Game Boy Advance SP. Wording in `words` and `seller_wording` is mostly from general knowledge of
+# Japanese listings, not from a source. Prices of editions are unverified except where noted.
+format: 1
+id: gba-sp
+name: Game Boy Advance SP
+models:
+  - id: ags-001
+    model_number: AGS-001
+    name: Game Boy Advance SP
+    # AGS-S-...: retail codes of the plain colours. スターライトゴールド and パールグリーン were
+    # Toys R Us colours; whether they sell for more is unverified, so they stay with the plain unit.
+    aliases: [ゲームボーイアドバンスSP, アドバンスSP, アドバンズSP, ゲームボーイSP, GBA SP,
+      GAMEBOY ADVANCE SP, ADVANCE SP, AGS-S-ZVA, AGS-S-ZBA, AGS-S-ZKA, AGS-S-PBA, AGS-S-PPA,
+      スターライトゴールド]
+    sold_keywords: ゲームボーイアドバンスSP 本体
+    cites: [nintendo-jp, wiki-ja]
+  - id: ags-101
+    model_number: AGS-101
+    name: Game Boy Advance SP (backlit, import)
+    variant_of: ags-001
+    pricing: base
+    flag: "AGS-101 was never sold in Japan: a genuine import (worth more), or a swapped label or reshell"
+    check_yourself: true
+    cites: [wiki-en, pokemonwiki, shopqoo, gbwiki, poroporo]
+  # Limited editions: each has its own price, because their values differ widely.
+  - id: ags-001-famicom
+    model_number: "AGS-S-FMK"
+    name: "Game Boy Advance SP Famicom Color (2004)"
+    aliases: ["ファミコンカラー"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [nintendo-jp]
+  - id: ags-001-famicom-20th
+    model_number: "ファミコン生誕20周年モデル"
+    name: "Game Boy Advance SP Famicom 20th anniversary campaign model"
+    aliases: ["ファミコン生誕20周年", "ファミコン20周年"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-achamo
+    model_number: "アチャモオレンジ"
+    name: "Game Boy Advance SP Torchic Orange (Pokemon Center)"
+    aliases: ["アドバンスSPアチャモ", "GBA SPアチャモ"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki]
+  - id: ags-001-charizard
+    model_number: "リザードンエディション"
+    name: "Game Boy Advance SP Charizard Edition (Pokemon Center)"
+    aliases: ["アドバンスSPリザードン", "GBA SPリザードン"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki]
+  - id: ags-001-venusaur
+    model_number: "フシギバナエディション"
+    name: "Game Boy Advance SP Venusaur Edition (Pokemon Center)"
+    aliases: ["アドバンスSPフシギバナ", "GBA SPフシギバナ"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki]
+  - id: ags-001-rayquaza
+    model_number: "レックウザエディション"
+    name: "Game Boy Advance SP Rayquaza Edition (Pokemon Center)"
+    aliases: ["アドバンスSPレックウザ", "GBA SPレックウザ"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki, price-base]
+  - id: ags-001-pikachu
+    model_number: "ピカチュウエディション"
+    name: "Game Boy Advance SP Pikachu Edition (Pokemon Center)"
+    aliases: ["アドバンスSPピカチュウ", "GBA SPピカチュウ"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki, price-base]
+  - id: ags-001-kyogre
+    model_number: "カイオーガエディション"
+    name: "Game Boy Advance SP Kyogre Edition (Pokemon Center New York)"
+    aliases: ["アドバンスSPカイオーガ", "GBA SPカイオーガ"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki]
+  - id: ags-001-groudon
+    model_number: "グラードンエディション"
+    name: "Game Boy Advance SP Groudon Edition (Pokemon Center New York)"
+    aliases: ["アドバンスSPグラードン", "GBA SPグラードン"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja, pokemonwiki]
+  - id: ags-001-ffta
+    model_number: "パールホワイトエディション"
+    name: "Game Boy Advance SP Pearl White Edition (FF Tactics Advance)"
+    aliases: ["アドバンスSPパールホワイト", "GBA SPパールホワイト"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-django
+    model_number: "ジャンゴレッド&ブラック"
+    name: "Game Boy Advance SP Django Red and Black (Boktai)"
+    aliases: ["ジャンゴレッド"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-mana
+    model_number: "マナブルーエディション"
+    name: "Game Boy Advance SP Mana Blue Edition (Sword of Mana)"
+    aliases: ["マナブルー"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-char
+    model_number: "シャア専用カラー"
+    name: "Game Boy Advance SP Char's color (SD Gundam G Generation)"
+    aliases: ["アドバンスSPシャア専用", "GBA SPシャア専用"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-rockman
+    model_number: "ロックマンブルー"
+    name: "Game Boy Advance SP Rockman Blue (Rockman EXE 4)"
+    aliases: []
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-naruto
+    model_number: "ナルトオレンジ"
+    name: "Game Boy Advance SP Naruto Orange"
+    aliases: []
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-kingdom
+    model_number: "キングダムディープシルバー"
+    name: "Game Boy Advance SP Kingdom Deep Silver Edition (Kingdom Hearts)"
+    aliases: ["ディープシルバーエディション"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+  - id: ags-001-banana
+    model_number: "ドンキーコング・バナナカラー"
+    name: "Game Boy Advance SP Donkey Kong Banana Color (campaign)"
+    aliases: ["バナナカラー"]
+    variant_of: ags-001
+    pricing: own
+    flag: "Limited edition: replica shells are sold, check the shell and label"
+    cites: [wiki-ja]
+searches:
+  # Wide on purpose: prices were not checked. The top leaves room for limited editions.
+  - {keywords: ゲームボーイアドバンスSP, price_min_jpy: 500, price_max_jpy: 200000}
+other_names: [ゲームボーイアドバンス, GAMEBOY ADVANCE, GBA, AGB-001, ゲームボーイミクロ, GAMEBOY MICRO,
+  OXY-001, ゲームボーイミクロ ファミコンカラー, ファミコンカラー ゲームボーイミクロ, ゲームボーイカラー,
+  ゲームボーイポケット, ゲームボーイライト, ゲームボーイプレーヤー, ニンテンドーDS, DS Lite, PSP]
+words:
+  skip:
+    - "本体なし"
+    - "本体無し"
+    - "本体は付属しません"
+    - "本体は含まれません"
+    - "本体は付きません"
+    - "空箱"
+    - "箱だけ"
+    - "取説のみ"
+    - "充電器のみ"
+    - "アダプタのみ"
+    - "アダプターのみ"
+    - "バッテリーのみ"
+    - "電池パックのみ"
+    - "電池カバーのみ"
+    - "外装のみ"
+    - "シェルのみ"
+    - "基板のみ"
+    - "液晶のみ"
+    - "パーツのみ"
+    - "ポーチのみ"
+    - "プラグのみ"
+    - "SP用"
+    - "SP専用"
+    - "GBASP用"
+    - "GBASP専用"
+    - "交換用シェル"
+    - "交換用外装"
+    - "交換用バッテリー"
+    - "交換用電池"
+    - "バッテリー 新品 交換用"
+    - "SP 充電器 AGS-002"
+    - "SP充電器 AGS-002"
+    - "SP ACアダプタ AGS-002"
+    - "SP ACアダプター AGS-002"
+    - "互換機"
+    - "ゲーム内蔵"
+  fake:
+    - "SP風"
+    - "GBASP風"
+    - "GBA風"
+    - "ゲームボーイ風"
+  junk:
+    - "起動不可"
+    - "起動しません"
+    - "電源が入りません"
+    - "電源入りません"
+    - "電源が入らない"
+    - "電源入らない"
+    - "通電しません"
+    - "通電のみ"
+    - "通電確認のみ"
+    - "動作未チェック"
+    - "動作確認していません"
+    - "動作確認しておりません"
+    - "動作確認できません"
+    - "動作確認できていません"
+    - "動作確認ができません"
+    - "動作確認ができていません"
+    - "故障品"
+    - "不動品"
+    - "動作不良"
+  mods_hardware:
+    - "外装新品"
+    - "新品外装"
+    - "新品シェル"
+    - "社外シェル"
+    - "社外外装"
+    - "互換シェル"
+    - "リシェル"
+    - "シェル換装"
+    - "外装換装"
+    - "外装を交換"
+    - "シェルを交換"
+    - "液晶交換"
+    - "液晶を交換"
+    - "液晶に交換"
+    - "液晶換装"
+    - "液晶に換装"
+    - "バックライト改造"
+    - "魔改造"
+    - "改造品"
+    - "改造済み"
+    - "カスタム品"
+    - "カスタム済み"
+    - "Type-C化"
+    - "USB-C化"
+  bundle:
+    - "ソフト付"
+    - "ソフトセット"
+    - "カセット付"
+    - "本セット"
+  exceptions:
+    - "本体と充電器のみ"
+    - "本体、充電器のみ"
+    - "本体・充電器のみ"
+    - "本体+充電器のみ"
+    - "本体 充電器のみ"
+    - "本体とACアダプタのみ"
+    - "本体とACアダプターのみ"
+    - "本体とバッテリーのみ"
+    - "空箱付"
+    - "交換用バッテリー付"
+    - "SP用充電器付"
+    - "SP用ACアダプタ付"
+    - "SP用ACアダプター付"
+    - "SP用ケース付"
+    - "SP専用充電器付"
+    - "SP専用ACアダプタ付"
+    - "SP専用ACアダプター付"
+    - "SP専用ケース付"
+    - "SP専用ポーチ付"
+    - "互換機ではありません"
+    - "ジャンクではございません"
+    - "ジャンク品ではございません"
+    - "ソフトは動作未確認"
+    - "ソフトの動作未確認"
+    - "充電器は動作未確認"
+    - "ケーブルは動作未確認"
+    - "電源が入らないなどの不具合はありません"
+    - "電源が入らない等の不具合はありません"
+    - "外装交換なし"
+    - "外装交換無し"
+    - "外装交換歴なし"
+    - "外装交換していません"
+    - "外装交換はしていません"
+    - "外装交換はしておりません"
+    - "外装交換やIPS化はしていません"
+    - "外装交換品ではありません"
+    - "シェル交換なし"
+    - "シェル交換していません"
+    - "シェル交換はしていません"
+    - "IPSではありません"
+    - "IPSではない"
+    - "IPS液晶ではありません"
+    - "IPS化していません"
+    - "IPS化はしていません"
+    - "液晶交換なし"
+    - "液晶交換していません"
+    - "液晶交換はしていません"
+    - "バックライト化なし"
+    - "バックライト化していません"
+    - "バックライト化はしていません"
+    - "改造品ではありません"
+    - "ソフト付属しません"
+    - "ソフト付属なし"
+    - "ソフト付いていません"
+    - "ソフト付きません"
+    - "AGS-101ではありません"
+    - "AGS-101ではない"
+    - "AGS-101液晶に"
+    - "AGS-101液晶へ"
+    - "AGS-101の液晶に"
+    - "AGS-101用液晶"
+seller_wording:
+  - {phrase: 本体のみ, meaning: "console only, usually no charger; a normal sale, not a fault"}
+  - {phrase: 通電のみ確認, meaning: "only checked that a light comes on; not proof that it works"}
+  - {phrase: 充電ランプ点灯, meaning: "the charge light comes on; not proof that it starts"}
+  - {phrase: 充電器がないため動作未確認, meaning: "untested because there is no charger; very common, treat as untested"}
+  - {phrase: バックライト点灯します, meaning: "often said loosely of the normal front light; not proof of an AGS-101 or a mod"}
+  - {phrase: バッテリー交換済み, meaning: "battery replaced: maintenance, not a mod"}
+  - {phrase: 充電器は互換品, meaning: "third-party charger; the console may still be genuine"}
+  - {phrase: 北米版 / 海外版 / iQue, meaning: "import; iQue is the licensed Chinese brand, not a fake"}
+  - {phrase: 画面が暗い, meaning: "dim screen; normal for the front-lit AGS-001 unless the light is dead"}
+faults:
+  - {sign: "cracked, chipped or loose hinge (ヒンジ割れ, ヒンジ破損), lid will not hold", where: both, severity: major, cites: [price-base, gbwiki]}
+  - {sign: "swollen battery: battery cover bulges or is not flush (膨張, 裏蓋が浮く)", where: both, severity: major, cites: [price-base, ifixit-battery]}
+  - {sign: "does not start (起動不可, 電源が入らない), also when it still charges", where: text, severity: major, cites: [renkindo, ifixit-faults]}
+  - {sign: "worn battery, runs only for a short time or only on the charger (充電の持ちが悪い)", where: text, severity: minor, cites: [ifixit-faults]}
+  - {sign: "power switch broken or making poor contact (スイッチ接触不良)", where: text, severity: major, cites: [ifixit-faults]}
+  - {sign: "buttons, L or R weak or dead (ボタンの効きが悪い, LR効かない)", where: text, severity: major, cites: [ifixit-faults]}
+  - {sign: "no sound from the speaker (音が出ない); having no headphone jack is normal", where: text, severity: major, cites: [ifixit-faults, wiki-ja]}
+  - {sign: "light button does nothing (ライトが点かない)", where: text, severity: major, cites: [ifixit-faults]}
+  - {sign: "blackened LCD or vinegar syndrome (液晶の黒ずみ, ビネガー)", where: both, severity: major, cites: [price-base]}
+  - {sign: "scratches, dirt, worn paint", where: both, severity: minor, cites: [renkindo]}
+fake_signs:
+  - {sign: "clone: wide 4:3 screen with stretched picture, GameBox sticker on the lid, USB cable, power socket on the top edge", where: photo, cites: [nlife-clone]}
+  - {sign: "starts to a built-in game menu with no cartridge in it", where: both, cites: [toms]}
+  - {sign: "sold with hundreds of games on one cartridge as a cheap new handheld (999 in 1)", where: text, cites: [nlife-clone]}
+reshell_signs:
+  - {sign: "uneven seams, gaps or poor fit; solid-colour and replica edition shells fit worst", where: photo, cites: [gbwiki]}
+  - {sign: "colour or clear plastic that is not in the Japanese colour list, on a flawless shell", where: photo, cites: [wiki-ja, nintendo-jp]}
+  - {sign: "bottom label missing, blurry or crooked (weak source; kits do bring replacement stickers)", where: photo, cites: [reshell-guide, ifixit-reshell]}
+  - {sign: "stripped screws or missing rubber screw covers round the screen: it was opened, a hint only", where: photo, cites: [ifixit-reshell]}
+  - {sign: "AGS-001 label but the screen is pure black when off, or has several brightness steps: screen was swapped", where: both, cites: [wiki-en, shopqoo]}
+  - {sign: "AGS-101 label but the light can be switched fully off, or the screen looks light grey when off: label or shell was swapped", where: both, cites: [wiki-en]}
+complete:
+  required: [console, battery pack, battery cover]
+  optional: [AC adapter AGS-002, box, manual]
+sources:
+  - {id: nintendo-jp, url: "https://www.nintendo.co.jp/n08/hardware/gbasp/index.html", note: "official: AGS-001, AC adapter AGS-002, six colours with retail codes"}
+  - {id: wiki-ja, url: "https://ja.wikipedia.org/wiki/ゲームボーイアドバンスSP", note: "colours, editions and dates, accessories; AGS-101 shipped to the US"}
+  - {id: wiki-en, url: "https://en.wikipedia.org/wiki/Game_Boy_Advance_SP", note: "AGS-101 not released in Japan (uncited there), telling the two apart"}
+  - {id: pokemonwiki, url: "https://wiki.pokemonwiki.com/wiki/ゲームボーイアドバンスSP", note: "Pokemon editions with dates; AGS-101 not sold in Japan"}
+  - {id: gbwiki, url: "https://gameboy.github.io/consoles/advancesp", note: "modding wiki: Japan never got the 101, shell fit, brittle pearl AGS-101 shells"}
+  - {id: shopqoo, url: "https://note.com/shopqoo/n/n9371c112a2ec", note: "reseller blog: Japan sold AGS-001, aftermarket screens have 5+ brightness steps"}
+  - {id: poroporo, url: "https://www.blogporoporo.com/2021/09/gbasp-backlight.html", note: "owner of a licensed Chinese iQue backlit SP; not sold in Japan"}
+  - {id: ifixit-faults, url: "https://www.ifixit.com/Wiki/Nintendo_Game_Boy_Advance_SP_Troubleshooting", note: "power, battery, button, sound and light faults"}
+  - {id: ifixit-battery, url: "https://jp.ifixit.com/Guide/Nintendo+Game+Boy+Advance+SP+Battery+Replacement/12567", note: "old batteries may swell; read only as a search summary"}
+  - {id: ifixit-reshell, url: "https://www.ifixit.com/Guide/How+to+Reshell+Your+Game+Boy+Advance+SP/137582", note: "screws, rubber covers, replacement stickers; that these are signs of a reshell is our inference"}
+  - {id: price-base, url: "https://price-base.com/useful/gbmicro-gbasp-kaitori-ranking", note: "buyback marketing page, weak: hinge, battery and LCD faults, estimates for Rayquaza and Pikachu editions"}
+  - {id: renkindo, url: "https://renkindo.com/case/2025051207/", note: "buyback case: a unit that charged but did not start, bought as junk"}
+  - {id: nlife-clone, url: "https://www.nintendolife.com/news/2016/07/hardware_review_exeq_gamebox_game_boy_advance_sp_clone", note: "EXEQ GameBox clone"}
+  - {id: toms, url: "https://forums.tomshardware.com/threads/is-my-game-boy-advance-sp-authentic-or-a-fake.2259448", note: "forum opinion on fakes, weak"}
+  - {id: reshell-guide, url: "https://retroarchemu.gitlab.io/is-this-a-reshell/", note: "reshell signs from an SEO-style site, weak"}

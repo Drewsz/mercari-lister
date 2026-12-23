@@ -1,0 +1,57 @@
+{"case_id": "plain-violet", "title": "ゲームキューブ 本体 バイオレット 動作確認済み", "description": "本体、コントローラー、ACアダプターのセットです。ソフトを起動して確認しました。", "price_jpy": 6500, "expect": {}, "note": "ordinary good listing; model not stated, so null"}
+{"case_id": "dol001-stated", "title": "任天堂 ゲームキューブ DOL-001 シルバー 本体一式", "description": "デジタル端子付きの前期型です。動作確認済み。", "price_jpy": 7800, "expect": {"model_id": "dol-001"}, "note": "model number in title"}
+{"case_id": "dol101-stated", "title": "ニンテンドーゲームキューブ DOL-101 シルバー", "description": "後期型のためデジタル端子はありません。動作します。", "price_jpy": 6000, "expect": {"model_id": "dol-101"}, "note": "model number in title"}
+{"case_id": "fullwidth-number", "title": "ＧＣ ゲームキューブ本体 ＤＯＬ－００１ ブラック", "description": "動作品です。", "price_jpy": 6200, "expect": {"model_id": "dol-001"}, "note": "full-width letters; NFKC turns the full-width hyphen into an ASCII one"}
+{"case_id": "no-hyphen", "title": "ゲームキューブ dol001 オレンジ 本体", "description": "問題なく遊べました。", "price_jpy": 6900, "expect": {"model_id": "dol-001"}, "note": "lower case, no hyphen"}
+{"case_id": "no-box", "title": "ゲームキューブ 本体 箱なし 動作品", "description": "箱なし、説明書なしです。本体とコントローラーとACアダプターをお送りします。", "price_jpy": 5500, "expect": {}, "note": "箱なし is not 箱のみ"}
+{"case_id": "with-box", "title": "ゲームキューブ オレンジ 箱付き 本体", "description": "外箱と説明書もあります。動作確認済みです。", "price_jpy": 8500, "expect": {}, "note": "a box included is still a console"}
+{"case_id": "console-only", "title": "ゲームキューブ 本体のみ シルバー 動作確認済", "description": "本体のみの出品です。ケーブル類は付きません。", "price_jpy": 3500, "expect": {}, "note": "本体のみ must pass; missing controller and adapter is for the judge"}
+{"case_id": "no-adapter", "title": "ゲームキューブ本体 ACアダプター欠品", "description": "アダプター以外はそろっています。別の電源で動作確認しました。", "price_jpy": 3800, "expect": {}, "note": "missing AC adapter is a missing part, not a skip"}
+{"case_id": "no-av-cable", "title": "ゲームキューブ 本体 コントローラー付き AVケーブルなし", "description": "AVケーブルは付属しません。動作は確認済みです。", "price_jpy": 5200, "expect": {}, "note": "the AV cable was not in the original set"}
+{"case_id": "junk-read-fault", "title": "ゲームキューブ 本体 読み込み不良 ジャンク", "description": "電源は入りますがディスクを読み込みません。", "price_jpy": 2500, "expect": {"junk": true}, "note": "classic drive fault"}
+{"case_id": "read-fault-no-junk-word", "title": "ゲームキューブ 本体 ブラック 読込不良", "description": "通電しますが、ゲームが始まりません。", "price_jpy": 2200, "expect": {"junk": true}, "note": "fault wording without ジャンク"}
+{"case_id": "untested", "title": "GC 本体 バイオレット 動作未確認", "description": "テレビがないため確認できていません。", "price_jpy": 3000, "expect": {"junk": true}, "note": "untested is marked, not dropped"}
+{"case_id": "as-is", "title": "ゲームキューブ本体 現状品", "description": "通電のみ確認しました。", "price_jpy": 2800, "expect": {"junk": true}, "note": "power light only proves little"}
+{"case_id": "not-junk", "title": "ゲームキューブ 本体 完動品", "description": "ジャンクではありません。最後まで遊べることを確認しました。", "price_jpy": 7000, "expect": {}, "note": "negated junk word"}
+{"case_id": "games-bundle", "title": "ゲームキューブ 本体 ソフト付き すぐ遊べます", "description": "ソフト3本とメモリーカードをお付けします。動作確認済み。", "price_jpy": 9800, "expect": {"bundle": true}, "note": "console with games"}
+{"case_id": "lot", "title": "ゲームキューブ 本体 コントローラー ソフト まとめ売り", "description": "動作確認済みです。バラ売りはしません。", "price_jpy": 12000, "expect": {"bundle": true}, "note": "まとめ marks a bundle"}
+{"case_id": "gbplayer-bundle", "title": "ゲームキューブ 本体 ゲームボーイプレーヤー付き", "description": "スタートアップディスクもあります。動作品です。", "price_jpy": 13000, "expect": {"bundle": true}, "note": "console plus Game Boy Player"}
+{"case_id": "enjoy-plus", "title": "ゲームキューブ エンジョイプラスパック オレンジ 動作品", "description": "本体、コントローラー、専用の箱です。", "price_jpy": 12500, "expect": {"bundle": true}, "note": "retail pack with Game Boy Player"}
+{"case_id": "ode-gcloader", "title": "ゲームキューブ 本体 GCLoader 換装済み", "description": "光学ドライブを外してSDカードから起動するようにしています。", "price_jpy": 18000, "expect": {"mod_kinds": ["hardware"]}, "note": "drive replaced: modded, not fake"}
+{"case_id": "picoboot", "title": "ゲームキューブ DOL-001 PicoBoot 導入済み", "description": "ディスクドライブは残してあります。動作確認済み。", "price_jpy": 15000, "expect": {"model_id": "dol-001", "mod_kinds": ["hardware"]}, "note": "modded but disc drive kept"}
+{"case_id": "reshell", "title": "ゲームキューブ 本体 クリア 外装交換済み", "description": "社外品のシェルに交換しました。動作は良好です。", "price_jpy": 11000, "expect": {"mod_kinds": ["hardware"]}, "note": "reshelled, not counterfeit"}
+{"case_id": "box-only", "title": "ゲームキューブ 箱のみ バイオレット", "description": "空箱です。中身はありません。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}, "note": "box only"}
+{"case_id": "empty-box", "title": "ゲームキューブ オレンジ 空箱", "description": "外箱だけの出品になります。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}, "note": "box only without the phrase 箱のみ"}
+{"case_id": "controller-no-console", "title": "ゲームキューブ コントローラー シルバー 純正", "description": "本体は付属しません。スティックは良好です。", "price_jpy": 2500, "expect": {"drop_reason": "skip_word"}, "note": "accessory naming the console"}
+{"case_id": "wavebird-alone", "title": "ウェーブバード ゲームキューブ ワイヤレスコントローラ", "description": "受信機付き。本体は含まれません。", "price_jpy": 4500, "expect": {"drop_reason": "skip_word"}, "note": "accessory naming the console"}
+{"case_id": "gbplayer-alone", "title": "ゲームボーイプレーヤーのみ ゲームキューブ用 DOL-017", "description": "ディスクもあります。", "price_jpy": 6500, "expect": {"drop_reason": "skip_word"}, "note": "Game Boy Player alone; DOL-017 is not a console number"}
+{"case_id": "game-only", "title": "ゲームキューブ ソフトのみ レースゲーム", "description": "ケースと説明書あり。", "price_jpy": 3000, "expect": {"drop_reason": "skip_word"}, "note": "software only"}
+{"case_id": "memory-card", "title": "ゲームキューブ メモリーカード251 純正", "description": "本体なし、カード単品の出品です。", "price_jpy": 1800, "expect": {"drop_reason": "skip_word"}, "note": "accessory"}
+{"case_id": "ac-adapter", "title": "ゲームキューブ ACアダプター DOL-002 純正", "description": "本体は付きません。", "price_jpy": 1800, "expect": {"drop_reason": "skip_word"}, "note": "DOL-002 is the adapter"}
+{"case_id": "parts-donor", "title": "ゲームキューブ 本体 部品取り用", "description": "通電しません。基板とシェルの部品取りにどうぞ。", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}, "note": "parts donor"}
+{"case_id": "sold-already", "title": "ゲームキューブ 本体 ブラック 動作品", "description": "コントローラーとACアダプター付き。", "price_jpy": 4500, "status": "sold", "expect": {"drop_reason": "not_on_sale"}, "note": "good text, already sold"}
+{"case_id": "too-cheap", "title": "ゲームキューブ 本体 シルバー", "description": "動作します。", "price_jpy": 400, "expect": {"drop_reason": "price_range"}, "note": "below the search range (assumes a minimum above 400)"}
+{"case_id": "panasonic-q", "title": "Panasonic Q SL-GC10 DVD/GAMEプレーヤー 本体", "description": "リモコン付き。ゲームキューブのソフトとDVDの再生を確認しました。", "price_jpy": 29000, "expect": {"model_id": "sl-gc10"}, "note": "recognised as the Q, never priced as a GameCube"}
+{"case_id": "wii-console", "title": "Wii 本体 ゲームキューブ対応 シロ", "description": "ゲームキューブのソフトも遊べます。", "price_jpy": 5000, "expect": {"drop_reason": "wrong_model"}, "note": "a Wii that plays GameCube discs"}
+{"case_id": "wii-in-description", "title": "ゲームキューブ 本体 動作品", "description": "コントローラーはWii本体でも使えます。", "price_jpy": 6000, "expect": {}, "note": "another console in the description never drops"}
+{"case_id": "wii-game-in-title", "title": "ゲームキューブ 本体 動作品 Wiiソフトおまけ", "description": "おまけは1本です。", "price_jpy": 6000, "expect": {}, "note": "bare Wii must not drop a GameCube"}
+{"case_id": "only-box-missing", "title": "ゲームキューブ 本体 欠品は箱のみ", "description": "説明書、コントローラー、ACアダプターあり。動作品です。", "price_jpy": 7500, "expect": {}, "note": "箱のみ after 欠品は is a console"}
+{"case_id": "only-controller-worn", "title": "ゲームキューブ 本体 コントローラーのみ使用感あり", "description": "本体はきれいです。動作確認済み。", "price_jpy": 6500, "expect": {}, "note": "のみ about wear"}
+{"case_id": "console-and-adapter", "title": "ゲームキューブ 本体とACアダプターのみ", "description": "コントローラーはありません。動作確認済み。", "price_jpy": 4200, "expect": {}, "note": "のみ lists what is included"}
+{"case_id": "compatible-cable", "title": "ゲームキューブ 本体 コントローラー付き", "description": "AVケーブルは互換品です。動作品です。", "price_jpy": 5800, "expect": {}, "note": "互換品 in the description is about the cable"}
+{"case_id": "no-read-fault", "title": "ゲームキューブ 本体 動作良好", "description": "読み込み不良はありません。", "price_jpy": 6800, "expect": {}, "note": "negated fault"}
+{"case_id": "unmodded", "title": "ゲームキューブ 本体 未改造品 動作確認済み", "description": "", "price_jpy": 6800, "expect": {}, "note": "未改造品 contains 改造品"}
+{"case_id": "gba-not-included", "title": "ゲームキューブ 本体 GBAケーブル付き", "description": "GBA本体は付属しません。動作品です。", "price_jpy": 7000, "expect": {}, "note": "another console is what is not included"}
+{"case_id": "parts-in-description", "title": "ゲームキューブ 本体 通電せず", "description": "部品取りにどうぞ。", "price_jpy": 1500, "expect": {"junk": true}, "note": "部品取り in a description marks junk"}
+{"case_id": "no-digital-port", "title": "ゲームキューブ 本体 シルバー デジタル端子ありません", "description": "動作品です。", "price_jpy": 5500, "expect": {"model_id": "dol-101"}, "note": "デジタル端子ありません contains デジタル端子あり"}
+{"case_id": "starlight-gold", "title": "ゲームキューブ スターライトゴールド 本体", "description": "動作確認済み。", "price_jpy": 7000, "expect": {"model_id": "dol-101"}, "note": "edition of DOL-101, priced as one"}
+{"case_id": "char", "title": "ゲームキューブ シャア専用 本体 DOL-001", "description": "動作確認済み。", "price_jpy": 18000, "expect": {"model_id": "dol-001-char"}, "note": "edition beats its base"}
+{"case_id": "symphonic-green", "title": "ゲームキューブ本体 シンフォニックグリーン", "description": "動作確認済み。", "price_jpy": 16000, "expect": {"model_id": "dol-001-symphonic-green"}, "note": "edition with its own price"}
+{"case_id": "symphonia-game", "title": "ゲームキューブ 本体 テイルズオブシンフォニア ソフト付き", "description": "動作品です。", "price_jpy": 8000, "expect": {"bundle": true}, "note": "the game does not make it the edition"}
+{"case_id": "tigers", "title": "ゲームキューブ 阪神タイガース 優勝記念モデル 本体", "description": "動作品です。", "price_jpy": 13000, "expect": {"model_id": "dol-001-tigers"}, "note": "edition with its own price"}
+{"case_id": "import-usa", "title": "ゲームキューブ 本体 DOL-001(USA) ブラック", "description": "北米版です。動作します。", "price_jpy": 5000, "expect": {"model_id": "dol-001-import"}, "note": "import, flagged"}
+{"case_id": "import-game-only", "title": "ゲームキューブ 本体 日本版 動作品", "description": "海外版ソフトは起動できません。", "price_jpy": 6000, "expect": {}, "note": "an import game does not make the console an import"}
+{"case_id": "q-gbplayer", "title": "Panasonic Q用 ゲームボーイプレーヤー SH-GB10", "description": "動作確認済み。", "price_jpy": 40000, "expect": {"drop_reason": "wrong_model"}, "note": "accessory for the Q"}
+{"case_id": "q-with-gbplayer", "title": "パナソニック Q SL-GC10 本体 SH-GB10 セット", "description": "動作確認済み。", "price_jpy": 55000, "expect": {"model_id": "sl-gc10"}, "note": "the Q itself with its accessory"}
+{"case_id": "ode-word", "title": "ゲームキューブ 本体 ODE 導入", "description": "ディスクは使えません。", "price_jpy": 16000, "expect": {"mod_kinds": ["hardware"]}, "note": "ODE as a word"}
+{"case_id": "mode-not-ode", "title": "ゲームキューブ 本体 MODEL DOL-001", "description": "動作品です。", "price_jpy": 6000, "expect": {"model_id": "dol-001"}, "note": "ODE inside MODEL"}

@@ -1,0 +1,166 @@
+# Nintendo DSi LL (UTL-001). The smaller DSi, DS Lite, DS and the 3DS family are other consoles.
+format: 1
+id: dsi-ll
+name: Nintendo DSi LL
+models:
+  - id: utl-001
+    model_number: UTL-001
+    name: Nintendo DSi LL
+    # Matching ignores spaces, hyphens and ・, so DSiLL and "DSi-LL" are covered. Latin edges are
+    # not crossed, so the forms glued to "Nintendo" or "N" need their own entry.
+    # XL: Japanese sellers add it to Japanese units too, so on its own it does not mean import.
+    # DS LL: used loosely for this console; safe because 3DS LL and 2DS LL are in other_names.
+    aliases: [DSi LL, NintendoDSi LL, NDSi LL, DSi XL, NintendoDSi XL, DS LL, NintendoDS LL, NDS LL]
+    sold_keywords: DSi LL 本体
+    cites: [manual, spec]
+  - id: utl-001-mario25
+    # No set number here: the ones I saw (UTL-S-M...) come from shop snippets only.
+    model_number: DSi LL スーパーマリオ25周年仕様
+    name: Nintendo DSi LL Super Mario 25th Anniversary
+    # Only next to "DSi LL": the small DSi has a Mario 25 edition too.
+    aliases: [
+      "DSi LLスーパーマリオ25周年", "DSi LLマリオ25周年", "DSi LL本体スーパーマリオ25周年", "DSi LL本体マリオ25周年",
+      "DSi LL(スーパーマリオ25周年", "DSi LL(マリオ25周年", "DSi LL本体(スーパーマリオ25周年", "DSi LL本体(マリオ25周年",
+      "スーパーマリオ25周年DSi LL", "スーパーマリオ25周年仕様DSi LL", "スーパーマリオ25周年モデルDSi LL", "マリオ25周年DSi LL",
+      "マリオ25周年仕様DSi LL", "マリオ25周年モデルDSi LL"
+    ]
+    variant_of: utl-001
+    pricing: own
+    cites: [inside-mario, wiki-dsi]
+  - id: utl-001-loveplus
+    model_number: DSi LL ラブプラス+
+    name: Nintendo DSi LL Love Plus+ (Manaka, Rinko or Nene Deluxe)
+    aliases: [マナカデラックス, リンコデラックス, ネネデラックス, ラブプラス+ DSi LL]
+    variant_of: utl-001
+    pricing: own
+    cites: [gw-loveplus, wiki-dsi]
+  - id: utl-001-import
+    model_number: UTL-001(USA)
+    name: Nintendo DSi XL (overseas unit)
+    aliases: [
+      "DSi LL海外版", "DSi LL北米版", "DSi LL欧州版", "DSi LL本体海外版", "DSi LL本体北米版", "DSi LL本体欧州版",
+      "DSi XL海外版", "DSi XL北米版", "DSi XL欧州版", "DSi XL本体海外版", "DSi XL本体北米版", "DSi XL本体欧州版",
+      "海外版DSi LL", "北米版DSi LL", "欧州版DSi LL", "海外版DSi XL", "北米版DSi XL", "欧州版DSi XL",
+      "UTL-001(EUR)"
+    ]
+    variant_of: utl-001
+    pricing: base
+    flag: Overseas DSi XL. Region locked for DSi-only and DSi-enhanced games, may lack Japanese menus
+    cites: [ntd-region]
+searches:
+  # Range left wide on purpose: usual prices were not checked.
+  - {keywords: DSi LL, price_min_jpy: 500, price_max_jpy: 80000}
+other_names: [
+    "DSi", "TWL-001", "DS", "ニンテンドーDS", "NintendoDS", "NDS", "DS Lite", "DSライト",
+    "USG-001", "NTR-001", "3DS", "3DS LL", "3DS XL", "New 3DS", "New 3DS LL", "2DS",
+    "2DS LL", "New 2DS LL", "CTR-001", "SPR-001", "KTR-001", "RED-001", "FTR-001",
+    "JAN-001"
+  ]
+words:
+  skip: [
+      "DSi LL用", "DSi LL専用", "DSi LL対応", "DSiLL用", "DSiLL専用", "DSiLL対応", "DSi LL 用",
+      "DSi LL 専用", "DSi LL 対応", "DSiLL 対応", "DSi対応", "DSi 対応", "空箱", "充電器のみ", "アダプターのみ",
+      "アダプタのみ", "タッチペンのみ", "バッテリーのみ", "液晶のみ", "基板のみ", "外装のみ", "シェルのみ", "パネルのみ", "スタンドのみ",
+      "カバーのみ", "フィルムのみ", "枚入り", "本体なし", "本体無し", "本体別売"
+    ]
+  skip_anywhere: [
+      "本体は付きません", "本体は付属しません", "本体は付属いたしません", "本体は付属していません", "本体は含まれません", "本体は含みません",
+      "本体は入っていません", "本体はありません"
+    ]
+  fake: [偽物, コピー品]
+  junk: [
+      "通電のみ確認", "通電確認のみ", "現状渡し", "動作確認しておりません", "動作確認していません", "動作確認できません", "動作確認できていません",
+      "電源入りません", "電源が入りません", "故障品", "部品用"
+    ]
+  mods_hardware: [
+      "社外シェル", "互換シェル", "外装新品", "ハウジング交換", "全塗装", "自家塗装", "再塗装"
+    ]
+  mods_firmware: [
+      "CFW", "hiyaCFW", "Unlaunch", "TWiLight", "カスタムファームウェア", "改造済", "改造品"
+    ]
+  bundle: [
+      "2本セット", "3本セット", "4本セット", "5本セット", "6本セット", "7本セット", "8本セット", "9本セット", "10本セット",
+      "2台セット", "3台セット", "4台セット", "5台セット", "ソフト付き", "ソフト付属", "カセット付き", "ソフトセット", "同梱版",
+      "同梱セット", "マジコン"
+    ]
+  # 本体と充電器のみ = "console and charger only": a console. DSi LL用ケース付 = with a case.
+  exceptions: [
+      "本体充電器のみ", "本体 充電器のみ", "本体と充電器のみ", "本体と 充電器のみ", "本体・充電器のみ", "本体、充電器のみ", "本体+充電器のみ",
+      "本体&充電器のみ", "本体タッチペンのみ", "本体 タッチペンのみ", "本体とタッチペンのみ", "本体と タッチペンのみ", "本体・タッチペンのみ",
+      "本体、タッチペンのみ", "本体+タッチペンのみ", "本体&タッチペンのみ", "本体箱のみ", "本体 箱のみ", "本体と箱のみ", "本体と 箱のみ",
+      "本体・箱のみ", "本体、箱のみ", "本体+箱のみ", "本体&箱のみ", "本体ケースのみ", "本体 ケースのみ", "本体とケースのみ",
+      "本体と ケースのみ", "本体・ケースのみ", "本体、ケースのみ", "本体+ケースのみ", "本体&ケースのみ", "本体ソフトのみ", "本体 ソフトのみ",
+      "本体とソフトのみ", "本体と ソフトのみ", "本体・ソフトのみ", "本体、ソフトのみ", "本体+ソフトのみ", "本体&ソフトのみ", "本体説明書のみ",
+      "本体 説明書のみ", "本体と説明書のみ", "本体と 説明書のみ", "本体・説明書のみ", "本体、説明書のみ", "本体+説明書のみ", "本体&説明書のみ",
+      "本体アダプターのみ", "本体 アダプターのみ", "本体とアダプターのみ", "本体と アダプターのみ", "本体・アダプターのみ", "本体、アダプターのみ",
+      "本体+アダプターのみ", "本体&アダプターのみ", "本体アダプタのみ", "本体 アダプタのみ", "本体とアダプタのみ", "本体と アダプタのみ",
+      "本体・アダプタのみ", "本体、アダプタのみ", "本体+アダプタのみ", "本体&アダプタのみ", "本体バッテリーのみ", "本体 バッテリーのみ",
+      "本体とバッテリーのみ", "本体と バッテリーのみ", "本体・バッテリーのみ", "本体、バッテリーのみ", "本体+バッテリーのみ", "本体&バッテリーのみ",
+      "DSi LL用ケース付", "DSi LL用カバー付", "DSi LL用ポーチ付", "DSi LL用充電器付", "DSi LL用ACアダプタ付",
+      "DSi LL用タッチペン付", "DSi LL専用ケース付", "DSi LL専用カバー付", "DSi LL専用ポーチ付", "DSi LL専用充電器付",
+      "DSi LL専用ACアダプタ付", "DSi LL専用タッチペン付", "DSi LL対応ケース付", "DSi LL対応カバー付", "DSi LL対応ポーチ付",
+      "DSi LL対応充電器付", "DSi LL対応ACアダプタ付", "DSi LL対応タッチペン付", "DSiLL用ケース付", "DSiLL用カバー付",
+      "DSiLL用ポーチ付", "DSiLL用充電器付", "DSiLL用ACアダプタ付", "DSiLL用タッチペン付", "DSiLL専用ケース付",
+      "DSiLL専用カバー付", "DSiLL専用ポーチ付", "DSiLL専用充電器付", "DSiLL専用ACアダプタ付", "DSiLL専用タッチペン付",
+      "DSiLL対応ケース付", "DSiLL対応カバー付", "DSiLL対応ポーチ付", "DSiLL対応充電器付", "DSiLL対応ACアダプタ付",
+      "DSiLL対応タッチペン付", "空箱付", "空箱あり", "DSi対応ソフト", "DSi 対応ソフト", "部品取りではありません", "部品取りではない",
+      "3DS本体は付属しません", "3DS本体は付きません", "DS Lite本体は付属しません", "ジャンクではございません", "ジャンク品ではございません",
+      "ジャンクじゃない", "ジャンク扱いではありません", "ジャンクソフト", "故障品ではありません", "カセット動作未確認", "カセットは動作未確認",
+      "カセットのみ動作未確認", "カセット 動作未確認", "ソフト動作未確認", "ソフトは動作未確認", "ソフトのみ動作未確認", "ソフト 動作未確認",
+      "ゲーム動作未確認", "ゲームは動作未確認", "ゲームのみ動作未確認", "ゲーム 動作未確認", "充電器動作未確認", "充電器は動作未確認",
+      "充電器のみ動作未確認", "充電器 動作未確認", "Wi-Fi動作未確認", "Wi-Fiは動作未確認", "Wi-Fiのみ動作未確認",
+      "Wi-Fi 動作未確認", "カメラ動作未確認", "カメラは動作未確認", "カメラのみ動作未確認", "カメラ 動作未確認", "CFW未導入", "CFWなし",
+      "CFW導入なし", "CFW導入していません", "CFWは導入していません", "CFWなど導入していません", "CFW等導入していません",
+      "CFWなどは導入していません", "CFWは入れていません", "改造品ではありません", "外装交換なし", "外装交換していません", "外装交換はしていません",
+      "外装交換歴なし", "シェル交換なし", "シェル交換していません", "ソフト付属しません", "偽物ではありません", "偽物ではございません",
+      "コピー品ではありません", "コピー品ではございません", "マジコンではありません"
+    ]
+seller_wording:
+  - {phrase: 完品, meaning: "everything from the box: charger, both styluses, papers, box"}
+  - {phrase: 本体のみ, meaning: "console only, nothing else; not a skip word"}
+  - {phrase: 箱説付き / 箱説なし, meaning: with / without box and manual}
+  - {phrase: 大タッチペン欠品, meaning: the loose large stylus is missing; normal for used units}
+  - {phrase: 液晶ヤケ / 黄ばみ / 黄変, meaning: yellowed screen}
+  - {phrase: 黄ばみなし, meaning: no yellowing}
+  - {phrase: イエロー, meaning: "a body colour, not yellowing"}
+  - {phrase: タッチズレ, meaning: touch position is off; the console has a calibration screen}
+  - {phrase: 通電確認済み, meaning: "powers on, not proof that it works"}
+  - {phrase: 読込確認OK, meaning: a game card was read}
+  - {phrase: 訳あり動作品, meaning: works but has a defect}
+  - {phrase: 初期化済み, meaning: factory reset}
+  - {phrase: 液晶交換済み, meaning: "screen replaced as a repair; a risk, not a modification"}
+  - {phrase: マジコン / R4, meaning: "a flash card is included; R4 can also mean the year Reiwa 4"}
+faults:
+  - {sign: "yellowed screen, edges and corners first; compare both screens on a white picture and allow for warm room light", where: both, severity: minor, cites: [gbatemp-yellow]}
+  - {sign: whole screen clearly yellow, where: both, severity: major, cites: [gbatemp-yellow]}
+  - {sign: "dark shading along a screen edge (液晶のフチが黒い)", where: both, severity: minor, cites: [gbatemp-yellow]}
+  - {sign: "touch drift or no touch response (タッチズレ, 反応しない)", where: text, severity: major, cites: [manual]}
+  - {sign: "cracked, taped, glued or loose hinge (ヒンジ割れ, ひび, ぐらつき)", where: both, severity: major, cites: [ifixit-hinge]}
+  - {sign: "blank screens although the lamp is on", where: both, severity: major, cites: [ifixit-forum]}
+  - {sign: "does not charge, broken charging socket or blinking orange lamp", where: both, severity: major, cites: [ifixit-forum]}
+  - {sign: "game card is not read, stuck or does not lock (ソフトを読み込まない)", where: text, severity: major, cites: [ifixit-forum]}
+  - {sign: "lines on a screen or faded picture (線が入る)", where: both, severity: major, cites: [ifixit-forum]}
+  - {sign: "fine scratches and fingerprints on the mirror-finish lid", where: photo, severity: minor, cites: [gw-launch]}
+# No source found that reports counterfeit DSi LL consoles. Odd looks point to a reshell.
+fake_signs: []
+reshell_signs:
+  - {sign: "seller says 外装交換, シェル交換, 社外シェル or 外装新品", where: text, cites: [zedlabz]}
+  - {sign: "body colour never sold in Japan. Sold: dark brown, wine red, natural white, blue, yellow, green; Mario 25 has a red lid on a black base; Love Plus+ units have their own design", where: photo, cites: [wiki-dsi, inside-mario]}
+  - {sign: "lid is matt where the genuine one has a mirror finish", where: photo, cites: [gw-launch]}
+  - {sign: "red lid on a black base without the mushroom, flower and star engraved on the lid", where: photo, cites: [inside-mario]}
+  - {sign: "a fresh label proves nothing: shell kits include labels, buttons, screw covers and a stylus", where: photo, cites: [zedlabz]}
+complete:
+  required: [console, built-in battery, battery lid]
+  optional: [small stylus stored in the body, AC adapter WAP-002, large stylus, box, manual and papers, case or pouch, screen film, SD card]
+sources:
+  - {id: manual, url: "https://www.nintendo.co.jp/ds/support/pdf/dsiLLmanual.pdf", note: "official manual: UTL-001, UTL-003/004/005, WAP-002, box contents, touch calibration"}
+  - {id: spec, url: "https://www.nintendo.co.jp/ds/dsiLL/spec.html", note: "official specs next to DSi and DS Lite, box contents, no GBA slot"}
+  - {id: wiki-dsi, url: "https://ja.wikipedia.org/wiki/%E3%83%8B%E3%83%B3%E3%83%86%E3%83%B3%E3%83%89%E3%83%BCDSi", note: "colours, dates, limited editions; read as a page summary. That the list of editions is complete is unverified"}
+  - {id: gw-launch, url: "https://game.watch.impress.co.jp/docs/news/330807.html", note: "launch report: mirror-finish lid, contents, TWL-001 for the DSi. A matt lid as a reshell sign is my inference"}
+  - {id: inside-mario, url: "https://www.inside-games.jp/article/2010/10/28/45310.html", note: "Mario 25 unit: colours and lid engraving; read as a page summary"}
+  - {id: gw-loveplus, url: "https://game.watch.impress.co.jp/docs/news/371659.html", note: "the three Love Plus+ Deluxe sets with an original DSi LL; body colours not stated"}
+  - {id: ntd-region, url: "https://en-americas-support.nintendo.com/app/answers/detail/a_id/3985", note: "DSi XL and DSi LL are region locked; read as a search summary only. UTL-001(USA)/(EUR) as label text is unverified"}
+  - {id: gbatemp-yellow, url: "https://gbatemp.net/threads/dsi-ll-de-yellowing-experiment.661242/", note: "hobbyist report on yellowed DSi LL screens and dark edges; how common they are is unverified"}
+  - {id: ifixit-hinge, url: "https://www.ifixit.com/Answers/View/540031/Hinges+are+cracked,+already+tried+fixing", note: "a DSi XL owner with cracked hinges; read as a search summary only"}
+  - {id: ifixit-forum, url: "https://www.ifixit.com/Answers/Device/Nintendo_DSi_XL", note: DSi XL fault reports; question titles only}
+  - {id: zedlabz, url: "https://zedlabz.com/products/housing-case-for-dsi-xl-shell-casing-repair-kit-replacement-green-zedlabz", note: "aftermarket DSi XL shell kit and what it contains"}

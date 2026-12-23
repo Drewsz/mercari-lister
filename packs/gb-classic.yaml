@@ -1,0 +1,390 @@
+format: 1
+id: gb-classic
+name: Game Boy (original, Pocket, Light)
+# A title that says only ゲームボーイ names no model on purpose: the photos decide.
+models:
+  - id: dmg-01
+    model_number: DMG-01
+    name: Game Boy (original, incl. Bros)
+    aliases:
+      - DMG-001          # Japanese Wikipedia's spelling
+      - 初代ゲームボーイ
+      - ゲームボーイ初代
+      - 初代GB
+      - 初代GAMEBOY
+      - GAMEBOY初代
+      - 旧型ゲームボーイ
+      - ゲームボーイブロス   # colour variants of the same model
+      - ゲームボーイBros
+      - GAMEBOY Bros
+      - GAMEBOYブロス
+      - GBブロス
+    sold_keywords: 初代ゲームボーイ 本体
+    cites: [nintendo-table, maru-chang]
+  - id: mgb-001
+    model_number: MGB-001
+    name: Game Boy Pocket
+    aliases:
+      - ゲームボーイポケット
+      - ゲームボーイPocket
+      - GAMEBOY Pocket
+      - GAMEBOYポケット
+      - GBポケット
+      - GB Pocket
+      - ゲームボーイGBP     # GBP alone also means Game Boy Player and Printer
+      - GBP本体
+      - 初代ゲームボーイポケット
+      - 初代ポケット        # also makes lots like "初代 ポケット" ambiguous, as they should be
+    sold_keywords: ゲームボーイポケット 本体
+    cites: [nintendo-table, maru-chang, nindb]
+  - id: mgb-101
+    model_number: MGB-101
+    name: Game Boy Light
+    aliases:
+      - ゲームボーイライト
+      - ゲームボーイLight
+      - GAMEBOY Light
+      - GAMEBOYライト
+      - GBライト
+      - GB Light
+      - 初代ゲームボーイライト
+      - ポケットライト      # "ゲームボーイポケット ライト" names both models: left to the photos
+    sold_keywords: ゲームボーイライト 本体
+    cites: [nintendo-table, maru-chang, nindb]
+
+  # Limited editions: priced on their own. Most have no known model number, so the matched name
+  # stands in for it. Aliases always include the console, because the Color has editions too.
+  - id: mgb-001-famitsu
+    model_number: MODEL-F
+    name: Game Boy Pocket, Famitsu MODEL-F (clear)
+    aliases: [ゲームボーイポケット ファミ通, ゲームボーイポケット 本体 ファミ通, ファミ通 ゲームボーイポケット, ファミ通限定 ゲームボーイポケット]
+    variant_of: mgb-001
+    pricing: own
+    flag: Limited edition; a clear shell can also be a reshell
+    cites: [famitsu-pocket, uridoki]
+  - id: mgb-001-toysrus
+    model_number: ゲームボーイポケット アイスブルー
+    name: Game Boy Pocket, Toys"R"Us ice blue
+    aliases: [ゲームボーイポケット 本体 アイスブルー, ゲームボーイポケット トイザらス, ゲームボーイポケット 本体 トイザらス, トイザらス限定 ゲームボーイポケット, トイザらス ゲームボーイポケット]
+    variant_of: mgb-001
+    pricing: own
+    flag: Limited edition; check that the shell is original
+    cites: [famitsu-pocket, uridoki]
+  - id: mgb-001-toyota
+    model_number: ゲームボーイポケット トヨタ
+    name: Game Boy Pocket, Toyota model
+    aliases: [ゲームボーイポケット 本体 トヨタ, トヨタ ゲームボーイポケット, ゲームボーイポケット TOYOTA]
+    variant_of: mgb-001
+    pricing: own
+    flag: Rare limited edition; check that it is original
+    cites: [uridoki]
+  - id: mgb-001-ana
+    model_number: ゲームボーイポケット ANA
+    name: Game Boy Pocket, All Nippon Airways edition
+    aliases: [ゲームボーイポケット 本体 ANA, ゲームボーイポケット 全日空, ANA ゲームボーイポケット, 全日空 ゲームボーイポケット]
+    variant_of: mgb-001
+    pricing: own
+    flag: Limited edition of unknown value; check that it is original
+    cites: [famitsu-pocket]
+  - id: mgb-101-famitsu
+    model_number: ゲームボーイライト スケルトン
+    name: Game Boy Light, Famitsu clear
+    aliases: [ゲームボーイライト 本体 スケルトン, ゲームボーイライト ファミ通, ゲームボーイライト 本体 ファミ通, ファミ通 ゲームボーイライト, ファミ通限定 ゲームボーイライト]
+    variant_of: mgb-101
+    pricing: own
+    flag: Limited edition; a clear shell can also be a reshell
+    cites: [famitsu-light, nintendolife]
+  - id: mgb-101-pikachu
+    model_number: ゲームボーイライト ピカチュウイエロー
+    name: Game Boy Light, Pokemon Center Pikachu
+    # Bare ピカチュウ is left out: it is usually the game (ピカチュウ版).
+    aliases: [ゲームボーイライト ピカチュウカラー, ゲームボーイライト ピカチュウ限定, ゲームボーイライト ポケモンセンター, ポケモンセンター ゲームボーイライト, ポケモンセンター限定 ゲームボーイライト]
+    variant_of: mgb-101
+    pricing: own
+    flag: Expensive limited edition; check that it is original
+    cites: [uridoki, nintendolife]
+  - id: mgb-101-tezuka
+    model_number: ゲームボーイライト 手塚治虫
+    name: Game Boy Light, Tezuka Osamu World Shop (clear red)
+    aliases: [ゲームボーイライト 本体 手塚治虫, 手塚治虫 ゲームボーイライト, 手塚治虫ワールドショップ]
+    variant_of: mgb-101
+    pricing: own
+    flag: Expensive limited edition; check that it is original
+    cites: [uridoki, nintendolife]
+  - id: mgb-101-astro-boy
+    model_number: ゲームボーイライト 鉄腕アトム
+    name: Game Boy Light, Astro Boy edition
+    aliases: [ゲームボーイライト 本体 鉄腕アトム, 鉄腕アトム ゲームボーイライト, ゲームボーイライト アトム]
+    variant_of: mgb-101
+    pricing: own
+    flag: Limited edition of unknown value; check that it is original
+    cites: [nintendolife]
+  - id: mgb-101-toysrus
+    model_number: ゲームボーイライト クリアイエロー
+    name: Game Boy Light, Toys"R"Us clear yellow
+    aliases: [ゲームボーイライト 本体 クリアイエロー, ゲームボーイライト トイザらス, トイザらス限定 ゲームボーイライト, トイザらス ゲームボーイライト]
+    variant_of: mgb-101
+    pricing: own
+    flag: Limited edition; a clear shell can also be a reshell
+    cites: [uridoki]
+
+# Prices are wide on purpose: Mercari prices were not checked.
+searches:
+  - {keywords: ゲームボーイ 本体, price_min_jpy: 500, price_max_jpy: 100000}
+  - {keywords: ゲームボーイライト, price_min_jpy: 1000, price_max_jpy: 150000}
+
+other_names:
+  - ゲームボーイカラー
+  - 初代ゲームボーイカラー
+  - GBカラー
+  - GAMEBOY COLOR
+  - GAMEBOYカラー
+  - GBC
+  - CGB-001
+  - ゲームボーイアドバンス
+  - 初代ゲームボーイアドバンス
+  - ゲームボーイアドバンスSP
+  - GAMEBOY ADVANCE
+  - GAMEBOYアドバンス
+  - GBアドバンス
+  - GBA
+  - GBASP
+  - ゲームボーイSP
+  - AGB-001
+  - AGS-001
+  - ゲームボーイミクロ
+  - ゲームボーイmicro
+  - GAMEBOY micro
+  - GAMEBOYミクロ
+  - OXY-001
+  - スーパーゲームボーイ
+  - ゲームボーイプレーヤー
+  - ゲームボーイプレイヤー
+  - ゲームボーイギャラリー
+  - ゲームボーイウォーズ
+  - Analogue Pocket
+  # Accessories that carry the console's name. As names, not skip words, they lose to a real
+  # model name elsewhere in the title ("ゲームボーイポケット 本体 ゲームボーイポケット用ケース付き").
+  - ゲームボーイポケットカメラ
+  - ポケットカメラ ゲームボーイ
+  - GBポケットカメラ
+  - ゲームボーイポケットプリンタ
+  - ポケットプリンタ ゲームボーイ
+  - ゲームボーイ充電式アダプタ
+  - ゲームボーイ通信ケーブル
+  - ゲームボーイ変換コネクタ
+  - ゲームボーイ4人用アダプタ
+  - 初代ゲームボーイ用
+  - 初代ゲームボーイ対応
+  - ゲームボーイポケット用
+  - ゲームボーイポケット専用
+  - ゲームボーイポケット対応
+  - ゲームボーイライト用
+  - ゲームボーイライト専用
+  - ゲームボーイライト対応
+
+words:
+  skip:
+    - 空箱
+    - 取説のみ
+    - カセットのみ
+    - カバーのみ
+    - 電池蓋のみ
+    - 電池フタのみ
+    - シェルのみ
+    - 外装のみ
+    - 基板のみ
+    - 液晶のみ
+    - レンズのみ
+    - 部品のみ
+    - パーツのみ
+    - アダプタのみ
+    - アダプターのみ
+    - ケーブルのみ
+    - 充電器のみ
+    - 液晶キット
+    - IPSキット
+    - 本体なし
+    - 本体無し
+    - 互換機
+    - ゲームボーイ用
+    - ゲームボーイ対応
+    - 様専用          # reserved for one buyer
+    - 様 専用
+  skip_anywhere:
+    - 本体は付属しません
+    - 本体は付属しておりません
+    - 本体は含まれません
+    - 本体は付きません
+    - 本体はありません
+  junk:
+    - 動作確認していません
+    - 動作確認しておりません
+    - 動作確認できません
+    - 動作確認できていません
+    - 動作しません
+    - 起動しません
+    - 電源入りません
+    - 電源が入りません
+    - 電源つきません
+    - 電源がつきません
+    - 現状渡し
+    - 故障品
+  mods_hardware:
+    - 外装を交換
+    - シェルを交換
+    - 外装新品
+    - 新品シェル
+    - 新品外装
+    - 社外シェル
+    - 社外品シェル
+    - 社外外装
+    - 互換シェル
+    - 液晶交換
+    - 液晶を交換
+    - 偏光板交換
+    - 偏光板を交換
+    - バックライト加工
+    - バックライト改造
+    - バックライト化   # common too; bare バックライト must never be here, the Light has one
+    - バイバート
+    - bivert
+    - Type-C化
+    - USB充電化
+    - オリジナルカスタム
+    - 魔改造
+    - リペイント
+    - 全塗装
+  bundle:
+    - ソフト付き
+    - ソフトセット
+    - 本付き
+    - 本セット
+    - 台セット
+    - 本体とソフト
+    - 本体+ソフト
+  exceptions:
+    # The space and no-space forms are both needed: exceptions match exactly.
+    - ゲームボーイポケットモンスター
+    - ゲームボーイ ポケットモンスター
+    - ゲームボーイ・ポケットモンスター
+    - GBポケットモンスター
+    - GB ポケットモンスター
+    - GAMEBOYポケットモンスター
+    - GAMEBOY ポケットモンスター
+    - GAME BOY ポケットモンスター
+    - 初代ポケットモンスター
+    - 初代 ポケットモンスター
+    - ゲームボーイ初代ポケットモンスター
+    - ゲームボーイ 初代ポケットモンスター
+    - ゲームボーイ 初代 ポケットモンスター
+    - ゲームボーイ初代ポケモン
+    - ゲームボーイ 初代ポケモン
+    - ゲームボーイ 初代 ポケモン
+    - ゲームボーイ ライト付き      # a clip-on light, not a Game Boy Light
+    - ゲームボーイ用ソフト
+    - ゲームボーイ用カセット
+    - ゲームボーイ対応ソフト
+    - 互換機ではありません
+    - 電池蓋は互換品
+    - 電池蓋互換品
+    - 電池カバーは互換品
+    - 電池カバー互換品
+    - アダプタは互換品
+    - 外装交換していません
+    - 外装交換はしていません
+    - 外装交換しておりません
+    - 外装交換なし
+    - 外装交換歴なし
+    - シェル交換していません
+    - シェル交換はしていません
+    - シェル交換なし
+    - IPSではありません
+    - IPS液晶ではありません
+    - バックライト化していません
+    - バックライト化はしていません
+    - 液晶交換していません
+    - 液晶交換なし
+    - 液晶交換が必要
+    - 偏光板交換が必要
+    - 故障品ではありません
+    - ソフトのみ動作未確認      # the games are untested, not the console
+    - ソフトは動作未確認
+    - 電池4本付き
+    - 電池2本付き
+
+seller_wording:
+  - {phrase: 初代, meaning: "the original DMG-01 when next to ゲームボーイ; also used for first-generation Pokemon games"}
+  - {phrase: ゲームボーイブロス, meaning: coloured DMG-01 sold from November 1994; not a separate model}
+  - {phrase: GBP, meaning: "Game Boy Pocket, but also Game Boy Player or Printer"}
+  - {phrase: 本体のみ, meaning: "console only, no box or games; normal and fine"}
+  - {phrase: 箱説なし, meaning: no box and no manual}
+  - {phrase: 線抜け, meaning: missing lines on the screen}
+  - {phrase: ライン抜け, meaning: missing lines on the screen}
+  - {phrase: 画面焼け, meaning: "dark or burnt patch on the screen, usually the polariser"}
+  - {phrase: ビネガー, meaning: polariser decay (vinegar syndrome)}
+  - {phrase: 液漏れ, meaning: "leak: battery when next to 電池 or 端子, LCD when next to 液晶 or 画面"}
+  - {phrase: 青サビ, meaning: green or blue corrosion on the battery contacts}
+  - {phrase: 電池蓋なし, meaning: battery cover missing}
+  - {phrase: バックライト点灯確認済み, meaning: the backlight works; on a Game Boy Light this is original equipment and not a mod}
+  - {phrase: 通電のみ確認, meaning: only checked that it powers on; not a working test}
+  - {phrase: カスタム, meaning: modified or reshelled}
+
+faults:
+  - {sign: "vertical lines missing or dark (縦線, 線抜け, ライン抜け); only visible with the screen on; often repairable", where: both, severity: major, cites: [golisto, rakuma]}
+  - {sign: "horizontal lines missing (横線); much harder to repair than vertical ones", where: both, severity: major, cites: [golisto]}
+  - {sign: "polariser decay: screen blackened or discoloured (ビネガー, 偏光板劣化)", where: both, severity: major, cites: [yahoo-polariser]}
+  - {sign: "screen burn, a dark patch often seen even when off (液晶焼け, 画面焼け); minor only if faint", where: both, severity: major, cites: [yahoo-polariser, rakuma]}
+  - {sign: "leaked or cracked LCD, black blot (液晶漏れ, 画面割れ)", where: both, severity: major, cites: [rakuma]}
+  - {sign: "white, green or blue crust in the battery bay beyond the contacts (液漏れ, 端子錆, 青サビ)", where: both, severity: major, cites: [golisto, rakuma]}
+  - {sign: "light surface corrosion on the battery contacts only", where: photo, severity: minor, cites: [golisto]}
+  - {sign: "Game Boy Light only: backlight does not come on at the third switch position", where: both, severity: major, cites: [famitsu-light]}
+  - {sign: "no sound at all (音が出ない)", where: text, severity: major, cites: [rakuma]}
+  - {sign: "quiet or crackling sound (音が小さい, 音割れ)", where: text, severity: minor, cites: [golisto, rakuma]}
+  - {sign: "yellowed grey plastic (黄ばみ, ヤケ)", where: both, severity: minor, cites: [golisto]}
+  - {sign: "battery cover missing or its catch broken (電池蓋なし, ツメ割れ)", where: both, severity: minor, cites: [rakuma]}
+
+fake_signs:
+  - {sign: "a modern clone or compatible handheld (互換機, Analogue Pocket, built-in games) and not a Nintendo console", where: both, cites: [gizmodo-analogue]}
+
+# A reshelled or modded unit has real Nintendo electronics: modded, not fake.
+# Not a sign: a Pocket without a power lamp. The first Japanese Pockets had none (until July 1997).
+reshell_signs:
+  - {sign: "an original Game Boy or Pocket with a lit screen: neither was ever sold with one, so it has a screen mod. A Pocket can be modded to look like a Light: check the label (MGB-001 or MGB-101) and the batteries (Pocket AAA, Light AA)", where: photo, cites: [golisto, gameboy-resource, nintendo-table]}
+  - {sign: "picture larger than the original window, colour palettes or an on-screen menu", where: photo, cites: [gameboy-resource]}
+  - {sign: "Phillips screws instead of three-wing screws", where: photo, cites: [golisto]}
+  - {sign: "back label missing, or far newer or older looking than the rest", where: photo, cites: [golisto]}
+  - {sign: "smooth glossy Pocket shell; the original is textured", where: photo, cites: [gameboy-resource]}
+  - {sign: "plastic and lettering suspiciously new and sharp for its age", where: photo, cites: [golisto]}
+  - {sign: "shell colour never sold in Japan as standard and not claimed as a limited edition. Standard: DMG grey, red, green, yellow, black, white, clear; Pocket grey, red, yellow, green, black, silver, gold, pink, clear purple; Light gold, silver", where: photo, cites: [nintendo-table, nintendo-pocket]}
+
+complete:
+  required: [console, battery cover]
+  optional:
+    - box
+    - manual
+    - plastic case (silver and gold Pocket)
+    - headphones DMG-02
+    - rechargeable adapter DMG-03 (original only)
+    - battery pack MGB-002 and charger MGB-003 (Pocket, Light)
+    - AC adapter MGB-005 (Pocket, Light)
+    - link cable
+    - converter connector MGB-004
+    - pouch
+
+sources:
+  - {id: nintendo-table, url: "https://www.nintendo.co.jp/n02/dmg/hardware/gbtaihi/index.html", note: "official comparison: DMG-01, sizes, batteries, colours, adapter numbers"}
+  - {id: nintendo-pocket, url: "https://www.nintendo.co.jp/n02/dmg/hardware/gbp/index.html", note: "official Pocket colours, dates, plastic case with silver and gold"}
+  - {id: maru-chang, url: "https://maru-chang.com/hard/gb/index.htm", note: "Japanese fan list: model numbers, Bros, power lamp from July 1997, accessories"}
+  - {id: nindb, url: "https://nindb.net/game-boy/hardware/index.html", note: "MGB-001 and MGB-101"}
+  - {id: famitsu-pocket, url: "https://www.famitsu.com/article/202607/81533", note: "MODEL-F, Toys R Us and All Nippon Airways editions (read through a summariser)"}
+  - {id: famitsu-light, url: "https://www.famitsu.com/article/202604/71449", note: "Light colours, three-position switch, Famitsu clear edition (read through a summariser)"}
+  - {id: nintendolife, url: "https://www.nintendolife.com/news/2012/12/hardware_classics_tezuka_osamu_world_shop_game_boy_light", note: "Tezuka, Astro Boy, Famitsu and Pokemon Center Light editions"}
+  - {id: uridoki, url: "https://uridoki.net/game/kiji_20952/", note: "shop buying prices of limited editions, December 2025; not Mercari prices (read through a summariser)"}
+  - {id: gameboy-resource, url: "https://gameboy.github.io/consoles/pocket", note: "Pocket screen mods and shells"}
+  - {id: golisto, url: "https://golisto.com/blog/nintendo/game-boy/how-to-buy-an-original-game-boy-without-getting-a-re-shell", note: "line faults, corrosion, reshell signs; one marketplace's guide"}
+  - {id: yahoo-polariser, url: "https://auctions.yahoo.co.jp/jp/auction/e1237019637", note: "one parts seller's wording for polariser decay on GB and GBP (read through a summariser)"}
+  - {id: rakuma, url: "https://fril.jp/brand/5306/used/72", note: "small sample of condition wording, some from Color listings (read through a summariser)"}
+  - {id: gizmodo-analogue, url: "https://www.gizmodo.jp/article/analogue-pocket-skeleton/", note: "Analogue Pocket is a compatible console (search result only, page not opened)"}
+# Unverified: how common the wording and misspellings are, how Mercari splits search words, exact
+# Japanese box contents, and the alias wording of the limited editions.

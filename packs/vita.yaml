@@ -1,0 +1,516 @@
+# PlayStation Vita handhelds. PlayStation Vita TV (VTE-1000) is out of scope.
+# "Unverified" below means: no source was read for it. Seller words without a source are expected
+# wording, to be checked on recorded listings.
+format: 1
+id: vita
+name: PlayStation Vita
+
+models:
+  - id: pch-1000
+    model_number: PCH-1000
+    name: PS Vita PCH-1000 (Wi-Fi, OLED)
+    # 有機EL and "Wi-Fiモデル" are left out on purpose: the PCH-1100 has both.
+    aliases:
+      - Vita 1000
+      - PSVita 1000
+      - ZA01  # Crystal Black
+      - ZA02  # Crystal White
+      - ZA03  # Cosmic Red
+      - ZA04  # Sapphire Blue
+    sold_keywords: PCH-1000 本体
+    cites: [wiki-ja, famitsu-colors]
+  - id: pch-1100
+    model_number: PCH-1100
+    name: PS Vita PCH-1100 (3G/Wi-Fi, OLED)
+    # The suffixes AA01 and AB01 alone are left out: Vita TV uses them too.
+    aliases:
+      - Vita 1100
+      - PSVita 1100
+      - 3G/Wi-Fi
+      - Wi-Fi/3G
+      - 3Gモデル
+      - 3G版
+      - 3G対応
+      - PCHJ-10003
+      - PCHJ-10005
+      - PCHJ-10012
+      - PCHJ-10019
+      - PCHJ-10023
+      - PCHJ-10026
+    sold_keywords: PCH-1100 本体
+    cites: [wiki-ja, famitsu-colors]
+  - id: pch-2000
+    model_number: PCH-2000
+    name: PS Vita PCH-2000 (Wi-Fi, LCD)
+    aliases:
+      - Vita 2000
+      - PSVita 2000
+      - Vita Slim
+      - ZA11  # Black
+      - ZA12  # White
+      - ZA13  # Lime Green/White
+      - ZA14  # Light Blue/White
+      - ZA15  # Pink/Black
+      - ZA16  # Khaki/Black
+      - ZA19  # Light Pink/White
+      - ZA22  # Glacier White
+      - ZA23  # Aqua Blue
+      - ZA24  # Neon Orange
+      - ZA25  # Silver
+      - ZA26  # Metallic Red
+      - グレイシャー・ホワイト
+      - アクア・ブルー
+      - ネオン・オレンジ
+      - メタリック・レッド
+      # Value packs, starter kits and similar bundles around a plain console
+      - PCHJ-10013
+      - PCHJ-10014
+      - PCHJ-10015
+      - PCHJ-10016
+      - PCHJ-10017
+      - PCHJ-10018
+      - PCHJ-10021
+      - PCHJ-10022
+      - PCHJ-10024
+      - PCHJ-10025
+      - PCHJ-10029
+      - PCHJ-10030
+      - PCHJ-10032
+      - PCHJ-10033
+      - PCHJ-10034
+      - PCHL-60001
+    sold_keywords: PCH-2000 本体
+    cites: [wiki-ja, famitsu-colors]
+
+  # Limited editions. That they sell for more than the plain unit is an assumption (unverified);
+  # "own" keeps them out of the plain medians either way. Names that are also game titles
+  # (初音ミク, SOUL SACRIFICE, 討鬼伝...) are not aliases: they would catch a console with the game.
+  - id: pch-1000-miku
+    model_number: PCHJ-10002
+    name: PS Vita Hatsune Miku Limited Edition (Wi-Fi)
+    aliases: [PCH-1000 初音ミク, 初音ミク PCH-1000]
+    variant_of: pch-1000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-1100-miku
+    model_number: PCHJ-10001
+    name: PS Vita Hatsune Miku Limited Edition (3G/Wi-Fi)
+    aliases: [PCH-1100 初音ミク, 初音ミク PCH-1100]
+    variant_of: pch-1100
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-1000-soul-sacrifice
+    model_number: PCHJ-10006
+    name: PS Vita SOUL SACRIFICE PREMIUM EDITION
+    aliases: [SOUL SACRIFICE PREMIUM EDITION, ソウル・サクリファイス プレミアムエディション]
+    variant_of: pch-1000
+    pricing: own
+    cites: [wiki-ja, famitsu-limited]
+  - id: pch-1000-ice-silver
+    model_number: PCHJ-10007
+    name: PS Vita Ice Silver
+    aliases: [アイス・シルバー]
+    variant_of: pch-1000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-1000-toukiden
+    model_number: PCHJ-10008
+    name: PS Vita Toukiden (鬼柄)
+    aliases: [鬼柄]
+    variant_of: pch-1000
+    pricing: own
+    cites: [wiki-ja, famitsu-limited]
+  - id: pch-2000-ffx
+    model_number: PCHJ-10009
+    name: PS Vita FINAL FANTASY X/X-2 RESOLUTION BOX
+    aliases: [RESOLUTION BOX, レゾリューションボックス]
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja, famitsu-limited]
+  - id: pch-2000-god-eater
+    model_number: PCHJ-10010
+    name: PS Vita GOD EATER 2 Fenrir Edition
+    aliases: [Fenrir Edition, フェンリルエディション]
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-2000-otomate
+    model_number: PCHJ-10011
+    name: PS Vita Otomate Special Pack
+    aliases: [オトメイトスペシャルパック]
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-2000-danganronpa
+    model_number: ZA12/DA
+    name: PS Vita Danganronpa (Sony Store)
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-2000-dokodemo
+    model_number: ZA11/DI
+    name: PS Vita Dokodemo Issho Special Edition
+    aliases: [ZA12/DI]
+    variant_of: pch-2000
+    pricing: own
+    cites: [sony-store]
+  - id: pch-2000-persona4
+    model_number: PCHJ-10027
+    name: PS Vita Persona 4 Dancing All Night Premium Crazy Box
+    aliases: [プレミアム・クレイジーボックス]
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja]
+  - id: pch-2000-minecraft
+    model_number: PCHJ-10031
+    name: PS Vita Minecraft Special Edition Bundle
+    aliases: [Minecraft Special Edition, マインクラフト スペシャルエディション]
+    variant_of: pch-2000
+    pricing: own
+    cites: [wiki-ja]
+
+  # Imports. Only PCH-2001 (US/Canada) was seen in a source; the other numbers are unverified.
+  - id: pch-1000-import
+    model_number: PCH-1001
+    name: PS Vita PCH-100x (import)
+    aliases: [PCH-1003, PCH-1004, PCH-1005, PCH-1006, PCH-1007]
+    variant_of: pch-1000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [sku-wiki]
+  - id: pch-1100-import
+    model_number: PCH-1101
+    name: PS Vita PCH-110x (import)
+    aliases: [PCH-1103, PCH-1104, PCH-1105, PCH-1106, PCH-1108]
+    variant_of: pch-1100
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [sku-wiki]
+  - id: pch-2000-import
+    model_number: PCH-2001
+    name: PS Vita PCH-200x (import)
+    aliases: [PCH-2003, PCH-2004, PCH-2005, PCH-2006, PCH-2007, PCH-2016]
+    variant_of: pch-2000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [sku-wiki]
+
+# Prices are wide: no price was checked.
+searches:
+  - {keywords: PS Vita 本体, price_min_jpy: 2000, price_max_jpy: 60000}
+  - {keywords: PCH-1000, price_min_jpy: 2000, price_max_jpy: 60000}
+
+# Bare PSP, PS4, Switch are left out: "PS Vita 本体 PSPソフト付き" is a Vita.
+other_names:
+  - Vita TV
+  - PSVita TV
+  - ヴィータTV
+  - PlayStation TV
+  - VTE-1000
+  - PSP-1000
+  - PSP-2000
+  - PSP-3000
+  - PSP-N1000
+  - PSP go
+  - PSP 本体
+  - PS3 本体
+  - PS4 本体
+  - PS5 本体
+  - Switch 本体
+  - 3DS 本体
+
+words:
+  skip:
+    - 空箱
+    - カセットのみ
+    - 充電器のみ
+    - アダプターのみ
+    - アダプタのみ
+    - ケーブルのみ
+    - カードのみ
+    - クレードルのみ
+    - カバーのみ
+    - フィルムのみ
+    - ポーチのみ
+    - 基板のみ
+    - バッテリーのみ
+    - SD2Vitaのみ
+    - 本体なし
+    - 本体無し
+    - 本体は付属しません
+    - 本体は付きません
+    - 本体用
+    - Vita用
+    - PSVita用
+    - ヴィータ用
+    - 1000用
+    - 1100用
+    - 2000用
+    - 1000 用
+    - 1100 用
+    - 2000 用
+    - 1000対応
+    - 1100対応
+    - 2000対応
+    - 1000 対応
+    - 1100 対応
+    - 2000 対応
+    - 1000専用
+    - 1100専用
+    - 2000専用
+    - 1000 専用
+    - 1100 専用
+    - 2000 専用
+    - 1000シリーズ用
+    - 1100シリーズ用
+    - 2000シリーズ用
+    - 1000シリーズ専用
+    - 1100シリーズ専用
+    - 2000シリーズ専用
+  junk:
+    - 通電未確認
+    - 通電しません
+    - 通電しない
+    - 起動しません
+    - 起動しない
+    - 電源が入りません
+    - 電源が入らない
+    - 電源入りません
+    - 電源入らない
+    - 動作しません
+    - 動作確認できず
+    - 動作確認できません
+    - 動作確認ができません
+    - 動作確認していません
+    - 動作不良
+    - 故障品
+    - 充電不可
+    - 充電できません
+  mods_hardware:
+    - 外装を交換
+    - シェルを交換
+    - ハウジング交換
+    - 液晶交換
+    - 液晶を交換
+    - 有機EL交換
+    - 有機ELを交換
+    - 画面交換
+  mods_firmware:
+    - HENkaku
+    - 変革
+    - Enso
+    - Ensō
+    - h-encore
+    - CFW
+    - カスタムファームウェア
+    - 改造済  # software on a Vita as far as known (unverified); shells are said to be 交換
+    - 脱獄
+    - SD2Vita  # works on a modified console only
+    - VitaShell
+    - molecularShell
+  bundle:
+    - ソフト付
+    - ソフトセット
+    - 本セット
+  exceptions:
+    # "console and charger only" is a console
+    - 本体と充電器のみ
+    - 本体・充電器のみ
+    - 本体、充電器のみ
+    - 本体+充電器のみ
+    - 本体 充電器のみ
+    - 本体充電器のみ
+    - 本体とアダプターのみ
+    - 本体とACアダプターのみ
+    - 本体・ACアダプターのみ
+    - 本体とケーブルのみ
+    - 本体・ケーブルのみ
+    - 本体、ケーブルのみ
+    - 本体+ケーブルのみ
+    - 本体と充電ケーブルのみ
+    - 本体・充電ケーブルのみ
+    - 本体とUSBケーブルのみ
+    - 本体・USBケーブルのみ
+    - 本体とメモリーカードのみ
+    - 本体・メモリーカードのみ
+    - 本体、メモリーカードのみ
+    - 本体+メモリーカードのみ
+    - 本体とケースのみ
+    - 本体・ケースのみ
+    - 本体とソフトのみ
+    - 本体・ソフトのみ
+    - 本体とカバーのみ
+    - 本体と箱のみ
+    - 本体・箱のみ
+    - 本体、箱のみ
+    - 本体 メモリーカード・充電器のみ
+    - 本体・メモリーカード・充電器のみ
+    - 本体、メモリーカード、充電器のみ
+    - 本体・充電器・メモリーカードのみ
+    - 本体、充電器、メモリーカードのみ
+    # accessories that come with a console
+    - 本体用ケース付
+    - 本体用充電器付
+    - Vita用ケース付
+    - Vita用充電器付
+    - PSVita用ケース付
+    - PSVita用充電器付
+    - 1000用ケース付
+    - 1000用充電器付
+    - 1000用ケーブル付
+    - 1100用充電器付
+    - 1100用ケーブル付
+    - 2000用ケース付
+    - 2000用充電器付
+    - 1000専用充電器付
+    - 1000専用ケーブル付
+    - 1000専用ケース付
+    - 1000 専用充電器付
+    - 1000 専用ケーブル付
+    - 1000 専用ケース付
+    - 1100専用充電器付
+    - 1100専用ケーブル付
+    - 1100専用ケース付
+    - 1100 専用充電器付
+    - 1100 専用ケーブル付
+    - 1100 専用ケース付
+    - 2000専用充電器付
+    - 2000専用ケーブル付
+    - 2000専用ケース付
+    - 2000 専用充電器付
+    - 2000 専用ケーブル付
+    - 2000 専用ケース付
+    - 充電器は互換品
+    - 充電器互換品
+    - 充電器(互換品)
+    - ケーブルは互換品
+    - ケーブル互換品
+    - ケーブル(互換品)
+    - 互換品充電器
+    - 互換品の充電器
+    - 互換品ケーブル
+    - 互換品のケーブル
+    # not junk
+    - 部品取りではありません
+    - 故障品ではありません
+    - 動作不良はありません
+    - 動作不良なし
+    - 動作不良等なし
+    - ソフトは動作未確認
+    - メモリーカードは動作未確認
+    - カメラは動作未確認
+    - 3Gは動作未確認
+    - 3G回線は動作未確認
+    # not modified
+    - 外装交換なし
+    - 外装交換はしていません
+    - 外装交換していません
+    - 外装交換歴なし
+    - シェル交換なし
+    - シェル交換はしていません
+    - シェル交換していません
+    - 液晶交換なし
+    - 液晶交換はしていません
+    - 画面交換なし
+    - 画面交換はしていません
+    - IPS液晶  # a description of a screen, not a mod on this console (unverified)
+    - CFWなし
+    - CFW未導入
+    - CFWは未導入
+    - CFWは導入していません
+    - CFWは入っていません
+    - CFW導入可
+    - CFW導入できます
+    - CFW可
+    - HENkakuなし
+    - HENkaku未導入
+    - HENkakuは導入していません
+    - HENkaku導入可
+    - 変革なし
+    - 変革未導入
+    - 変革は導入していません
+    - 変革導入可
+    - 変革可
+    - 改造済みではありません
+    - SD2Vitaなし
+    - SD2Vitaは付属しません
+    - SD2Vitaは付きません
+    # no games
+    - ソフト付属なし
+    - ソフト付属しません
+    - ソフト付きません
+    - ソフト付いていません
+    # not a 3G unit
+    - 3Gモデルではありません
+    - 3Gモデルではない
+    - 3G対応ではありません
+    - 3G対応していません
+
+seller_wording:
+  - {phrase: 本体のみ, meaning: "console only, no charger or box; still a console"}
+  - {phrase: 箱なし / 箱説なし, meaning: no box / no box and manual; still a console}
+  - {phrase: 有機ELモデル, meaning: "OLED unit: PCH-1000 or PCH-1100, not the PCH-2000"}
+  - {phrase: 液晶, meaning: "strictly the LCD PCH-2000, but sellers may use it for any screen (unverified)"}
+  - {phrase: "画面焼け, ヤケ, 焼き付き", meaning: screen burn-in on the OLED models}
+  - {phrase: "黒シミ, ムラ", meaning: dark blotches of the OLED on a black screen}
+  - {phrase: "ドリフト, 勝手に動く, スティックが誤作動", meaning: stick drift}
+  - {phrase: "焼き付きなし, ドリフトなし", meaning: the fault is absent; good news}
+  - {phrase: 充電器がないため動作確認できず, meaning: no charger so untested; treat as untested not as working}
+  - {phrase: 初期化済み, meaning: factory reset before sale; normal}
+  - {phrase: "FW3.65, システムバージョン3.74", meaning: "firmware version; a low number alone is not a mod, and a modded unit can be set to show 3.74"}
+  - {phrase: "変革, HENkaku, Enso, CFW", meaning: "custom firmware: modded, not fake and not reshelled"}
+  - {phrase: メモリーカードなし, meaning: "no memory card: the PCH-1000 and PCH-1100 have no storage of their own, so the buyer needs one; the PCH-2000 has 1 GB built in. Not a defect"}
+  - {phrase: 社外品 / 互換品, meaning: "third-party part, usually the charger; not a fake console"}
+  - {phrase: 刻印モデル, meaning: engraved limited edition}
+
+faults:
+  - {sign: "Burn-in on a PCH-1000 or PCH-1100: ghost of icons or a tint on a light screen (画面焼け, 焼き付き). Without a photo of the lit screen it is unknown, never 'none'", where: both, severity: major, cites: [rakuma]}
+  - {sign: "Dark blotches (黒シミ, ムラ) on a PCH-1000 or PCH-1100, seen only on a black screen in a dark room", where: both, severity: minor, cites: [oled-spots]}
+  - {sign: "Stick drift or a stick that acts by itself (ドリフト, 勝手に動く, 誤作動); photos cannot show it", where: text, severity: major, cites: [rakuma]}
+  - {sign: "Lines or display defects (液晶線, 黒線, 表示不具合)", where: both, severity: major, cites: [rakuma]}
+  - {sign: "Does not charge or loose charging port (充電不可, 充電端子の接触が悪い)", where: text, severity: major, cites: [rakuma]}
+  - {sign: "Does not read game cards (ソフトを読み込まない)", where: text, severity: major, cites: [support-game]}
+  - {sign: "Does not recognise the memory card (メモリーカードを認識しない)", where: text, severity: major, cites: [support-card]}
+  - {sign: "Cracks or breaks in screen, body or rear touch pad (ヒビ, 割れ, 欠け)", where: both, severity: major, cites: [rakuma]}
+  - {sign: "Weak battery (バッテリーの劣化)", where: text, severity: minor, cites: [rakuma]}
+  - {sign: "Yellowed screen or body (黄ばみ, 変色)", where: both, severity: minor, cites: [rakuma]}
+  - {sign: "Scuffs and scratches (擦り傷, スレ傷)", where: both, severity: minor, cites: [rakuma]}
+
+# No report of counterfeit Vita consoles was found.
+fake_signs: []
+
+reshell_signs:
+  - {sign: "Text says the shell, housing or screen was replaced (外装交換, シェル交換, 液晶交換)", where: text, cites: [ifixit]}
+  - {sign: "Non-original sticks (非純正品のスティックに交換済): a repair to mention, not a reshell", where: both, cites: [rakuma]}
+  - {sign: "Body colour that is not one of the official colours or editions of that model. Exclude covers and skins", where: photo, cites: [famitsu-colors, wiki-ja]}
+  - {sign: "Serial label on the back missing: weak alone, because it also peels off ordinary worn units", where: photo, cites: [support-serial, rakuma]}
+  - {sign: "Parts of two models mixed. START and SELECT are round and larger on the PCH-2000 than on the older models; only the PCH-1100 has a SIM card slot", where: photo, cites: [ascii, manual]}
+
+complete:
+  required: [console]
+  optional:
+    - USB charging cable (proprietary on PCH-1000 and PCH-1100, Micro-USB on PCH-2000)
+    - AC adapter
+    - power cord
+    - memory card (sold separately; needed in practice on PCH-1000 and PCH-1100)
+    - manual
+    - box
+
+sources:
+  - {id: wiki-ja, url: "https://ja.wikipedia.org/wiki/PlayStation_Vita", note: "models, dates, colours, bundle numbers, ports, box contents"}
+  - {id: famitsu-colors, url: "https://www.famitsu.com/matome/psvita/originalcolor.html", note: colours with model numbers}
+  - {id: famitsu-limited, url: "https://www.famitsu.com/matome/psvita/model.html", note: limited editions and their contents}
+  - {id: famitsu-memory, url: "https://www.famitsu.com/matome/psvita/memorycard.html", note: memory card needed on the PCH-1000; 1 GB built into the PCH-2000}
+  - {id: sony-store, url: "https://www.sony.jp/store/press/141203.html", note: Dokodemo Issho editions}
+  - {id: ascii, url: "https://weekly.ascii.jp/elem/000/002/619/2619264/", note: "old and new model compared: buttons, screen, size"}
+  - {id: manual, url: "https://www.playstation.com/content/dam/global_pdc/en/corporate/support/manuals/psvita-docs/JA_PCH-1000_1100-1.03_2_WEB.pdf", note: SIM card slot on the PCH-1100}
+  - {id: support-serial, url: "https://www.playstation.com/ja-jp/support/hardware/psvita-find-serial-and-model-numbers/", note: serial label on the back}
+  - {id: support-game, url: "https://www.playstation.com/ja-jp/support/hardware/psvita-problem-reading-disc/", note: game card not read; search excerpt only}
+  - {id: support-card, url: "https://www.playstation.com/ja-jp/support/hardware/psvita-problem-reading-memory-card/", note: memory card not recognised; search excerpt only}
+  - {id: oled-spots, url: "https://smhn.info/201112-samsung-amoled-problem", note: dark blotches on the OLED}
+  - {id: ifixit, url: "https://www.ifixit.com/Parts/PlayStation_Vita", note: screen assemblies and rear panels are sold as parts}
+  - {id: hacks-guide, url: "https://vita.hacks.guide/", note: which models and firmware can be modded}
+  - {id: hacks-spoof, url: "https://vita.hacks.guide/finalizing-setup", note: a modded unit can show version 3.74}
+  - {id: wiki-en, url: "https://en.wikipedia.org/wiki/PlayStation_Vita", note: SD2Vita works on a modified console}
+  - {id: rakuma, url: "https://fril.jp/brand/5316/used/33", note: "seller vocabulary, single phrases; also pages 11, 21 and 29"}
+  - {id: sku-wiki, url: "https://playstationdev.wiki/psvitadevwiki/index.php/SKU_Models", note: "PCH-2001 is US/Canada; search excerpt only, the page refused access. Other import numbers are unverified"}

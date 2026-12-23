@@ -1,0 +1,245 @@
+"""Reads Mercari's pages into plain records. Knows nothing of the contract models: source.py
+translates. Raises SourceChanged whenever the page is not what we know; it never guesses and never
+turns an unknown page into an empty result. Messages name fields, never page content.
+
+The seller's ID is hashed here, while reading. The seller's name is on the page and is not read.
+"""
+
+import json
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import timedelta
+from urllib.parse import urlencode, urlsplit
+
+from selectolax.lexbor import LexborHTMLParser, LexborNode
+
+from contracts.errors import SourceChanged
+
+SITE = "https://jp.mercari.com"
+ON_SALE = "on_sale"
+SOLD = "sold_out|trading"  # the value of the page's own 売り切れ box; it includes trading
+NEWEST = "created_time:desc"
+NO_RESULTS = "出品された商品がありません"
+GONE = ("該当する商品は削除されています", "ページが見つかりません")
+
+TILE = '[data-testid="item-cell"]'
+TILE_LINK = '[data-testid="thumbnail-link"]'
+SEARCH_READY = f'{TILE_LINK}, :text("{NO_RESULTS}")'
+ITEM_READY = ", ".join(('[data-testid="seller-link"]', *(f':text("{t}")' for t in GONE)))
+
+_ITEM_PATH = re.compile(r"/item/(m\d+)/?")
+_PROFILE_PATH = re.compile(r"/user/profile/(\d+)/?")
+_PRICE = re.compile(r"[¥￥]\s*(\d[\d,]*)")
+_AGO = re.compile(r"(\d+)\s*(秒|分|時間|日)前")
+_AGO_UNITS = {"秒": "seconds", "分": "minutes", "時間": "hours", "日": "days"}
+_AUCTION = ("現在", "入札", "オークション")
+
+
+@dataclass(frozen=True)
+class Tile:
+    listing_id: str
+    title: str
+    price_jpy: int
+    thumbnail_url: str | None
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    tiles: tuple[Tile, ...]  # fixed-price items only, in page order
+    last_tile_id: str | None  # last loaded tile that is a fixed-price item
+    unloaded: int  # tiles still empty because the page was not scrolled that far
+    has_more: bool
+
+
+@dataclass(frozen=True)
+class Item:
+    listing_id: str
+    title: str
+    price_jpy: int
+    sold: bool
+    shipping: str  # Mercari's words
+    condition: str
+    description: str
+    photo_urls: tuple[str, ...]
+    seller_hash: str
+    age: timedelta | None  # "4分前"
+
+
+def search_url(
+    keywords: str, *, status: str, price_min: int | None, price_max: int | None, page: int
+) -> str:
+    """The address the page itself shows for this search."""
+    query: dict[str, str | int] = {"keyword": keywords, "status": status}
+    query["sort"], query["order"] = NEWEST.split(":")
+    if price_min is not None:
+        query["price_min"] = price_min
+    if price_max is not None:
+        query["price_max"] = price_max
+    if page > 1:
+        query["page_token"] = f"v1:{page - 1}"
+    return f"{SITE}/search?{urlencode(query)}"
+
+
+def item_url(listing_id: str) -> str:
+    return f"{SITE}/item/{listing_id}"
+
+
+def parse_search(html: str, status: str) -> SearchResult:
+    tree = LexborHTMLParser(html)
+    cells = tree.css(TILE)
+    if not cells:
+        if NO_RESULTS in _visible_text(tree):
+            return SearchResult((), None, 0, False)
+        raise SourceChanged("search page: no listings and no 'no results' message")
+    if _values(tree.css('select[name="sortOrder"] option[selected]')) != [NEWEST]:
+        raise SourceChanged("search page: not sorted by newest")
+    if _values(tree.css('input[name="status"][checked]')) != [status]:
+        raise SourceChanged("search page: the sale status filter is not active")
+    tiles: list[Tile] = []
+    unloaded = 0
+    for cell in cells:
+        link = cell.css_first(TILE_LINK)
+        if link is None:
+            unloaded += 1
+        elif tile := _tile(cell, link):
+            tiles.append(tile)
+    if unloaded == len(cells):
+        raise SourceChanged("search page: no listing was filled in")
+    return SearchResult(
+        tuple(tiles),
+        tiles[-1].listing_id if tiles else None,
+        unloaded,
+        tree.css_first('[data-testid="pagination-next-button"]') is not None,
+    )
+
+
+def _tile(cell: LexborNode, link: LexborNode) -> Tile | None:
+    """None for a Shops product or an auction."""
+    path = urlsplit(link.attributes.get("href") or "").path
+    if path.startswith("/shops/"):
+        return None
+    found = _ITEM_PATH.fullmatch(path)
+    price_text = _text(cell, "item-tile-price", "search page")
+    if found is None:
+        raise SourceChanged("search page: unknown kind of listing link")
+    if any(word in price_text for word in _AUCTION):
+        return None
+    image = cell.css_first("img")
+    return Tile(
+        listing_id=found[1],
+        title=_text(cell, "thumbnail-item-name", "search page"),
+        price_jpy=_yen(price_text, "search page"),
+        thumbnail_url=image.attributes.get("src") if image else None,
+    )
+
+
+def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) -> Item | None:
+    """None = Mercari says it is gone."""
+    tree = LexborHTMLParser(html)
+    info = tree.css_first('[data-testid="item-detail-container"]')
+    if info is None:
+        if any(text in _visible_text(tree) for text in GONE):
+            return None
+        raise SourceChanged("item page: unknown layout")
+    product = _product(tree)
+    if product.get("productID") != listing_id:
+        raise SourceChanged("item page: shows another listing")
+    price_text = _text(info, "price", "item page")
+    button = _text(info, "checkout-button-container", "item page")
+    if any(word in price_text or word in button for word in _AUCTION):
+        raise SourceChanged("item page: an auction, not supported")
+    price = _yen(price_text, "item page")
+    offer = product.get("offers")
+    if not isinstance(offer, dict) or offer.get("price") != price:
+        raise SourceChanged("item page: the two prices on the page differ")
+    seller = info.css_first('a[data-location="item_details:seller_info"]') or tree.css_first(
+        'a[data-location="item_details:seller_info"]'
+    )
+    path = urlsplit((seller.attributes.get("href") or "") if seller else "").path
+    profile = _PROFILE_PATH.fullmatch(path)
+    if profile is None:
+        raise SourceChanged("item page: no seller link")
+    condition = tree.css_first('[data-testid="商品の状態"]')
+    if condition is None:
+        raise SourceChanged("item page: no condition")
+    return Item(
+        listing_id=listing_id,
+        title=_text(info, "name", "item page"),
+        price_jpy=price,
+        sold=_sold(str(offer.get("availability")), button),
+        shipping=_text(tree, "配送料の負担", "item page"),
+        condition=condition.text(deep=False).strip(),
+        description=_text(info, "description", "item page", may_be_empty=True),
+        photo_urls=_photos(product, listing_id),
+        seller_hash=hash_seller(profile[1]),
+        age=_age(info),
+    )
+
+
+def _product(tree: LexborHTMLParser) -> dict[str, object]:
+    for script in tree.css('script[type="application/ld+json"]'):
+        try:
+            data = json.loads(script.text())
+        except json.JSONDecodeError:
+            continue
+        graph = data.get("@graph", [data]) if isinstance(data, dict) else []
+        for entry in graph:
+            if isinstance(entry, dict) and entry.get("@type") == "Product":
+                return entry
+    raise SourceChanged("item page: no product data")
+
+
+def _photos(product: dict[str, object], listing_id: str) -> tuple[str, ...]:
+    images = product.get("image")
+    urls = [images] if isinstance(images, str) else images
+    if not isinstance(urls, list) or not urls:
+        raise SourceChanged("item page: no photos")
+    for url in urls:
+        if not isinstance(url, str) or f"/{listing_id}_" not in urlsplit(url).path:
+            raise SourceChanged("item page: a photo belongs to something else")
+    return tuple(dict.fromkeys(urls))
+
+
+def _sold(availability: str, button: str) -> bool:
+    """Both signs must agree. Only the on-sale pair has been seen on a real page."""
+    in_stock = availability.endswith("/InStock")
+    if in_stock and "購入手続き" in button:
+        return False
+    if not in_stock and "売り切れ" in button:
+        return True
+    raise SourceChanged("item page: cannot tell whether it is sold")
+
+
+def _age(info: LexborNode) -> timedelta | None:
+    for span in info.css('p[color="secondary"] > span'):
+        if found := _AGO.fullmatch(span.text().strip()):
+            return timedelta(**{_AGO_UNITS[found[2]]: int(found[1])})
+    return None  # months ago: too coarse to use
+
+
+def _text(
+    node: LexborNode | LexborHTMLParser, testid: str, page: str, *, may_be_empty: bool = False
+) -> str:
+    found = node.css_first(f'[data-testid="{testid}"]')
+    text = found.text().strip() if found else ""
+    if found is None or not (text or may_be_empty):
+        raise SourceChanged(f"{page}: no {testid}")
+    return text
+
+
+def _yen(text: str, page: str) -> int:
+    found = _PRICE.search(text)
+    if found is None:
+        raise SourceChanged(f"{page}: price not readable")
+    return int(found[1].replace(",", ""))
+
+
+def _values(nodes: Iterable[LexborNode]) -> list[str | None]:
+    return [node.attributes.get("value") for node in nodes]
+
+
+def _visible_text(tree: LexborHTMLParser) -> str:
+    """The page's scripts hold every message it could show, so leave them out."""
+    tree.strip_tags(["script", "style", "noscript", "template"])
+    return tree.body.text() if tree.body else ""

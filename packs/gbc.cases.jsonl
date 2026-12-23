@@ -1,0 +1,47 @@
+{"case_id": "plain-no-box", "title": "ゲームボーイカラー 本体 クリアパープル 動作確認済み", "description": "電池カバーあり。箱なし。", "price_jpy": 4000, "expect": {"model_id": "cgb-001"}, "note": "箱なし is not a skip"}
+{"case_id": "console-only-gbc", "title": "GBC 本体のみ レッド CGB-001", "description": "傷ありますが普通に遊べます。", "price_jpy": 3500, "expect": {"model_id": "cgb-001"}, "note": "本体のみ is a console"}
+{"case_id": "color-only-game", "title": "ゲームボーイカラー専用 パズルソフト カセットのみ", "description": "起動確認済み。", "price_jpy": 800, "expect": {"drop_reason": "skip_word"}, "note": "game"}
+{"case_id": "color-compatible-game", "title": "冒険RPG ゲームボーイ カラー対応 箱説付き", "description": "端子清掃済み。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}, "note": "カラー対応 describes a game"}
+{"case_id": "pocket-colour-field", "title": "ゲームボーイポケット 本体 カラー：シルバー", "description": "MGB-001です。", "price_jpy": 3500, "expect": {"drop_reason": "wrong_model"}, "note": "カラー means colour"}
+{"case_id": "dmg-colour-field", "title": "ゲームボーイ カラー：レッド 本体", "description": "写真の物が全てです。", "price_jpy": 3500, "expect": {"model_id": null}, "note": "colour field, the model stays open"}
+{"case_id": "gba-colour-word", "title": "ゲームボーイアドバンス 本体 カラー バイオレット", "description": "ゲームボーイカラーのソフトも遊べます。", "price_jpy": 4000, "expect": {"drop_reason": "wrong_model"}, "note": "GBA"}
+{"case_id": "gba-plays-color", "title": "ゲームボーイアドバンス 本体 ゲームボーイカラーも遊べます", "description": "動作確認済み。", "price_jpy": 4000, "expect": {"drop_reason": "wrong_model"}, "note": "compatibility claim in the title"}
+{"case_id": "box-only", "title": "ゲームボーイカラー 箱のみ イエロー", "description": "本体は付きません。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "box-flaw", "title": "ゲームボーイカラー 本体 箱付き 箱のみ傷みあり", "description": "本体は美品です。", "price_jpy": 6000, "expect": {"model_id": "cgb-001"}, "note": "のみ limits the damage; 傷 follows"}
+{"case_id": "cover-missing", "title": "ゲームボーイカラー 電池カバーのみ欠品 ブルー 本体", "description": "動作は問題なし。", "price_jpy": 2500, "expect": {"model_id": "cgb-001"}, "note": "のみ limits the missing part"}
+{"case_id": "cover-part", "title": "ゲームボーイカラー 電池カバー クリア 単品", "description": "純正です。", "price_jpy": 900, "expect": {"drop_reason": "skip_word"}, "note": "part"}
+{"case_id": "console-tanpin", "title": "ゲームボーイカラー 本体単品 パープル", "description": "動作良好です。", "price_jpy": 3500, "expect": {"model_id": "cgb-001"}, "note": "単品 can also mean the console alone"}
+{"case_id": "junk", "title": "ゲームボーイカラー 本体 ジャンク", "description": "電源が入りません。", "price_jpy": 1500, "expect": {"model_id": "cgb-001", "junk": true}}
+{"case_id": "untested", "title": "ゲームボーイカラー 本体 パープル", "description": "電池がなく動作未確認です。現状品でお願いします。", "price_jpy": 2000, "expect": {"model_id": "cgb-001", "junk": true}, "note": "junk mark from the description"}
+{"case_id": "not-junk", "title": "ゲームボーイカラー 本体 美品", "description": "ジャンクではありません。動作良好。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "negated"}
+{"case_id": "parts-in-description", "title": "ゲームボーイカラー 本体 レッド", "description": "部品取りにどうぞ。", "price_jpy": 1200, "expect": {"model_id": "cgb-001", "junk": true}}
+{"case_id": "parts-title", "title": "ゲームボーイカラー 部品取り用", "description": "基板腐食あり。", "price_jpy": 900, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "ips-reshell", "title": "ゲームボーイカラー IPS液晶 新品シェル 本体", "description": "バックライト化済み。", "price_jpy": 12000, "expect": {"model_id": "cgb-001", "mod_kinds": ["hardware"]}}
+{"case_id": "ips-kit", "title": "ゲームボーイカラー用 IPS液晶キット バックライト", "description": "本体は付属しません。", "price_jpy": 5000, "expect": {"drop_reason": "skip_word"}, "note": "kit, no console"}
+{"case_id": "not-ips", "title": "ゲームボーイカラー 本体 クリア 未改造", "description": "IPSではありません。外装も純正です。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "negated mods"}
+{"case_id": "mod-base", "title": "ゲームボーイカラー 本体 イエロー", "description": "IPS化のベースにいかがでしょうか。", "price_jpy": 3000, "expect": {"model_id": "cgb-001"}, "note": "suggested mod, not done"}
+{"case_id": "shell-part", "title": "ゲームボーイカラー 交換用シェル クリアブラック", "description": "社外品、ボタン付き。", "price_jpy": 1800, "expect": {"drop_reason": "skip_word"}, "note": "part"}
+{"case_id": "reshell-no-hontai", "title": "ゲームボーイカラー 外装交換済み ライムグリーン", "description": "動作品です。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "mod_kinds": ["hardware"]}, "note": "no 本体, still a console"}
+{"case_id": "with-games", "title": "ゲームボーイカラー 本体 ソフト5本セット", "description": "全て起動しました。", "price_jpy": 7000, "expect": {"model_id": "cgb-001", "bundle": true}}
+{"case_id": "with-color-game", "title": "ゲームボーイカラー 本体 カラー専用ソフト付き", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "bundle": true}, "note": "カラー専用 inside a console bundle"}
+{"case_id": "color-game-set", "title": "ゲームボーイカラー 本体 カラーソフトセット", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "bundle": true}, "note": "カラーソフト inside a console bundle"}
+{"case_id": "no-games-attached", "title": "ゲームボーイカラー 本体 ブルー", "description": "ソフト付属しません。", "price_jpy": 3500, "expect": {"model_id": "cgb-001"}, "note": "negated bundle"}
+{"case_id": "no-games", "title": "ゲームボーイカラー 本体 ソフトなし", "description": "動作確認用ソフトは付属しません。", "price_jpy": 3500, "expect": {"model_id": "cgb-001"}, "note": "not a bundle"}
+{"case_id": "carry-case", "title": "ゲームボーイカラー 本体収納ケース 青", "description": "本体は写真撮影用です。", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}, "note": "本体 names what fits inside"}
+{"case_id": "ac-adapter", "title": "ゲームボーイカラー ACアダプタ MGB-005", "description": "通電確認済み。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}, "note": "accessory"}
+{"case_id": "adapter-included", "title": "ゲームボーイカラー本体 ACアダプタ付き レッド", "description": "動作確認済み。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "accessory is an extra"}
+{"case_id": "full-width", "title": "ＧＢカラー ＣＧＢ－００１ 任天堂", "description": "完動品。", "price_jpy": 4000, "expect": {"model_id": "cgb-001"}, "note": "full-width letters"}
+{"case_id": "link-cable", "title": "CGB-003 通信ケーブル ゲームボーイカラー", "description": "純正品。", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}, "note": "CGB code, not a console"}
+{"case_id": "toysrus", "title": "ゲームボーイカラー トイザらス限定 アイスブルー 本体", "description": "箱説付き、動作良好。", "price_jpy": 9000, "expect": {"model_id": "cgb-001-limited"}, "note": "limited edition"}
+{"case_id": "pokemon-center", "title": "ゲームボーイカラー ポケモンセンター 3周年 本体", "description": "動作確認済み。", "price_jpy": 20000, "expect": {"model_id": "cgb-001-pokemon-center"}, "note": "edition with its own price"}
+{"case_id": "bought-at-pokecen", "title": "ゲームボーイカラー 本体 イエロー", "description": "当時ポケモンセンターで購入しました。", "price_jpy": 4000, "expect": {"model_id": "cgb-001"}, "note": "shop named in the description only"}
+{"case_id": "import-atomic", "title": "ゲームボーイカラー アトミックパープル 海外版 本体", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"model_id": "cgb-001-import"}, "note": "import"}
+{"case_id": "anime-gbc", "title": "GBC アクリルスタンド バンド アニメ", "description": "未開封です。", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}, "note": "GBC of an anime"}
+{"case_id": "mixed-lot", "title": "ゲームボーイ本体 まとめ売り 3台 カラー ポケット", "description": "カラー1台、ポケット2台。全て動作未確認。", "price_jpy": 6000, "expect": {"model_id": null, "junk": true, "bundle": true}, "note": "several consoles, the judge decides"}
+{"case_id": "clone", "title": "ゲームボーイカラー互換機 500ゲーム内蔵", "description": "レトロゲーム機です。", "price_jpy": 4000, "expect": {"drop_reason": "wrong_model"}, "note": "clone"}
+{"case_id": "cover-aftermarket", "title": "ゲームボーイカラー 本体 イエロー", "description": "電池カバーは互換品です。その他は純正。", "price_jpy": 3000, "expect": {"model_id": "cgb-001"}, "note": "互換品 in a description says nothing"}
+{"case_id": "cover-aftermarket-title", "title": "ゲームボーイカラー 本体 電池カバーは互換品", "description": "動作確認済み。", "price_jpy": 3000, "expect": {"model_id": "cgb-001"}, "note": "互換品 about the cover only"}
+{"case_id": "spaced-name", "title": "ゲームボーイ カラー 本体", "description": "写真の物が全てです。", "price_jpy": 3000, "expect": {"model_id": "cgb-001"}, "note": "spaced name; the judge checks the photos"}
+{"case_id": "wonderswan-color", "title": "ワンダースワンカラー 本体", "description": "ゲームボーイカラーではありません。", "price_jpy": 3500, "expect": {"drop_reason": "wrong_model"}, "note": "another console with カラー"}
+{"case_id": "cable-bundle", "title": "ゲームボーイカラー 本体 通信ケーブル付き", "description": "動作確認済み。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "cable is an extra"}
+{"case_id": "open-copy", "title": "ゲームボーイカラー 本体 レプリカ", "description": "海外製です。", "price_jpy": 3000, "expect": {"drop_reason": "fake_word"}, "note": "openly a copy"}

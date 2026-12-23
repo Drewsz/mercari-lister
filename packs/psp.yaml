@@ -1,0 +1,386 @@
+# Sony PSP family. Prices were not checked: search ranges are wide on purpose, and "pricing: own"
+# rests on the assumption that these editions sell for more than the plain unit.
+# Unsourced items are kept out of the signs below (each sign must cite) and, where useful to the
+# judge, stand in seller_wording marked "unverified".
+format: 1
+id: psp
+name: PlayStation Portable (PSP)
+models:
+  - id: psp-1000
+    model_number: PSP-1000
+    name: PSP-1000
+    aliases:
+      - PSPー1000   # long vowel mark or minus sign typed as a hyphen
+      - PSP−1000
+      - PSP本体1000
+      - プレイステーションポータブル1000
+      - PlayStation Portable 1000
+      - 型番1000
+      - 1000番台
+      - 1000型
+      - 初代PSP
+      - PSP初代
+      - PSPJ-10004   # bonus packs
+      - PSPJ-10005
+    sold_keywords: PSP-1000 本体
+    cites: [wiki-ja, sony-acc]
+  - id: psp-2000
+    model_number: PSP-2000
+    name: PSP-2000
+    aliases:
+      - PSPー2000
+      - PSP−2000
+      - PSP本体2000
+      - プレイステーションポータブル2000
+      - PlayStation Portable 2000
+      - 型番2000
+      - 2000番台
+      - 2000型
+      - PSPJ-20000   # deep red, matte bronze and metallic blue packs
+      - PSPJ-20001
+      - PSPJ-20002
+      - PSPJ-20003
+      - PSPJ-20004
+    sold_keywords: PSP-2000 本体
+    cites: [wiki-ja, sony-acc]
+  - id: psp-3000
+    model_number: PSP-3000
+    name: PSP-3000
+    aliases:
+      - PSPー3000
+      - PSP−3000
+      - PSP本体3000
+      - プレイステーションポータブル3000
+      - PlayStation Portable 3000
+      - 型番3000
+      - 3000番台
+      - 3000型
+      - PSPJ-30001   # value packs and special colours
+      - PSPJ-30002
+      - PSPJ-30003
+      - PSPJ-30004
+      - PSPJ-30006
+      - PSPJ-30007
+      - 新米ハンターズパック
+      - PSPJ-30008
+      - PSPJ-30009
+      - PSPJ-30010
+      - PSPJ-30011
+      - PSPJ-30014
+      - PSPJ-30015
+      - PSPJ-30017
+      - PSPJ-30018
+      - PSPJ-30019
+      - PSPJ-30026
+      - PSPJ-30027
+    sold_keywords: PSP-3000 本体
+    cites: [wiki-ja, sony-acc, gw-hunter-pack, press-2011]
+  - id: psp-n1000
+    model_number: PSP-N1000
+    name: PSP go (PSP-N1000)
+    aliases:
+      - PSP go
+      - PSPーN1000
+      - PSP−N1000
+      - N1000
+      - プレイステーションポータブルgo
+      - PlayStation Portable go
+    sold_keywords: PSP go 本体
+    cites: [wiki-ja-go, sony-acc]
+
+  # Limited editions
+  - id: psp-2000-ff7-10th
+    model_number: FINAL FANTASY VII 10th ANNIVERSARY LIMITED
+    name: PSP-2000 Final Fantasy VII 10th Anniversary (Crisis Core)
+    # Not plain クライシスコア: that is also the ordinary game.
+    aliases: [10th ANNIVERSARY LIMITED, FF7 10th, FFVII 10th, クライシスコア同梱版, クライシスコア限定, クライシスコアモデル]
+    variant_of: psp-2000
+    pricing: own
+    cites: [ff7-siliconera]
+  - id: psp-3000-mhp3
+    model_number: PSP-3000MHB
+    name: PSP-3000 Monster Hunter Portable 3rd Hunters Model
+    aliases: [ハンターズモデル, PSPー3000MHB, PSP−3000MHB]
+    variant_of: psp-3000
+    pricing: own
+    cites: [wiki-ja, sony-acc]
+  - id: psp-3000-dissidia
+    model_number: PSPJ-30022
+    name: PSP-3000 Dissidia 012 Chaos & Cosmos Limited
+    aliases: [Chaos & Cosmos, "Chaos&Cosmos", カオス&コスモス, ディシディア同梱版, ディシディアモデル]
+    variant_of: psp-3000
+    pricing: own
+    cites: [gw-dissidia]
+  - id: psp-3000-one-piece
+    model_number: PSPJ-30028
+    name: PSP-3000 One Piece Straw Hat Edition
+    aliases: [麦わらの一味EDITION, 麦わらの一味エディション, ワンピース同梱版, ワンピースモデル]
+    variant_of: psp-3000
+    pricing: own
+    cites: [gw-one-piece]
+  - id: psp-3000-airou
+    model_number: PSP-3000XZL
+    name: PSP-3000 Airou Village Pack (Lilac Purple)
+    aliases: [アイルー村パック, ライラックパープル]
+    variant_of: psp-3000
+    pricing: own
+    cites: [gw-airou]
+  - id: psp-3000-akb
+    model_number: AKB1/48 プレミアムスペシャルモデル
+    name: PSP-3000 AKB1/48 Premium Special Model
+    aliases: [AKB1/48プレミアム, AKBモデル]
+    variant_of: psp-3000
+    pricing: own
+    cites: [yahoo-extracts]
+
+  # Imports: the last digits give the region, 000 is Japan.
+  - id: psp-1000-import
+    model_number: PSP-1001
+    name: PSP-1000 (import)
+    aliases: [PSP-1002, PSP-1003, PSP-1004, PSP-1005, PSP-1006, PSP-1007, PSP-1008, PSP-1009, PSP-1010]
+    variant_of: psp-1000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [wiki-archive]
+  - id: psp-2000-import
+    model_number: PSP-2001
+    name: PSP-2000 (import)
+    aliases: [PSP-2002, PSP-2003, PSP-2004, PSP-2005, PSP-2006, PSP-2007, PSP-2008, PSP-2009, PSP-2010]
+    variant_of: psp-2000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [wiki-archive]
+  - id: psp-3000-import
+    model_number: PSP-3001
+    name: PSP-3000 (import)
+    aliases: [PSP-3002, PSP-3003, PSP-3004, PSP-3005, PSP-3006, PSP-3007, PSP-3008, PSP-3009, PSP-3010]
+    variant_of: psp-3000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [wiki-archive]
+  - id: psp-n1000-import
+    model_number: PSP-N1001
+    name: PSP go (import)
+    aliases: [PSP-N1002, PSP-N1003, PSP-N1004, PSP-N1005, PSP-N1006, PSP-N1007, PSP-N1008, PSP-N1009, PSP-N1010]
+    variant_of: psp-n1000
+    pricing: base
+    flag: Import, not the Japanese model
+    cites: [wiki-archive]
+
+searches:
+  - {keywords: PSP 本体, price_min_jpy: 1000, price_max_jpy: 60000}
+  - {keywords: PSP-3000, price_min_jpy: 1000, price_max_jpy: 60000}
+
+other_names:
+  - PS Vita
+  - PlayStation Vita
+  - プレイステーションヴィータ
+  - ヴィータ
+  - PCH-1000
+  - PCH-1100
+  - PCH-2000
+  - PlayStation Portal
+  - プレイステーションポータル
+  - PSP-E1000   # PSP Street, sold only in Europe
+  - PSP-E1003
+  - PSP-E1004
+  - PSP Street
+
+words:
+  skip:
+    - 空箱
+    - 本体なし
+    - 本体無し
+    - 分解パーツ
+    - バッテリーのみ
+    - 充電器のみ
+    - アダプターのみ
+    - ケーブルのみ
+    - カバーのみ
+    - クレードルのみ
+    - ポーチのみ
+    - メモリースティックのみ
+    - UMDのみ
+    - シェルのみ
+    - 外装のみ
+    - 液晶のみ
+    - 基板のみ
+    - パーツのみ
+    - 部品のみ
+    - 1000用   # "for the PSP-1000": accessories; also catches PSP-2000/3000用
+    - 2000用
+    - 3000用
+    - N1000用
+  skip_anywhere:
+    - 本体は付属しません
+    - 本体は付属していません
+    - 本体は含まれません
+    - 本体は付きません
+    - 本体はありません
+    - 本体は入っていません
+  fake:
+    - PSP風
+    - PSP型ゲーム機
+    - PSP型携帯
+  junk:
+    - 動作確認しておりません
+    - 動作確認していません
+    - 動作確認できません
+    - 動作確認できていません
+    - 通電未確認
+    - 通電確認のみ
+    - 通電のみ
+    - 未確認品
+    - 故障品
+    - 不動品
+  mods_hardware:
+    - 外装を交換
+    - 外装新品
+    - 外装のみ交換
+    - シェルのみ交換
+    - 互換シェル
+    - 社外シェル
+    - クリアシェル
+    - シェル換装
+    - ハウジング交換
+    - 液晶換装
+    - Type-C化
+    - USB-C化
+  mods_firmware:
+    - CFW
+    - LCFW
+    - カスタムファームウェア
+    - PRO-C
+    - ARK-4
+    - 改造   # on a PSP this mostly means custom firmware (unverified)
+  bundle:
+    - ソフト付
+    - ソフト同梱
+    - 同梱版
+    - 本セット
+    - 台セット
+  exceptions:
+    - ダウンロードソフトのみ
+    - ダウンロード版ソフトのみ
+    - DLソフトのみ
+    - バッテリーは互換品
+    - バッテリーが互換品
+    - 充電器は互換品
+    - 充電器が互換品
+    - バッテリーのみ新品
+    - バッテリーのみ交換
+    - バッテリーのみ社外
+    - 液晶のみ交換
+    - 外装のみ交   # cut short: cancels the skip word 外装のみ, keeps the mod word 外装のみ交換
+    - シェルのみ交
+    - 充電器本体は付属しません
+    - メモリースティック本体は付属しません
+    - 故障品ではありません
+    - 未改造
+    - 改造なし
+    - 改造はしていません
+    - 改造していません
+    - 改造品ではありません
+    - 改造などはしていません
+    - CFW未導入
+    - CFWなし
+    - CFWは入っていません
+    - CFW導入していません
+    - CFWは導入していません
+    - 外装交換していません
+    - 外装交換はしていません
+    - 外装交換なし
+    - ソフト付属しません
+    - ソフト付きません
+    - まとめて発送
+    - まとめて梱包
+    - まとめ割
+    # A list of fitting models, or a price, does not name the unit on sale.
+    - PSP-1000/2000/3000
+    - PSP1000/2000/3000
+    - PSP-1000・2000・3000
+    - PSP-2000/3000
+    - PSP2000/3000
+    - PSP-2000・3000
+    - PSP 1000円
+    - PSP 2000円
+    - PSP 3000円
+    - PSP本体 1000円
+    - PSP本体 2000円
+    - PSP本体 3000円
+    - PSP 本体 1000円
+    - PSP 本体 2000円
+    - PSP 本体 3000円
+
+seller_wording:
+  - {phrase: 本体のみ, meaning: "console alone, usually no charger; check that the battery and its cover are there"}
+  - {phrase: バッテリーなし / 電池パック無, meaning: battery missing; a missing part but not junk if it was tested}
+  - {phrase: バッテリー膨張, meaning: battery pack swollen; console itself may be fine if the body is not bent}
+  - {phrase: 初期化済み, meaning: factory reset; a good sign}
+  - {phrase: 通電確認済み, meaning: only powers on; games and UMD drive not tested}
+  - {phrase: 動作確認済み ※ジャンク扱い, meaning: tested but sold without returns}
+  - {phrase: 走査線 / 横縞, meaning: "thin moving lines in high-contrast scenes are normal on a PSP-3000 (Sony: a trait of the LCD); fixed or coloured lines, or lines on a 1000 or 2000, are a fault"}
+  - {phrase: CFW導入済み, meaning: "custom firmware; modded, never counterfeit and never a reshell"}
+  - {phrase: バッテリーは互換品, meaning: third-party battery; common and not a sign of a fake console}
+  - {phrase: ダウンロードソフトのみ, meaning: "normal for PSP go, which has no UMD drive"}
+  - {phrase: 薄型 / 新型, meaning: "slim or new type: a 2000 or 3000, ambiguous (unverified wording)"}
+  - {phrase: ドット抜け, meaning: dead pixel (unverified wording)}
+  - {phrase: 液晶ヤケ, meaning: yellowed or burnt screen (unverified wording)}
+  - {phrase: スライド不良 / ガタつき, meaning: loose or stuck slide on a PSP go (unverified wording)}
+
+faults:
+  - {sign: "swollen battery (膨張, 膨らみ): battery cover domed or lifted, pack far thicker than normal. The 1800 and 2200 mAh packs (PSP-1000, Hunters Model, big battery covers) bulge by design", where: both, severity: minor, cites: [gw-battery, dualshockers]}
+  - {sign: "body bent or cover stuck because of a swollen battery", where: both, severity: major, cites: [gw-battery]}
+  - {sign: "UMD not read (UMD読み込み不良, 読み込まない): broken trigger or dirty or worn laser", where: both, severity: major, cites: [ifixit]}
+  - {sign: "UMD lid loose or detached", where: photo, severity: major, cites: [ifixit-lid]}
+  - {sign: "analog stick loose, unresponsive or moving on its own (スティック不良, 勝手に動く)", where: both, severity: major, cites: [ifixit]}
+  - {sign: "buttons, D-pad or L/R triggers sticky or dead", where: text, severity: major, cites: [ifixit]}
+  - {sign: "stiff square button on a PSP-1000, a known early defect", where: text, severity: minor, cites: [wiki-ja]}
+  - {sign: "does not power on or does not charge (電源が入らない, 充電できない)", where: both, severity: major, cites: [ifixit]}
+  - {sign: "sudden power-off, known on some PSP-3000 boards", where: text, severity: major, cites: [wiki-ja]}
+  - {sign: "screen blank, white, distorted or cracked, or with fixed lines", where: both, severity: major, cites: [ifixit]}
+
+# No source on counterfeit PSP consoles was found, so nothing is claimed here.
+fake_signs: []
+
+reshell_signs:
+  - {sign: "gaps between the shell halves or misaligned screw holes", where: photo, cites: [shell-blog]}
+  - {sign: "buttons that sit loosely; brittle or discoloured plastic", where: photo, cites: [shell-blog]}
+  - {sign: "warranty seal in the battery bay torn or missing: the unit was opened, which alone does not prove a reshell", where: photo, cites: [ifixit-seal]}
+  - {sign: "clear shell, or a colour not sold for that model. Official two-tone units (black/red, white/blue, red/black, sky/marine blue) are genuine", where: photo, cites: [wiki-ja]}
+  - {sign: "IPS screen fitted (PSP-3000 kit needs no shell cutting, so only text or a very bright picture shows it)", where: both, cites: [gdm-ips]}
+
+complete:
+  required:
+    - console
+    - battery (built in on PSP go)
+    - battery cover (not on PSP go)
+  optional:
+    - AC adapter or charging cable (PSP go needs its own cable)
+    - box
+    - manual
+    - Memory Stick (Duo, or M2 on PSP go)
+    - pouch
+    - strap
+    - cloth
+    - earphones
+
+sources:
+  - {id: wiki-ja, url: "https://ja.wikipedia.org/wiki/PlayStation_Portable", note: "models, dates, colours, pack numbers, contents, known defects"}
+  - {id: wiki-ja-go, url: "https://ja.wikipedia.org/wiki/PlayStation_Portable_go", note: "PSP go number, date, colours, storage, battery, cable"}
+  - {id: wiki-archive, url: "https://s3.amazonaws.com/cdn.alphazone4.com/HSMagazine/en.wikipedia.org/wiki/PlayStation_Portable.html", note: "archived copy; region digits 000 to 010. That every combination exists is unverified"}
+  - {id: sony-acc, url: "https://www.playstation.com/ja-jp/support/hardware/accessories-psp-compatibility/", note: "accessory numbers and which model they fit, incl. PSP-3000MHB"}
+  - {id: press-2011, url: "https://techcrunch.com/wp-content/uploads/2011/01/110106b.pdf", note: "PSPJ-30019 for Girls pack; seen as a search extract only"}
+  - {id: gw-hunter-pack, url: "https://game.watch.impress.co.jp/docs/news/296046.html", note: "PSPJ-30006 and 30007"}
+  - {id: gw-airou, url: "https://game.watch.impress.co.jp/docs/news/371373.html", note: "PSP-3000XZL, lilac purple"}
+  - {id: gw-dissidia, url: "https://game.watch.impress.co.jp/docs/news/418233.html", note: "PSPJ-30022 and its design"}
+  - {id: gw-one-piece, url: "https://game.watch.impress.co.jp/docs/news/564814.html", note: "PSPJ-30028 and its design"}
+  - {id: ff7-siliconera, url: "https://www.siliconera.com/2007/07/17/the-crisis-core-final-fantasy-vii-slim-psp/", note: "2007 limited silver PSP-2000; seen as a search extract only, model number unverified"}
+  - {id: yahoo-extracts, url: "https://auctions.yahoo.co.jp/jp/auction/d1237315282", note: "AKB1/48 model title; seen as a search extract only"}
+  - {id: gw-battery, url: "https://game.watch.impress.co.jp/docs/kikaku/1240535.html", note: "swollen PSP-2000 battery, domed cover"}
+  - {id: dualshockers, url: "https://www.dualshockers.com/psp-batteries-swelling-in-japan/", note: "mostly 1200 mAh packs; larger packs reportedly bulge by design"}
+  - {id: ifixit, url: "https://www.ifixit.com/Wiki/PSP_3000_Troubleshooting", note: "PSP-3000 faults and causes; applied to the other models by inference"}
+  - {id: ifixit-lid, url: "https://jp.ifixit.com/Guide/PSP-1000のUMDバックパネルの修理/1786", note: "PSP-1000 UMD back panel; seen as a search extract only"}
+  - {id: ifixit-seal, url: "https://ts.ifixit.com/Guide/translate/1478/8339/jp", note: "warranty seal in the battery bay; seen as a search extract only"}
+  - {id: shell-blog, url: "https://ps2bios.gitlab.io/blog/best-replacement-psp-1000-shell", note: "weak source: a content blog, about the PSP-1000 only"}
+  - {id: gdm-ips, url: "https://www.gdm.or.jp/crew/2026/0417/631148", note: "IPS kit for the PSP-3000"}

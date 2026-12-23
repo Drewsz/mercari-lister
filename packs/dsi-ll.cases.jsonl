@@ -1,0 +1,42 @@
+{"case_id": "plain-good", "title": "ニンテンドーDSi LL 本体 ダークブラウン 動作確認済み", "description": "タッチペン、充電器付き。目立つ傷なし", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
+{"case_id": "joined-complete", "title": "【美品】DSiLL ワインレッド 箱説付き 完品", "description": "全て揃っています", "price_jpy": 12000, "expect": {"model_id": "utl-001"}}
+{"case_id": "full-width", "title": "ＤＳｉ　ＬＬ　ナチュラルホワイト　本体のみ", "description": "充電器なし。3DSの充電器で動作確認しました", "price_jpy": 5500, "expect": {"model_id": "utl-001"}, "note": "本体のみ is console only"}
+{"case_id": "yellow-no-box", "title": "DSi LL イエロー 箱なし 説明書なし", "description": "本体、充電器、ペンのみです", "price_jpy": 6500, "expect": {"model_id": "utl-001"}}
+{"case_id": "only-box-missing", "title": "DSi LL ブルー 箱のみ欠品 ほぼ完品", "description": "外箱以外は全てあります", "price_jpy": 9000, "expect": {"model_id": "utl-001"}}
+{"case_id": "only-stylus-missing", "title": "任天堂 DSiLL グリーン タッチペンのみなし", "description": "動作問題なし", "price_jpy": 6000, "expect": {"model_id": "utl-001"}}
+{"case_id": "console-and-charger-only", "title": "DSi LL 本体と充電器のみ ワインレッド", "description": "動作します", "price_jpy": 6000, "expect": {"model_id": "utl-001"}, "note": "'console and charger only' is a console"}
+{"case_id": "box-only", "title": "ニンテンドー DSi LL 箱のみ ワインレッド", "description": "本体は入っていません", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "empty-box", "title": "DSi LL 空箱 説明書 セット", "description": "箱と説明書だけの出品です", "price_jpy": 1000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "case-for-ll", "title": "DSi LL用 ハードケース ブラック 新品", "description": "DSi LL本体は付属しません", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "with-case-for-ll", "title": "DSi LL 本体 ブルー DSi LL用ケース付き", "description": "動作確認済み", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
+{"case_id": "charger-for-many", "title": "充電器 3DS DSi LL DSi 対応 WAP-002 純正", "description": "動作確認済み", "price_jpy": 900, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "console-games-untested", "title": "DSi LL 本体 充電器 ケース ソフト3本セット", "description": "本体は動作確認済み。カセットは動作未確認です", "price_jpy": 8000, "expect": {"model_id": "utl-001", "bundle": true}, "note": "only the games are untested"}
+{"case_id": "film", "title": "DSiLL 液晶保護フィルム 上下 2枚入り", "description": "貼るだけ", "price_jpy": 600, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "film-applied", "title": "DSi LL 本体 保護フィルム貼付済み ダークブラウン", "description": "購入時から貼っています", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
+{"case_id": "small-dsi", "title": "ニンテンドーDSi 本体 ブラック TWL-001 美品", "description": "充電器付き", "price_jpy": 6000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "three-ds-ll", "title": "ニンテンドー3DS LL レッド×ブラック 本体", "description": "SPR-001 タッチペン付き", "price_jpy": 12000, "expect": {"drop_reason": "wrong_model"}, "note": "holds the letters DS LL"}
+{"case_id": "new-3ds-ll-ips", "title": "New 3DS LL 上下IPS 本体", "description": "DSi LLのソフトも遊べます", "price_jpy": 30000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "ds-lite", "title": "DS Lite 本体 クリスタルホワイト", "description": "DSi LLも出品中です", "price_jpy": 5000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "dsi-and-3ds-ll", "title": "DSi 3DS LL 2台まとめ売り", "description": "DSiは黒、3DS LLは白です", "price_jpy": 15000, "expect": {"drop_reason": "wrong_model"}, "note": "both words, no DSi LL"}
+{"case_id": "ll-and-3ds-ll", "title": "DSi LL 3DS LL 本体 2台セット", "description": "どちらも動作します", "price_jpy": 18000, "expect": {"model_id": "utl-001", "bundle": true}, "note": "only one of the two is ours, so the model is known"}
+{"case_id": "junk-parts-in-text", "title": "DSi LL 本体 ジャンク 電源入りません", "description": "部品取りや修理できる方に", "price_jpy": 2000, "expect": {"model_id": "utl-001", "junk": true}}
+{"case_id": "parts-only-in-text", "title": "DSi LL 本体 ワインレッド", "description": "部品取りにどうぞ", "price_jpy": 2000, "expect": {"model_id": "utl-001", "junk": true}, "note": "部品取り in a description only marks junk"}
+{"case_id": "parts-board", "title": "DSi LL 部品取り用 基板のみ", "description": "液晶なし", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "not-junk", "title": "DSiLL ダークブラウン 本体 ジャンクではありません", "description": "問題なく使えます", "price_jpy": 6500, "expect": {"model_id": "utl-001"}}
+{"case_id": "untested", "title": "DSi LL 本体 動作未確認 充電器がないため", "description": "現状品です", "price_jpy": 3000, "expect": {"model_id": "utl-001", "junk": true}}
+{"case_id": "reshell", "title": "DSi LL 本体 外装交換済み クリアブルー", "description": "社外シェルです。中身は純正", "price_jpy": 8000, "expect": {"model_id": "utl-001", "mod_kinds": ["hardware"]}}
+{"case_id": "cfw", "title": "DSi LL 本体 Unlaunch導入済み 32GB SD付き", "description": "CFW入りです", "price_jpy": 9000, "expect": {"model_id": "utl-001", "mod_kinds": ["firmware"]}}
+{"case_id": "not-modded", "title": "DSi LL 未改造 本体 ワインレッド", "description": "CFWなど導入していません", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
+{"case_id": "mario-25", "title": "DSi LL スーパーマリオ25周年仕様 本体", "description": "箱に傷みあり", "price_jpy": 15000, "expect": {"model_id": "utl-001-mario25"}, "note": "the game character is not a bundled game"}
+{"case_id": "mario-25-official-name", "title": "ニンテンドーDSi LL（スーパーマリオ25周年仕様）", "description": "動作品", "price_jpy": 15000, "expect": {"model_id": "utl-001-mario25"}}
+{"case_id": "mario-25-small-dsi", "title": "ニンテンドーDSi スーパーマリオ25周年仕様 本体", "description": "レッド", "price_jpy": 12000, "expect": {"drop_reason": "wrong_model"}, "note": "the small DSi has this edition too"}
+{"case_id": "love-plus-ds-ll", "title": "ラブプラス+ ネネデラックス DS LL 同梱版", "description": "型番UTL-001 ソフト付き", "price_jpy": 30000, "expect": {"model_id": "utl-001-loveplus", "bundle": true}}
+{"case_id": "love-plus-stand", "title": "ラブプラス+ プレイスタンド DSi LL ネネ", "description": "スタンドのみ、本体は付きません", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "import-far-apart", "title": "Nintendo DSi XL UTL-001 ブロンズ 海外版", "description": "北米版です。日本語表示はありません", "price_jpy": 8000, "expect": {"model_id": "utl-001"}, "note": "the filter only sees a base unit here; the judge can name the import"}
+{"case_id": "import-named", "title": "北米版 DSi XL 本体 バーガンディ", "description": "動作します", "price_jpy": 8000, "expect": {"model_id": "utl-001-import"}}
+{"case_id": "yellowed-touch-drift", "title": "DSi LL 本体 液晶黄ばみあり タッチズレあり 動作品", "description": "両方とも写真をご確認ください", "price_jpy": 3500, "expect": {"model_id": "utl-001"}, "note": "damage is for the judge, not junk"}
+{"case_id": "loose-ds-ll", "title": "ニンテンドーDS LL 本体 美品", "description": "充電器付き", "price_jpy": 7000, "expect": {"model_id": "utl-001"}, "note": "loose name; no other DS is called LL without a 2 or 3"}
+{"case_id": "ds-game", "title": "DSソフト テトリスDS カセット", "description": "DSi LLで動作確認しました", "price_jpy": 1500, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "dsi-game-with-console", "title": "DSi LL 本体 DSi対応ソフト付き", "description": "動作品", "price_jpy": 8000, "expect": {"model_id": "utl-001", "bundle": true}}
+{"case_id": "with-compatible-case", "title": "DSi LL 本体 DSi LL対応ケース付き", "description": "ジャンク扱いではありません", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
+{"case_id": "openly-copy", "title": "DSi LL 本体 コピー品", "description": "海外製です", "price_jpy": 3000, "expect": {"drop_reason": "fake_word"}}

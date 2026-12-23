@@ -1,0 +1,57 @@
+{"case_id": "plain-silver", "title": "ゲームボーイミクロ 本体 シルバー 動作確認済み", "description": "充電器付きです。目立つ傷はありません。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "famicom-complete", "title": "ゲームボーイミクロ ファミコンバージョン 完品", "description": "箱、説明書、ACアダプタ、ポーチ揃っています。", "price_jpy": 30000, "expect": {"model_id": "oxy-001-famicom"}}
+{"case_id": "no-box", "title": "GAMEBOY micro OXY-001 ブラック 箱なし", "description": "動作問題なし。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "箱なし is not 箱のみ"}
+{"case_id": "box-only", "title": "ゲームボーイミクロ 箱のみ ファミコンカラー", "description": "本体は付属しません。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "plate-only", "title": "ゲームボーイミクロ フェイスプレート ファミコンIIコン 未使用", "description": "クラブニンテンドーの景品です。プレートのみの出品です。", "price_jpy": 9000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "plate-only-description", "title": "クラブニンテンドー ファミコンIIコン フェイスプレート GBミクロ", "description": "フェイスプレートのみの出品です。", "price_jpy": 9000, "expect": {"drop_reason": "skip_word"}, "note": "only the description says so"}
+{"case_id": "console-with-plate", "title": "ゲームボーイミクロ 本体 IIコンフェイスプレート付き", "description": "本体はシルバー、動作確認済みです。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "plate-included-adjacent", "title": "ゲームボーイミクロ フェイスプレート付き ブルー", "description": "本体と替えプレートです。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "charger-only", "title": "ゲームボーイミクロ専用 ACアダプタ OXY-002", "description": "純正品です。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "charger-included", "title": "ゲームボーイミクロ パープル 専用ACアダプタ・ポーチ付き", "description": "ソフトを起動して確認しました。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "official-charger-included", "title": "シルバー 本体 ゲームボーイミクロ専用ACアダプタ付き", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "official accessory name in a console listing"}
+{"case_id": "console-only", "title": "ゲームボーイミクロ 本体のみ ブルー", "description": "充電器はありません。友人に借りて動作確認しました。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "untested-no-charger", "title": "ゲームボーイミクロ ブラック 充電器なし 動作未確認", "description": "充電器がないため確認できません。", "price_jpy": 8000, "expect": {"model_id": "oxy-001", "junk": true}}
+{"case_id": "untested-description", "title": "ゲームボーイミクロ パープル 本体", "description": "充電器がないため動作確認できていません。", "price_jpy": 8000, "expect": {"model_id": "oxy-001", "junk": true}}
+{"case_id": "junk-parts-suggestion", "title": "【ジャンク】ゲームボーイミクロ シルバー 電源入らず", "description": "部品取りにもどうぞ。", "price_jpy": 6000, "expect": {"model_id": "oxy-001", "junk": true}}
+{"case_id": "parts-board", "title": "ゲームボーイミクロ 部品取り用 基板", "description": "動きません。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "reshell-gold", "title": "ゲームボーイミクロ 外装交換済み ゴールド 美品", "description": "中身は純正、外装は社外品です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}, "note": "a reshell is not a fake"}
+{"case_id": "shell-kit", "title": "ゲームボーイミクロ 交換用シェル ブラック 工具付き", "description": "組み立てはご自身でお願いします。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "shell-only-replaced", "title": "ゲームボーイミクロ 外装のみ交換済み", "description": "基板は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}, "note": "のみ here says what was replaced"}
+{"case_id": "no-reshell", "title": "ゲームボーイミクロ ブラック 本体", "description": "外装交換はしていません。純正のままです。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "usb-c", "title": "ゲームボーイミクロ USB-C化 動作品", "description": "充電端子を改造しています。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}}
+{"case_id": "battery-replaced", "title": "ゲームボーイミクロ バッテリー新品交換済み", "description": "互換バッテリーに交換しました。動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "repair, not a mod"}
+{"case_id": "battery-only-replaced", "title": "ゲームボーイミクロ バッテリーのみ交換 シルバー", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "compatible-charger", "title": "ゲームボーイミクロ シルバー 動作品", "description": "充電器は互換品です。本体は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "compatible-charger-title", "title": "ゲームボーイミクロ 本体 充電器は互換品", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "mother3-box", "title": "MOTHER3 デラックスボックス ゲームボーイミクロ同梱", "description": "全て揃っています。バッヂ未開封。", "price_jpy": 70000, "expect": {"model_id": "oxy-001-mother3-box"}}
+{"case_id": "mother3-console", "title": "ゲームボーイミクロ MOTHER3仕様 本体", "description": "箱はありません。", "price_jpy": 25000, "expect": {"model_id": "oxy-001-mother3"}, "note": "the console alone must not be priced as the box"}
+{"case_id": "mother3-game-with-plain", "title": "ゲームボーイミクロ シルバー MOTHER3 ソフト付き", "description": "動作確認済み。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "bundle": true}, "note": "a game title does not make it the edition"}
+{"case_id": "mother3-game", "title": "MOTHER3 ソフトのみ デラックスボックス版", "description": "ゲームボーイミクロ本体は付きません。", "price_jpy": 8000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "mother3-empty-box", "title": "マザー3 デラックスボックス 空箱 ミクロ", "description": "箱と内箱です。", "price_jpy": 9000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "pokemon", "title": "ゲームボーイミクロ ポケモンバージョン ポケモンセンター限定", "description": "本体、充電器のみ。動作確認済み。", "price_jpy": 40000, "expect": {"model_id": "oxy-001-pokemon"}}
+{"case_id": "ff4", "title": "ファイナルファンタジーⅣ アドバンス ゲームボーイミクロ同梱版", "description": "天野喜孝さんのデザインです。", "price_jpy": 35000, "expect": {"model_id": "oxy-001-ff4"}, "note": "roman numeral as one character"}
+{"case_id": "body-and-charger-only", "title": "ゲームボーイミクロ 本体と充電器のみ", "description": "箱はありません。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "充電器のみ inside a console listing"}
+{"case_id": "charger-only-missing", "title": "ゲームボーイミクロ シルバー 充電器のみ欠品", "description": "他は揃っています。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "play-yan", "title": "プレイやん micro ゲームボーイミクロ", "description": "SDカードは付属しません。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "full-width", "title": "ＧＡＭＥＢＯＹ　ｍｉｃｒｏ　ＯＸＹ－００１　本体", "description": "動作します。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "half-width-kana", "title": "ｹﾞｰﾑﾎﾞｰｲﾐｸﾛ 本体 ﾌﾞﾗｯｸ", "description": "動作します。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "misspelt", "title": "ゲームボーイマイクロ 本体 赤", "description": "ファミコンの柄です。動きます。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "the title decides, so the edition stays with the judge"}
+{"case_id": "gba-micro", "title": "GBA ミクロ 本体 シルバー", "description": "動作します。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "GBA alone would be another console"}
+{"case_id": "sp-not-micro", "title": "ゲームボーイアドバンスSP 本体 ※ゲームボーイミクロではありません", "description": "動作確認済み。", "price_jpy": 12000, "expect": {"drop_reason": "wrong_model"}}
+{"case_id": "games-only", "title": "GBAソフト まとめ ゲームボーイミクロ対応", "description": "アドバンス、SP、ミクロで遊べます。本体なし。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "bundle", "title": "ゲームボーイミクロ 本体 ソフト3本 まとめ売り", "description": "動作確認済み。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "bundle": true}}
+{"case_id": "plate-missing", "title": "ゲームボーイミクロ 本体 フェイスプレートなし", "description": "動作はします。プレートを紛失しました。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "a missing part has no mark in the filter; the judge must see it"}
+{"case_id": "famicom-plate-on-silver", "title": "ゲームボーイミクロ シルバー本体 ファミコンカラーのフェイスプレート", "description": "プレートを社外品に交換しています。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "price as silver, not as the Famicom version"}
+{"case_id": "replica-plate", "title": "ゲームボーイミクロ 本体 ブラック", "description": "プレートはレプリカですが本体は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "only the plate is a copy"}
+{"case_id": "replica", "title": "ゲームボーイミクロ レプリカ 本体", "price_jpy": 5000, "expect": {"drop_reason": "fake_word"}}
+{"case_id": "fakes-warning", "title": "ゲームボーイミクロ 本体 純正", "description": "最近は偽物が多いですが、こちらは純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "not-junk", "title": "ゲームボーイミクロ ブルー ジャンクではありません 本体に傷なし", "description": "箱説なし。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "本体に傷なし is not 本体なし"}
+{"case_id": "gb-games-do-not-run", "title": "ゲームボーイミクロ 本体 動作品", "description": "ゲームボーイ用のソフトは起動しません。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "normal for a Micro, not a fault"}
+{"case_id": "import-pink", "title": "ゲームボーイミクロ ピンク 本体", "description": "海外で購入しました。", "price_jpy": 15000, "expect": {"model_id": "oxy-001-import"}}
+{"case_id": "sold", "title": "ゲームボーイミクロ 本体 シルバー", "price_jpy": 15000, "status": "sold", "expect": {"drop_reason": "not_on_sale"}}
+{"case_id": "too-cheap", "title": "ゲームボーイミクロ 本体 シルバー", "price_jpy": 500, "expect": {"drop_reason": "price_range"}}
+{"case_id": "charger-number-in-title", "title": "ゲームボーイミクロ 本体 専用充電器 OXY-002 ポーチ", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "a complete set may list accessory numbers"}
+{"case_id": "two-plates", "title": "ゲームボーイミクロ フェイスプレート 2枚 本体", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "mother3-box-no-console", "title": "MOTHER3 デラックスボックス ミクロなし", "description": "ソフトとバッヂです。", "price_jpy": 15000, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "no-aftermarket-shell", "title": "ゲームボーイミクロ 本体 ブラック", "description": "社外シェルではありません。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
+{"case_id": "sp-with-stuffed-keyword", "title": "ゲームボーイアドバンスSP 本体 ゲームボーイミクロ", "description": "動作します。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "known limit: the title names both, so an SP gets through as a Micro; the judge must reject it"}

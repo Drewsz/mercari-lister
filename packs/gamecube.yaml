@@ -1,0 +1,139 @@
+format: 1
+id: gamecube
+name: Nintendo GameCube
+models:
+  - id: dol-001
+    model_number: DOL-001
+    name: GameCube DOL-001 (digital AV port)
+    aliases: [前期型, 初期型, デジタル端子付き, デジタル端子あり, デジタル出力端子付き, デジタルAV出力端子付き, デジタルAV端子付き]
+    sold_keywords: ゲームキューブ 本体 DOL-001
+    cites: [jawiki, nintendo-spec]
+  - id: dol-101
+    model_number: DOL-101
+    name: GameCube DOL-101 (no digital AV port)
+    # Starlight Gold is a DOL-101 and was not worth more than a plain pack in the price list we read.
+    aliases: [後期型, デジタル端子なし, デジタル端子無し, デジタル端子はありません, デジタル端子ありません, デジタルAV出力端子なし, デジタルAV端子なし, スターライトゴールド]
+    sold_keywords: ゲームキューブ 本体 DOL-101
+    cites: [jawiki, nintendo-spec, oikura]
+  - id: dol-001-import
+    model_number: DOL-001(USA)
+    name: GameCube DOL-001, import
+    aliases: [DOL-001 USA, DOL-001(EUR), DOL-001 EUR, 北米版, 海外版]
+    variant_of: dol-001
+    pricing: base
+    flag: Import unit; does not run Japanese games unless its region was changed
+    check_yourself: true
+    cites: [jawiki, consolemods]
+  - id: dol-101-import
+    model_number: DOL-101(USA)
+    name: GameCube DOL-101, import
+    aliases: [DOL-101 USA, DOL-101(EUR), DOL-101 EUR]
+    variant_of: dol-101
+    pricing: base
+    flag: Import unit; does not run Japanese games unless its region was changed
+    check_yourself: true
+    cites: [jawiki, consolemods]
+  - id: dol-001-char
+    model_number: DOL-S-ZPZRL
+    name: GameCube Char's custom box
+    aliases: [シャア専用]
+    variant_of: dol-001
+    pricing: own
+    cites: [jawiki, oikura]
+  - id: dol-001-symphonic-green
+    model_number: シンフォニックグリーン   # no model number of its own found
+    name: GameCube Symphonic Green (Tales of Symphonia)
+    variant_of: dol-001
+    pricing: own
+    cites: [jawiki, oikura]
+  - id: dol-001-tigers
+    model_number: 阪神タイガース   # no model number of its own found
+    name: GameCube Hanshin Tigers 2003
+    aliases: [タイガースモデル, タイガース優勝記念]
+    variant_of: dol-001
+    pricing: own
+    cites: [jawiki, oikura]
+  - id: dol-001-crystal-white
+    model_number: クリスタルホワイト   # no model number of its own found
+    name: GameCube Crystal White (prize, never sold)
+    variant_of: dol-001
+    pricing: own
+    cites: [jawiki]
+  - id: dol-001-twin-snakes
+    model_number: ツインスネークプレミアムパッケージ   # no model number of its own found
+    name: GameCube Metal Gear Solid Twin Snakes Premium Package
+    aliases: [ツインスネークス プレミアムパッケージ]
+    variant_of: dol-001   # base model unverified
+    pricing: own
+    cites: [oikura]
+  - id: sl-gc10
+    model_number: SL-GC10
+    name: Panasonic Q
+    aliases: [SL-CG10, Panasonic Q, パナソニック Q, DVD/ゲームプレーヤー, DVD/GAMEプレーヤー, DVD/GAME Player]
+    variant_of: dol-001   # the schema needs a base; `own` keeps the prices apart
+    pricing: own
+    flag: Panasonic Q, a different machine (GameCube plus DVD player); it uses a power cord, not the GameCube AC adapter, and has its own remote
+    check_yourself: true
+    cites: [jawiki, q-manual, oikura]
+searches:
+  - {keywords: ゲームキューブ 本体, price_min_jpy: 1000, price_max_jpy: 60000}   # range is a wide guess
+# ゲームキューブ itself is not a model name here, so bare "Wii" would drop consoles sold with Wii items.
+other_names: [Wii本体, SH-GB10, Panasonic Q用, パナソニック Q用]
+words:
+  skip: [空箱, 外箱のみ, ゲームボーイプレーヤーのみ, ゲームボーイプレイヤーのみ, メモリーカードのみ]
+  skip_anywhere: [本体なし, 本体無し, 本体は付属しません, 本体は付属していません, 本体は付きません, 本体は含まれません, 本体は含みません, 本体は別売]
+  junk: [読み込み不良, 読込不良, 読み込み不可, 読込不可, 読み込みません, 読み込まない, 読み込みできません, ディスクが回らない, ディスクが回りません, 電源が入りません, 起動しません, 通電のみ, 通電確認のみ]
+  mods_hardware: [GCLoader, GC Loader, GCローダー, CubeODE, ODE, FlippyDrive, PicoBoot, PicoLoader, XenoGC, Qoob, 改造済, 改造品, ドライブレス, リージョンフリー, 全塗装]
+  mods_firmware: [Swiss, SDカード起動]
+  bundle: [ソフト付, ソフトセット, ゲームボーイプレーヤー付, ゲームボーイプレイヤー付, エンジョイプラスパック]
+  exceptions:
+    - 欠品は箱のみ
+    - 不足は箱のみ
+    - ないのは箱のみ
+    - 欠品は説明書のみ
+    - 本体とメモリーカードのみ
+    - 空箱ではありません
+    - Wii本体は付属しません
+    - GBA本体は付属しません
+    - アドバンス本体は付属しません
+    - 読み込み不良なし
+    - 読み込み不良はありません
+    - 読み込み不良もありません
+    - 未改造品
+    - ソフト付属なし
+    - ソフト付属しません
+    - 北米版ソフト
+    - 海外版ソフト
+    - 海外版ではありません
+seller_wording:
+  - {phrase: 通電確認のみ, meaning: only the power light was checked; says nothing about reading discs}
+  - {phrase: 読み込み不良, meaning: does not read discs reliably}
+  - {phrase: 本体のみ, meaning: console without controller or AC adapter}
+  - {phrase: 箱説付, meaning: with box and manual}
+  - {phrase: 完品, meaning: everything from the retail box is there}
+  - {phrase: 動作品, meaning: working}
+  - {phrase: デジタル端子, meaning: digital AV port; present means DOL-001}
+  - {phrase: エンジョイプラスパック, meaning: retail pack with a Game Boy Player}
+faults:
+  - {sign: "does not read discs, or only sometimes (読み込み不良); a photo of a running game speaks against it, the console menu or a power light does not", where: both, severity: major, cites: [ifixit]}
+  - {sign: "disc does not spin (ディスクが回らない); lid sensor, motor or board", where: text, severity: major, cites: [ifixit]}
+  - {sign: "no power, no picture or no sound (電源が入らない, 映像が映らない, 音が出ない)", where: both, severity: major, cites: [oikura]}
+  - {sign: "scratches and stains (傷, 汚れ)", where: both, severity: minor, cites: [oikura]}
+fake_signs: []   # no counterfeit console found; a third-party controller or cable does not make it fake
+reshell_signs:
+  - {sign: "clear or translucent console body; no Japanese colour we know of is translucent, while clear controllers are genuine", where: photo, cites: [nintendo-color, retrorgb]}
+  - {sign: "disc drive replaced by an SD card board (GC Loader), so it cannot play discs: list it under mods, reshell stays no", where: both, cites: [stolarek]}
+  - {sign: "a different or swapped round plate on the lid is NOT a reshell: it comes off on DOL-001 and is fixed on DOL-101", where: photo, cites: [jawiki]}
+complete:
+  required: [console, controller, AC adapter]
+  optional: [AV cable, box, manual, memory card, lid plate, port covers under the console]
+sources:
+  - {id: nintendo-spec, url: "https://www.nintendo.co.jp/ngc/specific/index.html", note: "ports; bundled items are one controller and one AC adapter; some units shipped from July 2004 lack the digital port"}
+  - {id: nintendo-color, url: "https://www.nintendo.co.jp/ngc/color/index.html", note: Japanese console and controller colours}
+  - {id: jawiki, url: "https://ja.wikipedia.org/wiki/%E3%83%8B%E3%83%B3%E3%83%86%E3%83%B3%E3%83%89%E3%83%BC%E3%82%B2%E3%83%BC%E3%83%A0%E3%82%AD%E3%83%A5%E3%83%BC%E3%83%96", note: "model numbers, limited editions, what DOL-101 dropped, lid plate"}
+  - {id: q-manual, url: "https://panasonic.jp/p-db/contents/manualdl/1428052010362.pdf", note: "SL-GC10 manual: AV cord, power cord, remote and controller included"}
+  - {id: oikura, url: "https://oikura.jp/magazine/game021/", note: "buy-back prices of May 2024 (editions against plain packs) and condition wording"}
+  - {id: ifixit, url: "https://www.ifixit.com/Wiki/Nintendo_GameCube_Disc_Not_Spinning", note: causes of disc faults}
+  - {id: stolarek, url: "https://jstolarek.github.io/posts/2023-11-30-installing-a-gcloader-in-my-gamecube.html", note: GC Loader replaces the disc drive}
+  - {id: consolemods, url: "https://consolemods.org/wiki/GameCube:GameCube_Model_Differences", note: "read only as search excerpts (page refused access): serial port 2 missing on some DOL-001; region is set on the board. Treat as unverified"}
+  - {id: retrorgb, url: "https://www.retrorgb.com/?p=36837", note: "read only as a search excerpt: translucent aftermarket shells exist. Treat as unverified"}

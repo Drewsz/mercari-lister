@@ -1,0 +1,241 @@
+"""Opens public Mercari pages in an ordinary, unmodified Chromium.
+
+No login, no disguise, no requests of our own to Mercari's internal API. If the plain browser is
+refused, that is the answer: we stop.
+
+What one page costs. The limiter counts one page or one photo that we open as one request, but the
+page itself then loads much more. Measured on 2026-12-23 with an empty browser cache:
+
+    search page, nothing blocked, scrolled to the end   about 204 answers from Mercari's servers
+    of those, images                                    118
+    item page, images blocked, scrolled                 101 answers (68 scripts and stylesheets)
+
+We block images on Mercari's own photo servers and nothing else. Ads and analytics do not load
+Mercari's servers, and some of them bring in traffic-quality checks, so they are left alone, like
+the anti-fraud script (Forter). Do not add either to BLOCKED_URLS.
+"""
+
+import asyncio
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+from playwright.async_api import Browser as Chromium
+from playwright.async_api import (
+    BrowserContext,
+    Page,
+    Playwright,
+    Response,
+    async_playwright,
+)
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeout
+
+from contracts.errors import SourceBlocked, SourceError, SourceUnavailable
+
+PHOTO_HOSTS = ("static.mercdn.net", "assets.mercari-shops-static.com")
+BLOCKED_URLS = [f"*://{host}/*" for host in PHOTO_HOSTS]
+MERCARI_DOMAINS = ("mercari.com", "mercari.jp", "mercdn.net", "mercari-shops-static.com")
+# Asked by every page and always refused to a visitor who is not logged in. The owner allowed
+# exactly this address to be ignored (2026-12-23). Never widen it.
+IGNORED_REFUSAL = ("api.mercari.jp", "/services/affiliate/user/v1/current_user")
+
+PAGE_TIMEOUT_MS = 45_000
+READY_TIMEOUT_MS = 30_000
+SETTLE_MS = 1_000  # so that a late refusal is still seen
+SCROLL_PX = 900
+SCROLL_PAUSE_MS = 500
+MAX_SCROLLS = 25
+
+_REFUSAL_TEXT = (
+    "captcha", "access denied", "アクセスが制限", "アクセスを制限", "不正なアクセス",
+    "ロボットではありません", "too many requests", "forbidden",
+)  # fmt: skip
+
+
+def is_mercari(host: str) -> bool:
+    return any(host == d or host.endswith("." + d) for d in MERCARI_DOMAINS)
+
+
+def is_refusal(status: int, url: str) -> bool:
+    """A 403 or 429 from any Mercari address, except the one the owner allowed."""
+    if status not in (403, 429):
+        return False
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if status == 403 and (host, parts.path) == IGNORED_REFUSAL:
+        return False
+    return is_mercari(host)
+
+
+def looks_refused(visible_text: str) -> bool:
+    """Only for a page without the expected layout: a listing may contain any of these words."""
+    text = visible_text.lower()
+    return any(word in text for word in _REFUSAL_TEXT)
+
+
+@dataclass(frozen=True)
+class LoadedPage:
+    status: int
+    html: str
+
+
+@dataclass(frozen=True)
+class LoadedPhoto:
+    status: int
+    media_type: str
+    content: bytes
+
+
+class PageLoader(Protocol):
+    """What the source needs from a browser. Tests use a stand-in."""
+
+    async def open_page(
+        self, url: str, ready: str, needs_scroll: Callable[[str], bool]
+    ) -> LoadedPage: ...
+
+    async def open_photo(self, url: str) -> LoadedPhoto: ...
+
+    async def close(self) -> None: ...
+
+
+class Browser:
+    """One Chromium, started on first use. One context, so scripts are cached between pages."""
+
+    def __init__(self) -> None:
+        self._playwright: Playwright | None = None
+        self._chromium: Chromium | None = None
+        self._context: BrowserContext | None = None
+        self.last_html = ""  # memory only; the recorder keeps it when a page cannot be read
+        self.answers = 0  # from Mercari's servers for the last page, browser cache excluded
+
+    async def open_page(
+        self, url: str, ready: str, needs_scroll: Callable[[str], bool]
+    ) -> LoadedPage:
+        """Wait for the CSS selector `ready`, then scroll while `needs_scroll(html)` is true."""
+
+        async def visit(page: Page) -> LoadedPage:
+            session = await page.context.new_cdp_session(page)
+            await session.send("Network.enable")
+            session.on("Network.responseReceived", self._count)
+            # Unlike page.route this keeps the browser cache working.
+            await session.send("Network.setBlockedURLs", {"urls": BLOCKED_URLS})
+            response = await page.goto(url, wait_until="domcontentloaded", timeout=PAGE_TIMEOUT_MS)
+            status = _status(response)
+            _check_address(page.url, url)
+            if status != 200:
+                return LoadedPage(status, "")
+            try:
+                await page.wait_for_selector(ready, state="attached", timeout=READY_TIMEOUT_MS)
+            except PlaywrightTimeout:
+                if looks_refused(await page.inner_text("body")):
+                    raise SourceBlocked("the page shows an access or CAPTCHA message") from None
+                self.last_html = await page.content()
+                return LoadedPage(status, self.last_html)
+            await page.wait_for_timeout(SETTLE_MS)
+            await _refuse_captcha(page)
+            html = await page.content()
+            for _ in range(MAX_SCROLLS):
+                if not needs_scroll(html):
+                    break
+                await page.mouse.wheel(0, SCROLL_PX)
+                await page.wait_for_timeout(SCROLL_PAUSE_MS)
+                html = await page.content()
+            _check_address(page.url, url)
+            self.last_html = html
+            return LoadedPage(status, html)
+
+        self.last_html, self.answers = "", 0
+        return await self._run(visit)
+
+    async def open_photo(self, url: str) -> LoadedPhoto:
+        async def visit(page: Page) -> LoadedPhoto:
+            response = await page.goto(url, wait_until="commit", timeout=PAGE_TIMEOUT_MS)
+            status = _status(response)
+            if response is None or (urlsplit(page.url).hostname or "") not in PHOTO_HOSTS:
+                raise SourceBlocked("a photo address led somewhere else")
+            body = await response.body() if status == 200 else b""
+            media_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+            return LoadedPhoto(status, media_type, body)
+
+        return await self._run(visit)
+
+    async def close(self) -> None:
+        chromium, playwright = self._chromium, self._playwright
+        self._chromium = self._playwright = self._context = None
+        try:
+            if chromium is not None:
+                await chromium.close()
+        except PlaywrightError:
+            pass  # it had already crashed
+        finally:
+            if playwright is not None:
+                await playwright.stop()
+
+    def _count(self, event: dict[str, Any]) -> None:
+        response = event["response"]
+        host = urlsplit(response["url"]).hostname or ""
+        self.answers += is_mercari(host) and not response.get("fromDiskCache")
+
+    async def _run[T](self, visit: Callable[[Page], Coroutine[Any, Any, T]]) -> T:
+        """Run `visit` in a new tab; the first refusal ends it and closes the browser."""
+        refused: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+
+        def watch(response: Response) -> None:
+            if is_refusal(response.status, response.url) and not refused.done():
+                parts = urlsplit(response.url)
+                refused.set_result(f"HTTP {response.status} from {parts.hostname}{parts.path}")
+
+        try:
+            page = await (await self._ready_context()).new_page()
+            page.on("response", watch)
+            task = asyncio.create_task(visit(page))
+            try:
+                both: set[asyncio.Future[Any]] = {task, refused}
+                await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+                if refused.done():
+                    raise SourceBlocked(refused.result())
+                return await task
+            finally:
+                if not task.done():
+                    task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                await page.close()
+        except SourceBlocked:
+            await self.close()
+            raise
+        except SourceError:
+            raise
+        except PlaywrightTimeout:
+            raise SourceUnavailable("the page timed out") from None
+        except PlaywrightError as e:
+            await self.close()  # start fresh next time
+            first_line = (e.message.splitlines() or ["browser error"])[0]
+            raise SourceUnavailable(first_line.split(" at http")[0]) from None
+
+    async def _ready_context(self) -> BrowserContext:
+        if self._context is None:
+            self._playwright = await async_playwright().start()
+            self._chromium = await self._playwright.chromium.launch()
+            self._context = await self._chromium.new_context()
+        return self._context
+
+
+def _status(response: Response | None) -> int:
+    if response is None:
+        raise SourceUnavailable("no answer")
+    return response.status
+
+
+def _check_address(actual: str, wanted: str) -> None:
+    """A redirect to a login or challenge page has another host or path."""
+    a, w = urlsplit(actual), urlsplit(wanted)
+    if (a.hostname, a.path.rstrip("/")) != (w.hostname, w.path.rstrip("/")):
+        raise SourceBlocked(f"redirected to {a.hostname}{a.path}")
+
+
+async def _refuse_captcha(page: Page) -> None:
+    for frame in await page.query_selector_all('iframe[src*="captcha" i]'):
+        if await frame.is_visible():
+            raise SourceBlocked("the page shows a CAPTCHA")
