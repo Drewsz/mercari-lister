@@ -56,7 +56,7 @@ class PaceConfig(Model):
     # Shares of max_requests_per_day.
     max_active_searches: int = Field(default=40, ge=1)
     search_pages_per_day: int = Field(default=3000, ge=1)  # above it watches slow down
-    openings_per_day: int = Field(default=400, ge=1)  # new listings opened, ~5 requests each
+    openings_per_day: int = Field(default=600, ge=1)  # new listings opened, ~5 requests each
     second_reads_per_day: int = Field(default=40, ge=1)  # the expensive AI read
     late_margin_minutes: int = Field(default=15, ge=1)  # late = older than one poll plus this
     catch_up_max_pages: int = Field(default=5, ge=1)

@@ -1,6 +1,9 @@
 """A full day against an invented market, on the fake clock and the real rate limiter.
 
-    uv run python -m tests.pipeline.simulate_day [seeded one forty none edits]
+    uv run python -m tests.pipeline.simulate_day [nine400 other600 one forty none edits]
+
+"nine" is nine watches at so many openings a day; with "other" a second program uses half of the
+limiter from 00:15 to 07:00.
 
 The scenarios run side by side, each with several markets. Each run starts at 08:00 JST on a market
 full of old listings and reports two days: the FIRST, up to midnight, and the SECOND, a full one,
@@ -11,6 +14,7 @@ shares and the order of work are those of the app.
 
 import asyncio
 import hashlib
+import json
 import random
 import sys
 import tempfile
@@ -29,6 +33,7 @@ from contracts.models import (
     Alert,
     AlertTrigger,
     FilterResult,
+    ItemKind,
     JudgeResult,
     ListingDetail,
     ListingStatus,
@@ -61,7 +66,8 @@ from fakes import (
 )
 from fakes.source import draw
 
-SCENARIOS = ("seeded", "one", "forty", "none", "edits")
+SCENARIOS = ("nine400", "nine600", "nine800", "other400", "other600", "other800")
+MORE_SCENARIOS = ("one", "forty", "none", "edits")  # at the configured limit
 SEEDS = (1, 2, 3, 4, 5)
 PACKS = Path(__file__).parents[2] / "packs"
 DAY1 = datetime(2026, 12, 20, 15, 0, tzinfo=UTC)  # 00:00 JST
@@ -70,12 +76,20 @@ START = DAY1 + timedelta(hours=8)
 END = DAY2 + timedelta(days=1)
 DAYS = {"first": (START, DAY2), "second": (DAY2, END)}
 PAGE_LOAD, PHOTO_LOAD, FIRST_READ, SECOND_READ, SEND = 3.0, 1.0, 8.0, 20.0, 1.0  # seconds
-PER_SEARCH = 25  # new listings a day that the title filter lets through; twice as many it drops
-BACKLOG = 150  # older ones per search that match, of which page 1 shows about 100
-BACKLOG_DEALS = 0.02  # good ones are mostly gone
+# Measured on 2026-12-23, 21:15 to 23:35 JST, with nine watches: about 80 new listings an hour that
+# pass the title filter; 53% of them not the product; pages of 120, of which about 70 pass.
+PER_SEARCH = 72  # new listings a day that pass: with 12 searches 80 an hour in the late evening
+DROPPED = 0.6  # for each of them, so many that the title filter drops
+NOT_PRODUCT = 0.53
+# Price in percent of the usual one, with weights. The products are measured (68 of them); of the
+# rest only that a quarter costs more than usual.
+PRODUCT_PRICES = (((130, 250), 38), ((100, 130), 15), ((72, 100), 12), ((40, 68), 3))
+OTHER_PRICES = (((100, 200), 25), ((15, 100), 75))
+FIRST_READ_USD = 0.0017
+BACKLOG = 150  # older ones per search that pass; the good ones among the products are gone
 BACKLOG_SOLD = 0.10  # share sold per day: older ones then move up onto page 1
-DEALS = 0.10  # share of them under the line at once
-DROPS = 0.03  # share that falls under it 12 h later
+DROPS = 0.03  # share of the products that falls to 55% of the usual price 12 h later
+OTHER_PROGRAM = (DAY1 + timedelta(minutes=15), DAY1 + timedelta(hours=7))  # on the second day too
 HOURS = [2, 1, 0.3, 0.2, 0.2, 0.3, 1, 2, 2, 2, 3, 3, 4, 3, 3, 3, 3, 3, 4, 5, 6, 7, 7, 5]
 
 
@@ -98,6 +112,32 @@ class DayClock(FakeClock):
             self.owner.pop(0)[1]()
 
 
+class SharedLimiter(MercariRateLimiter):
+    """Each night another program takes every second slot, and its requests count as well."""
+
+    other = 0
+    _until: datetime | None = None
+
+    async def acquire(self) -> None:
+        now = self._clock.now()
+        for day in (timedelta(0), timedelta(days=1)):
+            start, end = (at + day for at in OTHER_PROGRAM)
+            since = max(start, self._until or start)
+            if start <= now:
+                missed = int((min(now, end) - since) / (2 * self._gap)) if since < end else 0
+                if missed > 0:
+                    self._until = since + missed * 2 * self._gap
+                    self._book_slot()
+                    self._count(missed - 1)
+                    self.other += missed
+        await super().acquire()
+
+    def _count(self, more: int) -> None:
+        state = json.loads(self._path.read_text())
+        state["count"] += more
+        self._path.write_text(json.dumps(state))
+
+
 class Market(FakeSource):
     """Each listing shows under one search from the second it is listed until it is sold."""
 
@@ -111,6 +151,8 @@ class Market(FakeSource):
         self.watch_of: dict[str, str] = {}  # search words or listing id -> watch
         self.sold_at: dict[str, datetime] = {}
         self.backlog: set[str] = set()
+        self.others: set[str] = set()  # not the product
+        self.usual: dict[str, int] = {}
         self.deals: set[str] = set()
         self.drops: set[str] = set()
         self.log: list[tuple[datetime, str, str]] = []  # when, kind, search words or listing
@@ -137,21 +179,24 @@ class Market(FakeSource):
             query=query,
             fetched_at=now,
             listings=tuple(
-                to_summary(x).model_copy(update={"observed_at": now})
+                to_summary(x).model_copy(update={"observed_at": now, "price_jpy": self.price(x)})
                 for x in found[first : first + self.PAGE_SIZE]
             ),
             has_more=len(found) > first + self.PAGE_SIZE,
         )
 
+    def price(self, listing: ListingDetail) -> int:
+        falls = (listing.listed_at or END) + timedelta(hours=12)
+        if listing.listing_id in self.drops and self.clock.now() > falls:
+            return self.usual[listing.listing_id] * 55 // 100
+        return listing.price_jpy
+
     async def fetch_detail(self, listing_id: str) -> ListingDetail | None:
         await self._load("item", listing_id, PAGE_LOAD)
         now, listing = self.clock.now(), self._listings[listing_id]
-        price, since = listing.price_jpy, listing.listed_at or now
-        if listing_id in self.drops and now - since > timedelta(hours=12):
-            price = price * 55 // 105
         gone = now >= self.sold_at.get(listing_id, END)
         status = ListingStatus.SOLD if gone else ListingStatus.ON_SALE
-        update = {"observed_at": now, "price_jpy": price, "status": status}
+        update = {"observed_at": now, "price_jpy": self.price(listing), "status": status}
         return listing.model_copy(update=update)
 
     async def fetch_photo(self, url: str) -> Photo | None:
@@ -160,6 +205,11 @@ class Market(FakeSource):
 
 
 class SlowJudge(FakeJudge):
+    def __init__(self, market: Market, clock: DayClock) -> None:
+        super().__init__([], clock)
+        self.market = market
+        self.reads: list[tuple[datetime, ReadStage]] = []
+
     async def judge(
         self,
         listing: ListingDetail,
@@ -168,7 +218,12 @@ class SlowJudge(FakeJudge):
         stage: ReadStage,
     ) -> JudgeResult:
         await self._clock.sleep(FIRST_READ if stage is ReadStage.FIRST else SECOND_READ)
-        return await super().judge(listing, filter_result, photos, stage)
+        self.reads.append((self._clock.now(), stage))
+        result = await super().judge(listing, filter_result, photos, stage)
+        if listing.listing_id not in self.market.others:
+            return result
+        verdict = result.verdict.model_copy(update={"item_kind": ItemKind.OTHER})
+        return result.model_copy(update={"verdict": verdict})
 
 
 class SlowTelegram(FakeTelegram):
@@ -205,10 +260,10 @@ def make_listing(
 
 
 def usual_of(target: Target) -> int:
-    """A price whose 55% and 105% both lie inside every search of the watch."""
+    """A price whose 40% and, if possible, 250% lie inside every search of the watch."""
     low = max(s.price_min_jpy for s in target.searches)
     high = min(s.price_max_jpy for s in target.searches)
-    return min(max(9000, low * 2), high * 9 // 10)
+    return max(low * 5 // 2 + 1, min(9000, high * 2 // 5))
 
 
 def fill(market: Market, targets: Targets, listing_filter: FakeFilter, seed: int) -> None:
@@ -222,12 +277,17 @@ def fill(market: Market, targets: Targets, listing_filter: FakeFilter, seed: int
         number = f"m{serial:07d}"
         hour = timedelta(hours=rng.choices(range(24), HOURS)[0], seconds=rng.uniform(0, 3600))
         at = day + hour if day else DAY1 - timedelta(days=rng.uniform(0, 14))
-        deal = rng.random() < (DEALS if day else BACKLOG_DEALS)
+        other = rng.random() < NOT_PRODUCT
+        bands = OTHER_PRICES if other else PRODUCT_PRICES if day else PRODUCT_PRICES[:-1]
+        (band,) = rng.choices([b for b, _ in bands], [weight for _, weight in bands])
+        percent = rng.randint(*band)
+        deal = not other and percent < 70
+        price = min(max(usual * percent // 100, search.price_min_jpy), search.price_max_jpy)
         base = rng.choice([m for m in target.models if m.variant_of is None])
         x = make_listing(
             number,
             f"{base.model_number} 本体 {number}",
-            usual * (55 if deal else 105) // 100,
+            price,
             at,
             rng.randint(2, 10),
             ListingStatus.ON_SALE,
@@ -238,16 +298,19 @@ def fill(market: Market, targets: Targets, listing_filter: FakeFilter, seed: int
         market.put(x)
         market.by_search[search.keywords].append(x)
         market.watch_of[number] = target.watch_id
+        market.usual[number] = usual
+        if other:
+            market.others.add(number)
         if day is None:
             market.backlog.add(number)
             if (sold := rng.expovariate(BACKLOG_SOLD)) < 2:
                 market.sold_at[number] = START + timedelta(days=sold)
         if deal:
             market.deals.add(number)
-        elif rng.random() < DROPS:
+        elif not other and rng.random() < DROPS:
             market.drops.add(number)
-        for i in "ab" if day else "a" * (rng.random() < 0.2):
-            junk = x.model_copy(update={"listing_id": number + i, "title": f"箱のみ {number}{i}"})
+        if rng.random() < DROPPED:
+            junk = x.model_copy(update={"listing_id": number + "a", "title": f"箱のみ {number}a"})
             market.by_search[search.keywords].append(junk)
 
     for target in targets.active():
@@ -314,6 +377,7 @@ class Result:
     requests: Counter[str] = field(default_factory=Counter)
     closest: float = float("inf")
     delays: dict[str, list[float]] = field(default_factory=lambda: {"day": [], "night": []})
+    gaps: list[float] = field(default_factory=list)  # minutes between polls of a search, 6 to 24 h
     totals: Counter[str] = field(default_factory=Counter)
     notices: Counter[str] = field(default_factory=Counter)
     spans: dict[str, Counter[str]] = field(default_factory=dict)
@@ -324,6 +388,7 @@ class Result:
         self.closest = min(self.closest, other.closest)
         for name, values in other.delays.items():
             self.delays[name] += values
+        self.gaps += other.gaps
         self.totals.update(other.totals)
         self.notices += other.notices
         for name, counts in other.spans.items():
@@ -332,11 +397,14 @@ class Result:
 
 async def simulate(scenario: str, seed: int, folder: Path) -> dict[str, Result]:
     clock, config = DayClock(), fake_config(folder)
+    if scenario[-3:].isdecimal():
+        pace = config.pace.model_copy(update={"openings_per_day": int(scenario[-3:])})
+        config = config.model_copy(update={"pace": pace})
     store = FakeStore(clock)
     targets = Targets(load_packs(PACKS), store)
     set_up_watches(scenario, store, targets)
     listing_filter = FakeFilter(targets)
-    limiter = MercariRateLimiter(
+    limiter = (SharedLimiter if scenario.startswith("other") else MercariRateLimiter)(
         config.storage.limiter_state_path,
         clock,
         seconds_per_request=config.pace.seconds_per_request,
@@ -347,7 +415,7 @@ async def simulate(scenario: str, seed: int, folder: Path) -> dict[str, Result]:
     changing = edited(targets) if scenario == "edits" else None
     if changing:
         clock.owner = owner_acts(store, changing)
-    telegram, judge = SlowTelegram(clock), SlowJudge([], clock)
+    telegram, judge = SlowTelegram(clock), SlowJudge(market, clock)
     pipeline = create_pipeline(
         source=market,
         limiter=limiter,
@@ -375,7 +443,7 @@ async def simulate(scenario: str, seed: int, folder: Path) -> dict[str, Result]:
     )
     results = {day: Result(title) for day in DAYS}
     for day, result in results.items():
-        measure(result, market, telegram, *DAYS[day])
+        measure(result, market, telegram, judge, *DAYS[day])
     split = told[0]
     results["first"].notices.update(n.kind.value for n in telegram.notices[:split])
     results["second"].notices.update(n.kind.value for n in telegram.notices[split:])
@@ -393,7 +461,12 @@ def first_sent(telegram: SlowTelegram) -> dict[str, datetime]:
 
 
 def measure(
-    result: Result, market: Market, telegram: SlowTelegram, start: datetime, end: datetime
+    result: Result,
+    market: Market,
+    telegram: SlowTelegram,
+    judge: SlowJudge,
+    start: datetime,
+    end: datetime,
 ) -> None:
     today = jst_day(start)
     old_today = 0
@@ -410,6 +483,12 @@ def measure(
     result.closest = min(
         ((b - a).total_seconds() for a, b in pairwise(times)), default=float("inf")
     )
+    polls: dict[str, list[datetime]] = defaultdict(list)
+    for at, kind, what in market.log:
+        if kind == "search" and start <= at < end and at.astimezone(JST).hour >= 6:
+            polls[what].append(at)
+    for ats in polls.values():
+        result.gaps += [(b - a).total_seconds() / 60 for a, b in pairwise(ats)]
     first = first_sent(telegram)
     # Long enough before the end of the day to be found, read and sent.
     fresh = {
@@ -434,6 +513,10 @@ def measure(
             "never opened": len(fresh - opened),
             "of the backlog opened": old_today,
             "backlog alerts": sum(a.listing_id in market.backlog for a in sent),
+            "first reads": sum(start <= at < end and s is ReadStage.FIRST for at, s in judge.reads),
+            "second reads": sum(
+                start <= at < end and s is ReadStage.SECOND for at, s in judge.reads
+            ),
         }
     )
 
@@ -486,6 +569,12 @@ def show(scenario: str, day: str, r: Result) -> str:
             f"{percentile(delays, 0.5):.1f}, p90 {percentile(delays, 0.9):.1f}, "
             f"max {max(delays, default=0):.1f}"
         )
+    lines.append(
+        f"  minutes between polls by day: median {percentile(r.gaps, 0.5):.1f}, "
+        f"p90 {percentile(r.gaps, 0.9):.1f}, max {max(r.gaps, default=0):.1f}"
+    )
+    reads = r.totals["first reads"] / runs
+    lines.append(f"  first reads a day {reads:.0f}: ${reads * FIRST_READ_USD:.2f}")
     lines.append(f"  over {runs} days: {dict(r.totals)}")
     lines.append(f"  notices over {runs} days: {dict(r.notices)}")
     lines += [f"  changed watch, {name}: {dict(counts)}" for name, counts in r.spans.items()]
@@ -498,7 +587,7 @@ def run(job: tuple[str, int]) -> dict[str, Result]:
 
 
 def main() -> None:
-    scenarios = sys.argv[1:] or SCENARIOS
+    scenarios = sys.argv[1:] or (*SCENARIOS, *MORE_SCENARIOS)
     jobs = [(scenario, seed) for scenario in scenarios for seed in SEEDS]
     results = {(s, day): Result() for s in scenarios for day in DAYS}
     with ProcessPoolExecutor() as pool:

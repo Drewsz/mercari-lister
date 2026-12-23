@@ -1,7 +1,9 @@
 """The few that matter most: a block stops everything, and no alert goes out twice."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -11,6 +13,7 @@ from contracts.models import (
     Alert,
     AlertState,
     Heading,
+    JudgeResult,
     ListingStatus,
     NoticeKind,
     Photo,
@@ -339,7 +342,7 @@ def offer(w: World, number: str, price_jpy: int, **more: object) -> None:
 
 
 async def test_the_first_days_backlog_leaves_room_for_new_deals(w: World, tmp_path: Path) -> None:
-    w, watch_id = lens_world(tmp_path, on_sale=30, price_jpy=12_000)
+    w, watch_id = lens_world(tmp_path, on_sale=30, price_jpy=8_500)
     pace = w.config.pace.model_copy(update={"openings_per_day": 20})
     w.config = w.config.model_copy(update={"pace": pace})
     pipeline = start(w)  # 21:00 JST
@@ -350,6 +353,55 @@ async def test_the_first_days_backlog_leaves_room_for_new_deals(w: World, tmp_pa
     assert len(set(opened) - {"m30000"}) == 10
     assert sent_ids(w) == ["m30000"]
     assert w.store.unalerted(watch_id) == []  # the others are on the re-read list
+
+
+async def test_too_dear_is_left_closed_until_it_gets_cheaper(w: World, tmp_path: Path) -> None:
+    w, watch_id = lens_world(tmp_path, on_sale=3, price_jpy=12_000)
+    pipeline = start(w)
+    await run_for(w, pipeline, 60)
+    offer(w, "m30000", 10_001)
+    await run_for(w, pipeline, 60)
+    assert "detail" not in [kind for kind, _ in w.source.calls]
+    assert w.store.unalerted(watch_id) == []
+
+    for number in ("m20001", "m30000"):  # one of the first day's, below all the others, and a new
+        w.source.change(number, price_jpy=5_000)
+    await run_for(w, pipeline, 20)
+    assert sorted(sent_ids(w)) == ["m20001", "m30000"]
+    assert not any(a.late for a, _ in w.telegram.alerts)
+    watch = w.targets.watch(watch_id)
+    assert watch
+    w.store.update_watch(
+        watch_id, watch.spec.model_copy(update={"max_total_jpy": 13_000}), watch.revision
+    )
+    await run_for(w, pipeline, 60)
+    assert sorted(sent_ids(w)) == ["m20000", "m20001", "m20002", "m30000"]
+
+
+async def test_searches_keep_their_pace_under_load(w: World, tmp_path: Path) -> None:
+    """More new listings than can be opened: the search still goes first."""
+    w, _ = lens_world(tmp_path, on_sale=0, price_jpy=0)
+    judge = w.judge.judge
+
+    async def slow(*args: Any) -> JudgeResult:
+        await w.clock.sleep(120)
+        return await judge(*args)
+
+    w.judge.judge = slow  # type: ignore[assignment]
+    polls: list[datetime] = []
+    search = w.source.search
+
+    async def busy(query: SearchQuery) -> SearchPage:
+        if query.status is ListingStatus.ON_SALE:
+            for i in range(10):
+                offer(w, f"m3{len(polls):02d}{i:02d}", 8_500)
+            polls.append(w.clock.now())
+        return await search(query)
+
+    w.source.search = busy  # type: ignore[method-assign]
+    await run_for(w, start(w), 150)
+    assert len(polls) >= 8
+    assert max(b - a for a, b in pairwise(polls)) < timedelta(minutes=18)
 
 
 @pytest.mark.parametrize("restart", [False, True])

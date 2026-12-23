@@ -1,5 +1,5 @@
 """The loop. One task does one small piece of work at a time and then looks again at what matters
-most: alerts waiting to go out, new listings, searches, older listings, prices, re-reads."""
+most: alerts waiting to go out, searches, new listings, prices, older listings, re-reads."""
 
 import logging
 from contextlib import suppress
@@ -130,15 +130,11 @@ class DealPipeline:
         prices_open = self._requests_left() >= PRICE_FLOOR
         due = self._schedule.due(now, self._saved.attempts, self._saved.retries)
         outage = self._traffic.outage
+        if due:
+            await self._search(due[0])
         # Listings wait for the first usual price: without one they could not alert.
-        if prices_open and not outage and (job := self._prices.next(now, unknown=True)):
+        elif prices_open and not outage and (job := self._prices.next(now, unknown=True)):
             await self._prices.read(job)
-        elif due:
-            fresh = self._listings.next(now, fresh_only=True) if self._has_slack(now, due) else None
-            if fresh:
-                await self._listings.open(fresh)
-            else:
-                await self._search(due[0])
         elif outage:
             return False
         elif candidate := self._listings.next(now):
@@ -167,12 +163,6 @@ class DealPipeline:
         ]
         left = (min(starts, default=now) - now).total_seconds()
         return min(TICK_SECONDS, left) if left > 0 else TICK_SECONDS
-
-    def _has_slack(self, now: datetime, due: list[DueSearch]) -> bool:
-        """Can one more new listing go before the searches that are due, and they still end within
-        their own interval?"""
-        needed = timedelta(seconds=60 + 2 * self._pace.seconds_per_request * len(due))
-        return now - due[0].due_at + needed < self._schedule.shortest(now)
 
     def _can_spare(self, now: datetime) -> bool:
         """Re-reads get only what searches and new listings may still need before 00:00 JST."""
@@ -210,7 +200,7 @@ class DealPipeline:
                     self._prices.forget(watch_id)  # without a pack, the watch is its own model
             saved.specs[watch_id] = spec
         kept = {f"{i}:{s.keywords}" for i, t in self._targets.items() for s in t.searches}
-        for by_search in (saved.searches, saved.attempts, saved.retries, saved.shown):
+        for by_search in (saved.searches, saved.attempts, saved.retries, saved.shown, saved.left):
             for key in by_search.keys() - kept:
                 del by_search[key]
         self._listings.put_down(
@@ -281,6 +271,8 @@ class DealPipeline:
             return
         self._saved.searches[key] = now
         self._saved.shown[key] = shown
+        left = self._saved.left.get(key, {})
+        self._saved.left[key] = {i: price for i, price in left.items() if i in shown}
         self._saved.relook = [k for k in self._saved.relook if k != key]
         if key in self._saved.searches_told:
             self._saved.searches_told.remove(key)

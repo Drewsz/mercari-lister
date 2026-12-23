@@ -32,8 +32,8 @@ from contracts.models import (
     WatchSpec,
 )
 from contracts.rules import owner_max_jpy, total_price_jpy
-from contracts.watches import wanted
 from dealfinder.pipeline.prices import Prices
+from dealfinder.pipeline.reach import highest_price, price_models
 from dealfinder.pipeline.reading import Photos, Reader, Reading
 from dealfinder.pipeline.schedule import Changed, Schedule
 from dealfinder.pipeline.sending import Sender
@@ -109,6 +109,8 @@ class Listings:
         """Queue what is new on one page. True if a listing was known before `last`, the last good
         search."""
         now, queue, known = self._clock.now(), self._saved.queue, False
+        left = self._saved.left.setdefault(search, {})
+        highest: dict[tuple[str | None, bool], int | None] = {}
         before, relook = set(self._saved.shown.get(search, ())), search in self._saved.relook
         # The page has the newest first. What comes below all that was there last time has only
         # moved up because others were sold. After an edit, all below the first of them is old.
@@ -121,29 +123,79 @@ class Listings:
         elif there:
             new_above = max(there)
         for place, listing in enumerate(listings):
-            again = listing.listing_id in before
+            again, price = listing.listing_id in before, listing.price_jpy
             known = known or again
+            lowest = left.get(listing.listing_id)
+            cheaper = lowest is not None and price < lowest
             new = Candidate(
                 listing_id=listing.listing_id,
                 watch_id=watch_id,
                 search=search,
-                at=min(listing.listed_at or now, now),
+                at=now if cheaper else min(listing.listed_at or now, now),
                 found_at=now,
-                backlog=place >= new_above,
+                price_jpy=price,
+                cheaper=cheaper,
+                backlog=place >= new_above and not cheaper,
             )
             if waiting := queue.get(new.key):
                 known = known or (last is not None and waiting.found_at <= last)
+                if waiting.price_jpy is not None and price < waiting.price_jpy:
+                    waiting.backlog, waiting.closed = False, False
+                    waiting.cheaper, waiting.at = True, now
+                waiting.price_jpy = price
             elif self._deduper.is_seen(new.listing_id, watch_id):
                 record = self._store.get_record(new.listing_id, watch_id)
                 known = known or bool(record and last and record.first_seen_at <= last)
-            elif again and not relook:
-                continue
+            elif (again or lowest is not None) and not relook and not cheaper:
+                left.setdefault(listing.listing_id, price)
             elif (found := self._filter.check_summary(listing, watch_id)).passed:
                 new.model_id, new.junk = found.model_id, found.junk
-                queue[new.key] = new
+                kind = (new.model_id, new.junk)
+                if kind not in highest:
+                    highest[kind] = self._highest(watch_id, *kind)
+                if _above(price, highest[kind]):
+                    left[listing.listing_id] = min(price, lowest or price)
+                else:
+                    left.pop(listing.listing_id, None)
+                    queue[new.key] = new
         self._shorten_queue(now)
         self._memory.save()
         return known
+
+    def _highest(self, watch_id: str, model_id: str | None, junk: bool) -> int | None:
+        now = self._clock.now()
+        return highest_price(
+            self._targets[watch_id],
+            model_id,
+            junk=junk,
+            usual=self._prices.usual,
+            expected=lambda model: self._prices.expected(model, now),
+            max_percent=self._config.deal.max_percent_of_usual,
+        )
+
+    def _leave_dear(self) -> None:
+        """Take out of the queue what is out of reach by the prices and rules of now."""
+        highest: dict[tuple[str, str | None, bool], int | None] = {}
+        dear = []
+        for c in self._saved.queue.values():
+            if c.trigger or c.price_jpy is None or not self._targets.is_active(c.watch_id):
+                continue
+            kind = (c.watch_id, c.model_id, c.junk)
+            if kind not in highest:
+                highest[kind] = self._highest(*kind)
+            if _above(c.price_jpy, highest[kind]):
+                dear.append(c)
+        for c in dear:
+            self._leave(c, c.price_jpy or 0)
+            del self._saved.queue[c.key]
+        if dear:
+            self._memory.save()
+
+    def _leave(self, candidate: Candidate, price_jpy: int) -> None:
+        """Not again before it gets cheaper, whichever search of the watch shows it."""
+        for search in self._targets[candidate.watch_id].searches:
+            key = f"{candidate.watch_id}:{search.keywords}"
+            self._saved.left.setdefault(key, {})[candidate.listing_id] = price_jpy
 
     def _shorten_queue(self, now: datetime) -> None:
         """What is old or closed gives way first, then what waits for a price. Of these the watch
@@ -167,6 +219,7 @@ class Listings:
     def _ready(self, now: datetime, *, backlog: bool) -> list[Candidate]:
         """Newest first."""
         self._forget_old(now)
+        self._leave_dear()
         found = [
             c
             for c in self._saved.queue.values()
@@ -187,15 +240,9 @@ class Listings:
             target = self._targets.get(c.watch_id)
             if target is None or c.trigger:
                 return False
-            named = target.model(c.model_id or "")
-            rules = target.rules
-            models = {
-                target.price_model(m.id)
-                for m in ([named] if named else target.models)
-                if named or wanted(rules, m.id, target.price_model(m.id))
-            }
+            models = price_models(target, c.model_id)
             if any(
-                owner_max_jpy(rules, m, junk=c.junk) is not None or self._prices.known(m)
+                owner_max_jpy(target.rules, m, junk=c.junk) is not None or self._prices.known(m)
                 for m in models
             ):
                 return False
@@ -217,13 +264,13 @@ class Listings:
                 return c
         return None
 
-    def next(self, now: datetime, *, fresh_only: bool = False) -> Candidate | None:
+    def next(self, now: datetime) -> Candidate | None:
         """The newest that may be opened, backlog aside."""
         for c in self._ready(now, backlog=False):
             fresh = now - c.at <= self._schedule.late_after(c.watch_id, now)
             # Over the share it waits for room only while it is fresh. Else a broad watch's old
             # listings would use up the next day's share before the new ones come.
-            if not fresh and (fresh_only or c.closed):
+            if not fresh and c.closed:
                 continue
             # Work begun before a restart has been counted already.
             if c.trigger or self._recent(c.listing_id) or self._shares.may_open(c.watch_id):
@@ -418,14 +465,20 @@ class Listings:
             self._save(listing, found, photo_hash, total)
             return
         if record is None or candidate.trigger is None:
+            if _above(total, self._highest(watch_id, found.model_id, found.junk)):
+                self._leave(candidate, listing.price_jpy)  # the caller saves
+                return
             photo_hash = await self._first_photo_hash(listing, photos, watch_id, stamp)
             self._schedule.check(watch_id, stamp)
             same = self._deduper.check(listing, watch_id, photo_hash, total)
             if not same.proceed:
                 self._save(listing, found, photo_hash, total)
                 return
-            cheaper = same.status is DedupStatus.RELIST_CHEAPER
-            candidate.trigger = AlertTrigger.RELIST_CHEAPER if cheaper else AlertTrigger.NEW_LISTING
+            candidate.trigger = AlertTrigger.NEW_LISTING
+            if same.status is DedupStatus.RELIST_CHEAPER:
+                candidate.trigger = AlertTrigger.RELIST_CHEAPER
+            elif candidate.cheaper:
+                candidate.trigger = AlertTrigger.PRICE_DROP
             candidate.possible_relist = same.status is DedupStatus.POSSIBLE_RELIST
             self._memory.save()
         record, results = self._save(listing, found, photo_hash, total)
@@ -438,7 +491,9 @@ class Listings:
             candidate.trigger or AlertTrigger.NEW_LISTING,
             photos,
             possible_relist=candidate.possible_relist,
-            event_at=listing.listed_at or record.first_seen_at,
+            event_at=candidate.at
+            if candidate.cheaper
+            else listing.listed_at or record.first_seen_at,
         )
 
     def _save(
@@ -650,6 +705,10 @@ class Listings:
             event_at=now,
             listed_since=entry.added_at,
         )
+
+
+def _above(price_jpy: int, highest: int | None) -> bool:
+    return highest is not None and price_jpy > highest
 
 
 def _content(listing: ListingDetail) -> tuple[object, ...]:

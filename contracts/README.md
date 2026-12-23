@@ -226,6 +226,13 @@ all new ones, use at most half of the watch's share and only openings the day ha
 with a quarter kept for the evening, so that they never keep a new deal closed. What is still
 closed after a day is dropped.
 
+Price first: the search page already shows the price, and opening a listing costs about five
+requests. A listing is out of reach when its price is above the highest price at which it could
+alert (for any wanted model it may be, by its title) divided by 0.7: for a plain watch, above the
+usual price. It is not opened, judged or recorded, so a lower price on a later search page, or an
+edit, makes it new. If only its own page shows that it is out of reach, neither photos nor a read
+are paid for. A price that cannot be worked out yet puts nothing out of reach.
+
 While a model has no usual price yet, no max applies and today's tries at its sold page are not
 used up, its listings wait in the queue: reading them could not lead to an alert.
 

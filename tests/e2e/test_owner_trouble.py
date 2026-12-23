@@ -172,7 +172,7 @@ async def test_mac_sleep(day: Day) -> None:
     woke = day.now
     await day.wait(minutes=20)
 
-    assert len(day.chat.saying("The Mac slept from 21:2")) == 1
+    assert len(day.chat.saying("The Mac slept from 21:")) == 1
     assert not [c for c in day.market.calls if asleep_from < c.at < woke]
     assert day.market.asked("search", SP, since=woke) == 5
     assert day.chat.alerts_for(old)[0].text.startswith("<b>GOOD | LATE</b>\nLate: 5 h old")

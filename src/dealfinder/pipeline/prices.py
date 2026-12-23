@@ -53,8 +53,11 @@ class Prices:
         return min(jobs, key=self._tries, default=None)
 
     def known(self, price_model: str) -> bool:
-        usual = self._store.get_usual(price_model, PriceKind.NORMAL)
-        return usual is not None and usual.median_jpy is not None
+        return self.usual(price_model, PriceKind.NORMAL) is not None
+
+    def usual(self, price_model: str, kind: PriceKind) -> int | None:
+        found = self._store.get_usual(price_model, kind)
+        return found.median_jpy if found else None
 
     def expected(self, price_model: str, now: datetime) -> bool:
         """Its sold page is still to be read today."""

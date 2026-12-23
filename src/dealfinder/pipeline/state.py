@@ -28,6 +28,8 @@ class Candidate(BaseModel):
     search: str = ""  # key of the search that found it
     model_id: str | None = None  # as far as the title tells
     junk: bool = False
+    price_jpy: int | None = None  # as last seen on a search page
+    cheaper: bool = False  # it was seen before at a higher price: `at` is when it fell
     backlog: bool = False  # on sale before the watch looked: opened last, for half the share
     possible_relist: bool = False
     closed: bool = False  # not opened so far: its watch is over its share
@@ -57,6 +59,9 @@ class Saved(BaseModel):
     # By search: what its page showed last time. What is still there but neither seen nor queued has
     # been given up, or was dropped by the filter, and is no news.
     shown: dict[str, list[str]] = Field(default_factory=dict)
+    # By search: listings on its page that were left alone (out of reach or given up), with the
+    # lowest price seen. If one gets cheaper it is new.
+    left: dict[str, dict[str, int]] = Field(default_factory=dict)
     relook: list[str] = Field(default_factory=list)  # searches whose old finds deserve a new look
     specs: dict[str, dict[str, object]] = Field(default_factory=dict)  # watch -> rules dealt with
     review: dict[str, Review] = Field(default_factory=dict)  # watches whose finds are gone through
