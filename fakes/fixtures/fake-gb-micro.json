@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "fixture_id": "fake-gb-micro",
+  "origin": "invented",
+  "pack_id": "gb-micro",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000012",
+    "url": "https://listings.example.invalid/item/m90000000012",
+    "title": "ゲームボーイミクロ 本体 新品未使用 フェイスプレート付",
+    "price_jpy": 7000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "new",
+    "thumbnail_url": "https://photos.example.invalid/fake-gb-micro/1.jpg",
+    "seller_hash": "73b331255625aceb698b2d8624e787fe",
+    "listed_at": "2026-12-20T00:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "新品です。海外倉庫から発送します。箱はありません。",
+    "photo_urls": [
+      "https://photos.example.invalid/fake-gb-micro/1.jpg",
+      "https://photos.example.invalid/fake-gb-micro/2.jpg"
+    ],
+    "seller_rating": {
+      "good": 3,
+      "bad": 2
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/fake-gb-micro/1.jpg",
+      "file": null,
+      "scene": "Front, logo font too thin"
+    },
+    {
+      "url": "https://photos.example.invalid/fake-gb-micro/2.jpg",
+      "file": null,
+      "scene": "Back label with blurred print and no serial"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "fake",
+    "filter_result": {
+      "pack_id": "gb-micro",
+      "drop_reason": null,
+      "model_id": "oxy-001",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "oxy-001",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "none",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "fake",
+      "fake_signs": [
+        "logo font differs",
+        "label has no serial number"
+      ],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "several signs of a copy"
+      ]
+    }
+  }
+}

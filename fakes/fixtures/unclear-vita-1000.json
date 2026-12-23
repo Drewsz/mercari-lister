@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "fixture_id": "unclear-vita-1000",
+  "origin": "invented",
+  "pack_id": "vita",
+  "note": "Model and condition cannot be told; may go out only as CHECK YOURSELF.",
+  "listing": {
+    "listing_id": "m90000000016",
+    "url": "https://listings.example.invalid/item/m90000000016",
+    "title": "PS Vita 本体 ブルー",
+    "price_jpy": 7000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "unknown",
+    "thumbnail_url": "https://photos.example.invalid/unclear-vita-1000/1.jpg",
+    "seller_hash": "203fbc704c48465eec4e5a987735d8c0",
+    "listed_at": "2026-12-20T04:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "動きました。詳しくないので写真で判断してください。",
+    "photo_urls": [
+      "https://photos.example.invalid/unclear-vita-1000/1.jpg"
+    ],
+    "seller_rating": {
+      "good": 0,
+      "bad": 0
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/unclear-vita-1000/1.jpg",
+      "file": null,
+      "scene": "Blurred photo of the front in a dark room"
+    }
+  ],
+  "expect": {
+    "label": "unclear",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "vita",
+      "drop_reason": null,
+      "model_id": "pch-1000",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": null,
+      "item_kind": "console",
+      "works": "unclear",
+      "damage_level": "unclear",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "unclear",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "unusable",
+      "confidence": "low",
+      "instructions_in_listing": false,
+      "reasons": [
+        "one dark, blurred photo"
+      ]
+    }
+  }
+}

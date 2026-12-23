@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "fixture_id": "bundle-gba-sp",
+  "origin": "invented",
+  "pack_id": "gba-sp",
+  "note": "Compared with the console-only price and marked as a bundle.",
+  "listing": {
+    "listing_id": "m90000000015",
+    "url": "https://listings.example.invalid/item/m90000000015",
+    "title": "GBA SP 本体 ソフト8本 まとめ売り ポケモン他",
+    "price_jpy": 5500,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "fair",
+    "thumbnail_url": "https://photos.example.invalid/bundle-gba-sp/1.jpg",
+    "seller_hash": "62ff58c76bfc9bb17d729aa0b480eee7",
+    "listed_at": "2026-12-20T03:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "本体とソフト8本のセットです。本体、ソフトとも動作確認済み。充電器付き。",
+    "photo_urls": [
+      "https://photos.example.invalid/bundle-gba-sp/1.jpg",
+      "https://photos.example.invalid/bundle-gba-sp/2.jpg",
+      "https://photos.example.invalid/bundle-gba-sp/3.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/bundle-gba-sp/1.jpg",
+      "file": null,
+      "scene": "Console and eight cartridges"
+    },
+    {
+      "url": "https://photos.example.invalid/bundle-gba-sp/2.jpg",
+      "file": null,
+      "scene": "Console running"
+    },
+    {
+      "url": "https://photos.example.invalid/bundle-gba-sp/3.jpg",
+      "file": null,
+      "scene": "Charger"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "gba-sp",
+      "drop_reason": null,
+      "model_id": "ags-001",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": true,
+      "matched_words": [
+        "まとめ"
+      ]
+    },
+    "verdict": {
+      "model_id": "ags-001",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": true,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "eight games included",
+        "shown running"
+      ]
+    }
+  }
+}

@@ -1,0 +1,63 @@
+# Copy to config.local.toml in the repo root (gitignored) and fill in every REPLACE_ME.
+# This repo is public: real values never go in this file. Secrets go in neither file.
+
+[telegram]
+owner_chat_id = 0                    # your private chat's number
+keychain_account = "REPLACE_ME"      # macOS Keychain item that holds the bot token
+keychain_service = "REPLACE_ME"
+
+[claude_key]                         # AWS Secrets Manager entry that holds the Claude key
+aws_region = "REPLACE_ME"
+secret_id = "REPLACE_ME"
+
+[storage]                            # relative paths start at this file's folder
+db_path = "data/dealfinder.sqlite3"
+ledger_path = "~/.dealfinder/ledger.sqlite3"           # shared by all checkouts
+limiter_state_path = "~/.dealfinder/mercari-rate.json" # shared by all processes
+seller_salt_path = "~/.dealfinder/seller-salt"
+log_dir = "logs"
+packs_dir = "packs"
+retention_days = 30
+
+[pace]
+day_poll_minutes = 5
+night_poll_minutes = 10              # 02:00-06:00 JST
+night_start_hour_jst = 2
+night_end_hour_jst = 6
+seconds_per_request = 5.0            # cannot be set lower
+max_requests_per_day = 7000          # hard stop, photos included
+late_after_minutes = 30
+no_poll_warning_minutes = 15
+catch_up_max_pages = 5               # per search, after sleep or an outage
+reread_hours = 6
+reread_max_listings = 200
+
+[deal]
+max_percent_of_usual = 70
+buyer_pays_shipping_jpy = 1000
+min_sales = 8
+sold_window_days = 60
+realert_drop_percent = 10
+
+[ai]
+running_cap_usd_per_day = "2.00"     # hard stops; cannot be set higher
+build_cap_usd = "20.00"
+max_parallel_calls = 2
+
+[ai.first_read]
+model = "claude-haiku-5-5"
+max_photos = 4
+max_output_tokens = 4000             # includes thinking
+
+[ai.second_read]
+model = "claude-sonnet-5-6"
+max_photos = 10
+max_output_tokens = 8000
+
+[ai.prices."claude-haiku-5-5"]       # US dollars per million tokens, prompts up to 100K tokens
+input_usd_per_mtok = "0.10"
+output_usd_per_mtok = "0.50"
+
+[ai.prices."claude-sonnet-5-6"]
+input_usd_per_mtok = "2.00"
+output_usd_per_mtok = "10.00"

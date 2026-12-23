@@ -1,0 +1,81 @@
+"""Every exception that crosses a package boundary. Packages raise these, never library errors."""
+
+
+class DealfinderError(Exception):
+    """Base class."""
+
+
+# --- source_mercari ---------------------------------------------------------------------------
+
+
+class SourceError(DealfinderError):
+    """Base class for anything ListingSource raises."""
+
+
+class SourceBlocked(SourceError):
+    """A block, CAPTCHA, login wall, 403 or 429. NEVER retried automatically, not even after a
+    restart: the pipeline stops all Mercari traffic, saves GlobalSettings.blocked_reason and tells
+    the owner. Only the owner clears it (/pause off)."""
+
+
+class SourceUnavailable(SourceError):
+    """Timeout, 5xx or no connection. The source does not retry; the next poll does. When it is
+    not clear whether this is a block, raise SourceBlocked instead."""
+
+
+class SourceChanged(SourceError):
+    """The page loaded but could not be parsed. Skip it; if every poll fails this way, the 15 min
+    warning fires."""
+
+
+class RequestBudgetExhausted(SourceError):
+    """The daily Mercari request cap is used up. No requests until the next JST day."""
+
+
+# --- judge ------------------------------------------------------------------------------------
+
+
+class AIError(DealfinderError):
+    """Base class for anything PaidAI or Judge raises."""
+
+
+class BudgetExceeded(AIError):
+    """The reservation would pass a cap. Nothing was sent, nothing was billed."""
+
+
+class AIUnavailable(AIError):
+    """No key, key refused, or 429/5xx/timeout after the wrapper's own back-off."""
+
+
+class AIBadResponse(AIError):
+    """Refusal, truncation or output that breaks the schema. It WAS billed and is in the ledger."""
+
+
+# --- telegram ---------------------------------------------------------------------------------
+
+
+class NotifyError(DealfinderError):
+    """Base class for anything Notifier raises."""
+
+
+class NotDelivered(NotifyError):
+    """Telegram certainly did not accept the message. Safe to send again later."""
+
+
+class DeliveryUnknown(NotifyError):
+    """The connection broke after sending. Do NOT send again: it may have arrived."""
+
+
+# --- store, config, packs ---------------------------------------------------------------------
+
+
+class NotFound(DealfinderError):
+    """An id that should exist does not."""
+
+
+class ConfigError(DealfinderError):
+    """Config missing, invalid, or still holding placeholders."""
+
+
+class PackError(DealfinderError):
+    """A pack, case, fixture or label file breaks its format. The message names file and field."""

@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "fixture_id": "good-gba-sp",
+  "origin": "invented",
+  "pack_id": "gba-sp",
+  "note": "Plain good deal.",
+  "listing": {
+    "listing_id": "m90000000001",
+    "url": "https://listings.example.invalid/item/m90000000001",
+    "title": "ゲームボーイアドバンスSP 本体 パールブルー 充電器付き",
+    "price_jpy": 5200,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "fair",
+    "thumbnail_url": "https://photos.example.invalid/good-gba-sp/1.jpg",
+    "seller_hash": "e240c737791094cea2aa3b7d76cdd3eb",
+    "listed_at": "2026-12-20T01:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "動作確認済みです。ボタン、音、画面とも問題ありません。天板に細かい擦り傷があります。純正の充電器をお付けします。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-gba-sp/1.jpg",
+      "https://photos.example.invalid/good-gba-sp/2.jpg",
+      "https://photos.example.invalid/good-gba-sp/3.jpg",
+      "https://photos.example.invalid/good-gba-sp/4.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-gba-sp/1.jpg",
+      "file": null,
+      "scene": "Closed unit, light scratches on the lid"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gba-sp/2.jpg",
+      "file": null,
+      "scene": "Open unit running a game, screen even"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gba-sp/3.jpg",
+      "file": null,
+      "scene": "Back label AGS-001, screws intact"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gba-sp/4.jpg",
+      "file": null,
+      "scene": "Original charger"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "gba-sp",
+      "drop_reason": null,
+      "model_id": "ags-001",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "ags-001",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [
+        "fine scratches on the lid"
+      ],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "seller states it was tested",
+        "photo shows it running"
+      ]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "fixture_id": "parts-gba-sp",
+  "origin": "invented",
+  "pack_id": "gba-sp",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000010",
+    "url": "https://listings.example.invalid/item/m90000000010",
+    "title": "GBA SP 部品取り 液晶パネルとヒンジのみ",
+    "price_jpy": 900,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "bad",
+    "thumbnail_url": "https://photos.example.invalid/parts-gba-sp/1.jpg",
+    "seller_hash": "37299bded0a49549b3c5952598d79e1f",
+    "listed_at": "2026-12-20T10:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "分解した部品のセットです。基板はありません。部品取りにどうぞ。",
+    "photo_urls": [
+      "https://photos.example.invalid/parts-gba-sp/1.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/parts-gba-sp/1.jpg",
+      "file": null,
+      "scene": "Loose LCD and hinge on a cloth"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "parts",
+    "filter_result": {
+      "pack_id": "gba-sp",
+      "drop_reason": "skip_word",
+      "model_id": "ags-001",
+      "junk": true,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": [
+        "部品取り"
+      ]
+    },
+    "verdict": null
+  }
+}

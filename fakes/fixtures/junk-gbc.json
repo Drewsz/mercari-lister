@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "fixture_id": "junk-gbc",
+  "origin": "invented",
+  "pack_id": "gbc",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000006",
+    "url": "https://listings.example.invalid/item/m90000000006",
+    "title": "【ジャンク】ゲームボーイカラー 本体 クリアパープル",
+    "price_jpy": 1500,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "poor",
+    "thumbnail_url": "https://photos.example.invalid/junk-gbc/1.jpg",
+    "seller_hash": "753f7b8f6824efe1e18b95965ed164c6",
+    "listed_at": "2026-12-20T06:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "電源が入りません。電池端子に腐食があります。ジャンク品としてお願いします。返品不可。",
+    "photo_urls": [
+      "https://photos.example.invalid/junk-gbc/1.jpg",
+      "https://photos.example.invalid/junk-gbc/2.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/junk-gbc/1.jpg",
+      "file": null,
+      "scene": "Front, screen off"
+    },
+    {
+      "url": "https://photos.example.invalid/junk-gbc/2.jpg",
+      "file": null,
+      "scene": "Battery bay with green corrosion"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "junk",
+    "filter_result": {
+      "pack_id": "gbc",
+      "drop_reason": null,
+      "model_id": "cgb-001",
+      "junk": true,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": [
+        "ジャンク"
+      ]
+    },
+    "verdict": {
+      "model_id": "cgb-001",
+      "item_kind": "console",
+      "works": "no",
+      "damage_level": "major",
+      "damage": [
+        "corroded battery contacts"
+      ],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "does not power on"
+      ]
+    }
+  }
+}

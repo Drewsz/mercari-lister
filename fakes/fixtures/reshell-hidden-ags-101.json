@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "fixture_id": "reshell-hidden-ags-101",
+  "origin": "invented",
+  "pack_id": "gba-sp",
+  "note": "Backlit SP: import or reshell. Nothing in the words says so.",
+  "listing": {
+    "listing_id": "m90000000014",
+    "url": "https://listings.example.invalid/item/m90000000014",
+    "title": "GBA SP 本体 画面とても明るいです グラファイト",
+    "price_jpy": 7000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "like_new",
+    "thumbnail_url": "https://photos.example.invalid/reshell-hidden-ags-101/1.jpg",
+    "seller_hash": "0044add045ad72038b782f79b9f78863",
+    "listed_at": "2026-12-20T02:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "動作良好です。画面が明るいタイプです。",
+    "photo_urls": [
+      "https://photos.example.invalid/reshell-hidden-ags-101/1.jpg",
+      "https://photos.example.invalid/reshell-hidden-ags-101/2.jpg",
+      "https://photos.example.invalid/reshell-hidden-ags-101/3.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/reshell-hidden-ags-101/1.jpg",
+      "file": null,
+      "scene": "Very bright backlit screen"
+    },
+    {
+      "url": "https://photos.example.invalid/reshell-hidden-ags-101/2.jpg",
+      "file": null,
+      "scene": "Shell with no wear, screws of a different colour"
+    },
+    {
+      "url": "https://photos.example.invalid/reshell-hidden-ags-101/3.jpg",
+      "file": null,
+      "scene": "Back label AGS-101"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "modded",
+    "filter_result": {
+      "pack_id": "gba-sp",
+      "drop_reason": null,
+      "model_id": "ags-001",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "ags-101",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "none",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "suspected",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "backlit screen",
+        "screws do not match the shell"
+      ]
+    }
+  }
+}

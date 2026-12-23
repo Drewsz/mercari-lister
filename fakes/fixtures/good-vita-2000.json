@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "fixture_id": "good-vita-2000",
+  "origin": "invented",
+  "pack_id": "vita",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000003",
+    "url": "https://listings.example.invalid/item/m90000000003",
+    "title": "PlayStation Vita PCH-2000 ブラック 本体 動作確認済",
+    "price_jpy": 11000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "like_new",
+    "thumbnail_url": "https://photos.example.invalid/good-vita-2000/1.jpg",
+    "seller_hash": "011b4c5dc74ed46859461d3e102cd14b",
+    "listed_at": "2026-12-20T03:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "初期化済みです。スティックのドリフトなし、タッチも正常です。画面は保護フィルムを貼って使用していました。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-vita-2000/1.jpg",
+      "https://photos.example.invalid/good-vita-2000/2.jpg",
+      "https://photos.example.invalid/good-vita-2000/3.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-vita-2000/1.jpg",
+      "file": null,
+      "scene": "Front with home screen on"
+    },
+    {
+      "url": "https://photos.example.invalid/good-vita-2000/2.jpg",
+      "file": null,
+      "scene": "Back, touch pad clean"
+    },
+    {
+      "url": "https://photos.example.invalid/good-vita-2000/3.jpg",
+      "file": null,
+      "scene": "Settings screen showing the model"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "vita",
+      "drop_reason": null,
+      "model_id": "pch-2000",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "pch-2000",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "none",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "tested sticks and touch",
+        "screen clean when lit"
+      ]
+    }
+  }
+}

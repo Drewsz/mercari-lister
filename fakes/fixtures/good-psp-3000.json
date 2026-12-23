@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "fixture_id": "good-psp-3000",
+  "origin": "invented",
+  "pack_id": "psp",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000004",
+    "url": "https://listings.example.invalid/item/m90000000004",
+    "title": "PSP-3000 パールホワイト 本体 バッテリー付き",
+    "price_jpy": 6000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "fair",
+    "thumbnail_url": "https://photos.example.invalid/good-psp-3000/1.jpg",
+    "seller_hash": "8df595c1f8ea72c83ce5663fd5fb582f",
+    "listed_at": "2026-12-20T04:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "UMDの読み込み確認済みです。バッテリーの膨らみはありません。角に小さな傷があります。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-psp-3000/1.jpg",
+      "https://photos.example.invalid/good-psp-3000/2.jpg",
+      "https://photos.example.invalid/good-psp-3000/3.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-psp-3000/1.jpg",
+      "file": null,
+      "scene": "Front, menu shown"
+    },
+    {
+      "url": "https://photos.example.invalid/good-psp-3000/2.jpg",
+      "file": null,
+      "scene": "Back with UMD door closed, label PSP-3000"
+    },
+    {
+      "url": "https://photos.example.invalid/good-psp-3000/3.jpg",
+      "file": null,
+      "scene": "Battery lying flat"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "psp",
+      "drop_reason": null,
+      "model_id": "psp-3000",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "psp-3000",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [
+        "small nick on a corner"
+      ],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "UMD read confirmed",
+        "battery not swollen"
+      ]
+    }
+  }
+}

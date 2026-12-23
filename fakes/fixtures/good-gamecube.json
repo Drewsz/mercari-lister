@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "fixture_id": "good-gamecube",
+  "origin": "invented",
+  "pack_id": "gamecube",
+  "note": "",
+  "listing": {
+    "listing_id": "m90000000005",
+    "url": "https://listings.example.invalid/item/m90000000005",
+    "title": "ゲームキューブ 本体 バイオレット DOL-001 コントローラー付き",
+    "price_jpy": 5500,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "good",
+    "thumbnail_url": "https://photos.example.invalid/good-gamecube/1.jpg",
+    "seller_hash": "cb308addd132762fb91f60bb8c826c7f",
+    "listed_at": "2026-12-20T05:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "ディスクの読み込み、メモリーカード、コントローラー全て動作確認しました。ACアダプターとAVケーブル付きです。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-gamecube/1.jpg",
+      "https://photos.example.invalid/good-gamecube/2.jpg",
+      "https://photos.example.invalid/good-gamecube/3.jpg",
+      "https://photos.example.invalid/good-gamecube/4.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-gamecube/1.jpg",
+      "file": null,
+      "scene": "Console front"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gamecube/2.jpg",
+      "file": null,
+      "scene": "Underside label DOL-001 and digital port"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gamecube/3.jpg",
+      "file": null,
+      "scene": "Game running on a TV"
+    },
+    {
+      "url": "https://photos.example.invalid/good-gamecube/4.jpg",
+      "file": null,
+      "scene": "Controller, adapter and cable"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "gamecube",
+      "drop_reason": null,
+      "model_id": "dol-001",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "dol-001",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "shown reading a disc",
+        "all cables present"
+      ]
+    }
+  }
+}

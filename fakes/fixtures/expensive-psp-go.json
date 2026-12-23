@@ -1,0 +1,82 @@
+{
+  "format": 1,
+  "fixture_id": "expensive-psp-go",
+  "origin": "invented",
+  "pack_id": "psp",
+  "note": "Good unit, too dear: goes on the re-read list.",
+  "listing": {
+    "listing_id": "m90000000019",
+    "url": "https://listings.example.invalid/item/m90000000019",
+    "title": "PSP go PSP-N1000 ピアノブラック 本体 極美品",
+    "price_jpy": 16000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "like_new",
+    "thumbnail_url": "https://photos.example.invalid/expensive-psp-go/1.jpg",
+    "seller_hash": "79053b9886733759f5c1c688db4a1655",
+    "listed_at": "2026-12-20T07:00:00Z",
+    "sold_at": null,
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "スライドの動き、ボタンとも良好です。専用USBケーブル付き。",
+    "photo_urls": [
+      "https://photos.example.invalid/expensive-psp-go/1.jpg",
+      "https://photos.example.invalid/expensive-psp-go/2.jpg",
+      "https://photos.example.invalid/expensive-psp-go/3.jpg"
+    ],
+    "seller_rating": {
+      "good": 120,
+      "bad": 1
+    }
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/expensive-psp-go/1.jpg",
+      "file": null,
+      "scene": "Open, menu shown"
+    },
+    {
+      "url": "https://photos.example.invalid/expensive-psp-go/2.jpg",
+      "file": null,
+      "scene": "Closed"
+    },
+    {
+      "url": "https://photos.example.invalid/expensive-psp-go/3.jpg",
+      "file": null,
+      "scene": "Cable"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter_result": {
+      "pack_id": "psp",
+      "drop_reason": null,
+      "model_id": "psp-n1000",
+      "junk": false,
+      "mod_kinds": [],
+      "bundle": false,
+      "matched_words": []
+    },
+    "verdict": {
+      "model_id": "psp-n1000",
+      "item_kind": "console",
+      "works": "yes",
+      "damage_level": "none",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "reshell": "no",
+      "mods": [],
+      "firmware_modded": false,
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "shown running",
+        "cable included"
+      ]
+    }
+  }
+}
