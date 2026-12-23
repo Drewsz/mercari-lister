@@ -453,8 +453,9 @@ async def test_recorder_skips_only_clearly_ordinary_pages_and_not_many(tmp_path:
     with pytest.raises(TooManyUnreadable):
         await record("m7", odd, night="2")  # two in a row
     assert not refused
-    doubtful = {"m8": odd.replace("works", "Access denied"), "m9": "<main>new</main>"}
-    for listing_id, html in doubtful.items():
-        with pytest.raises(SourceBlocked):
-            await record(listing_id, html, night="3")
-    assert len(refused) == 2
+    with pytest.raises(SourceChanged):
+        await record("m8", "<main>new</main>", night="3")
+    assert not refused  # only doubtful: the night ends, the live app goes on
+    with pytest.raises(SourceBlocked):
+        await record("m9", odd.replace("works", "Access denied"), night="3")
+    assert len(refused) == 1

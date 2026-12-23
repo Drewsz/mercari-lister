@@ -6,12 +6,13 @@
     python -m dealfinder.source_mercari.record top-up PACK --ids FILE   chosen by title
 
 Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 5 stopped by pages that only
-our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, odd
-search page or photo) or 2 (refusal), do not go on without a person.
+our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, a page
+that is not clearly ordinary) or 2 (refusal), do not go on without a person.
 
 It can be stopped and started again: whatever is saved is not fetched again. An item page that is
 clearly an ordinary one but cannot be read is kept under unreadable/ and skipped, until 3 in one
-night or 2 in a row. One that is not clearly ordinary counts as a refusal. To open a skipped listing
+night or 2 in a row. One that is not clearly ordinary ends the night at once; one
+with refusal wording is also a block. To open a skipped listing
 again after a parser fix, move its page to unreadable/fixed/. A block is shared through the limiter:
 nothing that uses the same limiter reaches Mercari until a PERSON, having read why, runs
 
@@ -172,10 +173,11 @@ class Recorder:
 
     def _skip(self, listing_id: str, reason: str) -> None:
         html = self._unread_html()
+        if _has_refusal_words(html):
+            self._refuse("refusal wording on an item page")
+            raise SourceBlocked("refusal wording on an item page")
         if not _clearly_ordinary(html, listing_id):
-            reason = f"not clearly an ordinary page ({reason})"
-            self._refuse(reason)
-            raise SourceBlocked(reason)
+            raise SourceChanged(f"not clearly an ordinary page: {reason}")
         write(self._root / "unreadable" / f"{listing_id}.html", html.encode())
         self._count_skipped(reason)
         log.warning("skipped %s, our parser cannot read it: %s", listing_id, reason)
@@ -219,19 +221,21 @@ class Recorder:
 
 
 def _clearly_ordinary(html: str, listing_id: str) -> bool:
-    """Mercari's own item layout, this very listing, and no word of a refusal. (Status 200 is
-    certain: with any other status the source does not get as far as reading the page.)"""
+    """Mercari's own item layout and this very listing. (Status 200 is certain: with any other
+    status the source does not get as far as reading the page.)"""
     tree = LexborHTMLParser(html)
     try:
         shown = parse.product(tree).get("productID")
     except SourceChanged:
         return False
     layout = tree.css_first('[data-testid="item-detail-container"]')
-    return (
-        layout is not None
-        and shown == listing_id
-        and not looks_refused(parse.visible_text(tree))  # last: it takes the scripts out
-    )
+    return layout is not None and shown == listing_id
+
+
+def _has_refusal_words(html: str) -> bool:
+    tree = LexborHTMLParser(html)
+    title = tree.css_first("title")
+    return looks_refused(f"{title.text() if title else ''} {parse.visible_text(tree)}")
 
 
 def _clean(detail: ListingDetail, photo_urls: tuple[str, ...]) -> ListingDetail:
