@@ -31,7 +31,7 @@ from dealfinder.source_mercari.browser import (
 )
 from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.parse import parse_item
-from dealfinder.source_mercari.record import OutOfTime, Recorder, _clear_block
+from dealfinder.source_mercari.record import OutOfTime, Recorder, TooManyUnreadable, _clear_block
 from dealfinder.source_mercari.review import Review, mark, pending, release
 from dealfinder.source_mercari.source import MercariSource
 from fakes.clock import FakeClock
@@ -422,3 +422,39 @@ def test_an_open_auction_has_a_bid_button_instead_of_a_checkout_button() -> None
     assert item is not None
     assert item.auction
     assert not item.sold
+
+
+async def test_recorder_skips_only_clearly_ordinary_pages_and_not_many(tmp_path: Path) -> None:
+    pack = load_pack(ROOT / "packs" / "gba-sp.yaml")
+    loader = FakeLoader()
+    refused: list[str] = []
+
+    async def record(listing_id: str, html: str, night: str = "1") -> None:
+        loader.html = html.replace("m900", listing_id)
+        source, _ = make(loader)
+        recorder = Recorder(
+            source, tmp_path, 0, lambda: loader.html, refuse=refused.append, night=night
+        )
+        await recorder.listings(pack, [listing_id], "general")
+
+    odd = pages.item().replace("購入手続きへ", "new words")
+    await record("m1", odd)
+    await record("m2", pages.item())
+    await record("m3", odd)
+    assert (tmp_path / "unreadable" / "m1.html").exists()
+    with pytest.raises(TooManyUnreadable):
+        await record("m4", odd)  # the third, over several runs
+    opened = len(loader.opened)
+    with pytest.raises(TooManyUnreadable):
+        await record("m5", pages.item())
+    assert len(loader.opened) == opened
+
+    await record("m6", odd, night="2")
+    with pytest.raises(TooManyUnreadable):
+        await record("m7", odd, night="2")  # two in a row
+    assert not refused
+    doubtful = {"m8": odd.replace("works", "Access denied"), "m9": "<main>new</main>"}
+    for listing_id, html in doubtful.items():
+        with pytest.raises(SourceBlocked):
+            await record(listing_id, html, night="3")
+    assert len(refused) == 2

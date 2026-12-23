@@ -5,12 +5,15 @@
     python -m dealfinder.source_mercari.record general PACK --count 25  the first ones, unguided
     python -m dealfinder.source_mercari.record top-up PACK --ids FILE   chosen by title
 
-Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 1 or 2 stopped by an
-unexpected page or a refusal, do not go on without a person.
+Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 5 stopped by pages that only
+our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, odd
+search page or photo) or 2 (refusal), do not go on without a person.
 
-It can be stopped and started again: whatever is saved is not fetched again. Any unexpected page
-ends the run; it is kept under unreadable/. A block is shared through the limiter: nothing that uses
-the same limiter reaches Mercari until a PERSON, having read why, runs
+It can be stopped and started again: whatever is saved is not fetched again. An item page that is
+clearly an ordinary one but cannot be read is kept under unreadable/ and skipped, until 3 in one
+night or 2 in a row. One that is not clearly ordinary counts as a refusal. To open a skipped listing
+again after a parser fix, move its page to unreadable/fixed/. A block is shared through the limiter:
+nothing that uses the same limiter reaches Mercari until a PERSON, having read why, runs
 
     python -m dealfinder.source_mercari.record clear-block
 
@@ -30,6 +33,7 @@ from itertools import chain, zip_longest
 from pathlib import Path
 
 from pydantic import SecretBytes
+from selectolax.lexbor import LexborHTMLParser
 
 from contracts.clock import SystemClock
 from contracts.config import load_config
@@ -50,7 +54,9 @@ from contracts.models import ListingDetail, ListingStatus, ListingSummary, Searc
 from contracts.packs import Pack, load_packs
 from contracts.ratelimit import MercariRateLimiter
 from contracts.retention import expire, write
-from dealfinder.source_mercari.browser import Browser, LoadedPage, LoadedPhoto
+from contracts.rules import JST
+from dealfinder.source_mercari import parse
+from dealfinder.source_mercari.browser import Browser, LoadedPage, LoadedPhoto, looks_refused
 from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.source import MercariSource
 
@@ -58,6 +64,14 @@ log = logging.getLogger(__name__)
 
 MAX_PHOTOS = 10  # as many as the judge ever reads
 _SUFFIX = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+
+
+MAX_SKIPPED_PER_NIGHT = 3
+MAX_SKIPPED_IN_A_ROW = 2
+
+
+class TooManyUnreadable(Exception):
+    """The parser needs a fix before more listings are opened."""
 
 
 class OutOfTime(Exception):
@@ -72,12 +86,16 @@ class Recorder:
         photos: int = MAX_PHOTOS,
         unread_html: Callable[[], str] = str,
         out_of_time: Callable[[], bool] = lambda: False,
+        refuse: Callable[[str], None] = lambda _: None,
+        night: str = "",
     ) -> None:
         self._source = source
         self._root = root
         self._photos = photos
         self._unread_html = unread_html
         self._out_of_time = out_of_time
+        self._refuse = refuse  # shares a block with every process
+        self._night = night
 
     async def pages(self, pack: Pack, count: int) -> None:
         """The first search pages, and one sold page per base model for the usual prices."""
@@ -95,8 +113,10 @@ class Recorder:
             if not self._known(listing_id):
                 if self._out_of_time():
                     raise OutOfTime
+                self._check_skipped()  # also when an earlier run of this night reached the limit
                 with self._keep_unreadable(listing_id):
                     await self._listing(pack, listing_id, kind)
+                self._check_skipped()
 
     async def _page(self, pack: Pack, name: str, query: SearchQuery) -> SearchPage:
         path = self._root / pack.id / f"{name}.page.json"
@@ -121,7 +141,12 @@ class Recorder:
 
     async def _listing(self, pack: Pack, listing_id: str, kind: str) -> None:
         folder = self._root / pack.id
-        detail = await self._source.fetch_detail(listing_id)
+        try:
+            detail = await self._source.fetch_detail(listing_id)
+        except SourceChanged as e:
+            self._skip(listing_id, str(e))
+            return
+        self._count_skipped(None)
         if detail is None:
             write(folder / f"{listing_id}.gone", b"")
             return
@@ -145,6 +170,38 @@ class Recorder:
         write(folder / f"{listing_id}.json", fixture.model_dump_json(indent=1).encode())
         log.info("%s: %d listings", pack.id, len(listing_files(folder)))
 
+    def _skip(self, listing_id: str, reason: str) -> None:
+        html = self._unread_html()
+        if not _clearly_ordinary(html, listing_id):
+            reason = f"not clearly an ordinary page ({reason})"
+            self._refuse(reason)
+            raise SourceBlocked(reason)
+        write(self._root / "unreadable" / f"{listing_id}.html", html.encode())
+        self._count_skipped(reason)
+        log.warning("skipped %s, our parser cannot read it: %s", listing_id, reason)
+
+    def _skipped(self) -> dict[str, int]:
+        """Kept in a file, because one night is several runs. (Not .json: that means a listing.)"""
+        path = self._root / "unreadable" / "night.count"
+        saved = json.loads(path.read_bytes()) if path.exists() else {}
+        same = saved.get("night") == self._night
+        return {k: saved[k] if same else 0 for k in ("total", "in_a_row")}
+
+    def _count_skipped(self, reason: str | None) -> None:
+        """None: a page was read."""
+        count = self._skipped()
+        if reason is None and not count["in_a_row"]:
+            return
+        count["total"] += reason is not None
+        count["in_a_row"] = 0 if reason is None else count["in_a_row"] + 1
+        path = self._root / "unreadable" / "night.count"
+        write(path, json.dumps({"night": self._night, **count}).encode())
+
+    def _check_skipped(self) -> None:
+        count = self._skipped()
+        if count["total"] >= MAX_SKIPPED_PER_NIGHT or count["in_a_row"] >= MAX_SKIPPED_IN_A_ROW:
+            raise TooManyUnreadable(f"{count['total']} pages, {count['in_a_row']} in a row")
+
     async def _photo(self, folder: Path, stem: str, url: str) -> str | None:
         if saved := _saved_photo(folder, stem):
             return saved
@@ -157,8 +214,24 @@ class Recorder:
 
     def _known(self, listing_id: str) -> bool:
         """In any pack: a listing may be a fixture only once."""
-        endings = ("json", "gone")
+        endings = ("json", "gone", "html")  # html: skipped, under unreadable/
         return any(any(self._root.glob(f"*/{listing_id}.{x}")) for x in endings)
+
+
+def _clearly_ordinary(html: str, listing_id: str) -> bool:
+    """Mercari's own item layout, this very listing, and no word of a refusal. (Status 200 is
+    certain: with any other status the source does not get as far as reading the page.)"""
+    tree = LexborHTMLParser(html)
+    try:
+        shown = parse.product(tree).get("productID")
+    except SourceChanged:
+        return False
+    layout = tree.css_first('[data-testid="item-detail-container"]')
+    return (
+        layout is not None
+        and shown == listing_id
+        and not looks_refused(parse.visible_text(tree))  # last: it takes the scripts out
+    )
 
 
 def _clean(detail: ListingDetail, photo_urls: tuple[str, ...]) -> ListingDetail:
@@ -274,6 +347,8 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
         args.photos,
         lambda: browser.last_html,
         lambda: args.until is not None and clock.now() >= args.until,
+        limiter.block,
+        str(clock.now().astimezone(JST).date()),
     )
     if args.step == "pages":
         work = recorder.pages(pack, args.pages)
@@ -294,8 +369,11 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
     except RequestBudgetExhausted as e:
         log.warning("%s. Run again tomorrow.", e)
         return 3
+    except TooManyUnreadable as e:
+        log.error("stopped, our parser cannot read: %s. Fix it from unreadable/ first.", e)
+        return 5
     except (SourceUnavailable, SourceChanged) as e:
-        log.error("stopped at an unexpected page: %s. Look at unreadable/ before going on.", e)
+        log.error("stopped at an unexpected answer: %s. Do not go on without a person.", e)
         return 1
     finally:
         await source.close()

@@ -93,7 +93,7 @@ def parse_search(html: str, status: str) -> SearchResult:
     tree = LexborHTMLParser(html)
     cells = tree.css(TILE)
     if not cells:
-        if NO_RESULTS in _visible_text(tree):
+        if NO_RESULTS in visible_text(tree):
             return SearchResult((), None, 0, False)
         raise SourceChanged("search page: no listings and no 'no results' message")
     if _values(tree.css('select[name="sortOrder"] option[selected]')) != [NEWEST]:
@@ -143,11 +143,11 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
     tree = LexborHTMLParser(html)
     info = tree.css_first('[data-testid="item-detail-container"]')
     if info is None:
-        if any(text in _visible_text(tree) for text in GONE):
+        if any(text in visible_text(tree) for text in GONE):
             return None
         raise SourceChanged("item page: unknown layout")
-    product = _product(tree)
-    if product.get("productID") != listing_id:
+    data = product(tree)
+    if data.get("productID") != listing_id:
         raise SourceChanged("item page: shows another listing")
     price_text = _text(info, "price", "item page")
     open_auction = info.css_first('[data-testid="bid-button-container"]') is not None
@@ -155,7 +155,7 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
     button = _text(info, container, "item page")
     auction = any(word in price_text or word in button for word in _AUCTION)
     price = _yen(price_text, "item page")
-    offer = product.get("offers")
+    offer = data.get("offers")
     if not isinstance(offer, dict) or (offer.get("price") != price and not auction):
         raise SourceChanged("item page: the two prices on the page differ")
     seller = info.css_first('a[data-location="item_details:seller_info"]') or tree.css_first(
@@ -177,14 +177,14 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         shipping=_text(tree, "配送料の負担", "item page"),
         condition=condition.text(deep=False).strip(),
         description=_text(info, "description", "item page", may_be_empty=True),
-        photo_urls=_photos(product, listing_id),
+        photo_urls=_photos(data, listing_id),
         seller_hash=hash_seller(profile[1]),
         stars_and_reviews=_rating(seller.attributes.get("aria-label") or ""),
         age=_age(info),
     )
 
 
-def _product(tree: LexborHTMLParser) -> dict[str, object]:
+def product(tree: LexborHTMLParser) -> dict[str, object]:
     for script in tree.css('script[type="application/ld+json"]'):
         try:
             data = json.loads(script.text())
@@ -255,7 +255,7 @@ def _values(nodes: Iterable[LexborNode]) -> list[str | None]:
     return [node.attributes.get("value") for node in nodes]
 
 
-def _visible_text(tree: LexborHTMLParser) -> str:
+def visible_text(tree: LexborHTMLParser) -> str:
     """The page's scripts hold every message it could show, so leave them out."""
     tree.strip_tags(["script", "style", "noscript", "template"])
     return tree.body.text() if tree.body else ""
