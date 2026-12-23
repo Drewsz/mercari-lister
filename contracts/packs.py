@@ -1,34 +1,32 @@
-"""Console packs: `packs/<id>.yaml` and `packs/<id>.cases.jsonl`. See README for an example."""
+"""Packs: optional expert knowledge about a kind of product, as data.
+
+A pack is `packs/<id>.yaml` with test cases in `packs/<id>.cases.jsonl`. A watch may refer to one.
+Adding a pack for any product needs no change of code, and the app works with no packs at all.
+"""
 
 import json
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 import yaml
 from pydantic import Field, HttpUrl, ValidationError, model_validator
 
 from contracts.errors import PackError
-from contracts.models import DropReason, ItemCondition, ListingStatus, Model, ModKind, Slug, Yen
+from contracts.models import (
+    DropReason,
+    ItemCondition,
+    ListingStatus,
+    Model,
+    SaleFormat,
+    Slug,
+    WatchRules,
+    Yen,
+)
 
-# The fixed base models. A pack must define exactly these, and may add variants of them.
-TRACKED_MODELS: dict[str, tuple[str, ...]] = {
-    "gb-classic": ("dmg-01", "mgb-001", "mgb-101"),
-    "gbc": ("cgb-001",),
-    "gba": ("agb-001",),
-    "gba-sp": ("ags-001",),
-    "gb-micro": ("oxy-001",),
-    "gamecube": ("dol-001", "dol-101"),
-    "dsi-ll": ("utl-001",),
-    "vita": ("pch-1000", "pch-1100", "pch-2000"),
-    "psp": ("psp-1000", "psp-2000", "psp-3000", "psp-n1000"),
-}
-# Poll searches per pack. They add up to the 12 the request arithmetic is built on.
-MAX_SEARCHES: dict[str, int] = {
-    pack_id: 2 if pack_id in ("gb-classic", "vita", "psp") else 1 for pack_id in TRACKED_MODELS
-}
 MIN_CASES = 30
+MAX_PACK_SEARCHES = 3
 
 
 class Words(Model):
@@ -36,37 +34,58 @@ class Words(Model):
 
     skip: tuple[str, ...] = ()  # drop when in the TITLE; in a description these say nothing
     skip_anywhere: tuple[str, ...] = ()  # drop when in title or description
+    # Drop when in the TITLE, unless it also has one of UNIT_WORDS: "充電器 純正" is a charger,
+    # "本体 充電器" and "充電器付き" are the product.
+    accessory: tuple[str, ...] = ()
     fake: tuple[str, ...] = ()  # drop, title or description: text that openly says it is a copy
     junk: tuple[str, ...] = ()  # mark, title or description
     junk_in_description: tuple[str, ...] = ()  # mark, description only
-    mods_hardware: tuple[str, ...] = ()  # mark, title or description: shell, screen, backlight
-    mods_firmware: tuple[str, ...] = ()  # mark, title or description: CFW, HENkaku...
+    # Kind of modification -> words that mark it, title or description. The pack names the kinds.
+    mods: dict[Slug, tuple[str, ...]] = Field(default_factory=dict)
     bundle: tuple[str, ...] = ()  # mark, title or description
     # Phrases that cancel a match lying inside them: of any word above, common or the pack's own,
-    # and of any model name. E.g. "ダウンロードソフトのみ" cancels the common "ソフトのみ".
+    # and of any name.
     exceptions: tuple[str, ...] = ()
 
+    def plus(self, other: "Words") -> "Words":
+        """Both together, without repeats."""
+        merged: dict[str, Any] = {
+            key: tuple(dict.fromkeys((*getattr(self, key), *getattr(other, key))))
+            for key in type(self).model_fields
+            if key != "mods"
+        }
+        kinds = dict.fromkeys((*self.mods, *other.mods))
+        merged["mods"] = {
+            k: tuple(dict.fromkeys((*self.mods.get(k, ()), *other.mods.get(k, ())))) for k in kinds
+        }
+        return Words(**merged)
 
-# Apply to every pack. A pack lists only its additions, and cancels with `exceptions`.
+
+# What sellers on this marketplace write about any product. Applies to every watch.
 COMMON_WORDS = Words(
-    skip=("部品取り", "箱のみ", "ソフトのみ", "ケースのみ", "説明書のみ", "互換品"),
+    skip=("部品取り", "箱のみ", "ケースのみ", "説明書のみ", "互換品"),
     junk=("ジャンク", "動作未確認", "現状品"),
     junk_in_description=("部品取り",),
-    mods_hardware=("外装交換", "シェル交換", "IPS", "バックライト化"),
-    bundle=("まとめ",),
+    bundle=("まとめ", "2台セット", "3台セット", "4台セット", "5台セット"),
     exceptions=(
         "ジャンクではありません",
+        "ジャンクではございません",
         "ジャンクではない",
+        "ジャンクじゃない",
         "ジャンク品ではありません",
+        "ジャンク品ではございません",
         "ジャンク品ではない",
         "ノンジャンク",
+        "互換品バッテリー付",
         "まとめ買い",
         "まとめて購入",
         "おまとめ",
     ),
 )
+# A title with one of these offers the unit itself, whatever Words.accessory it names.
+UNIT_WORDS = ("本体", "動作品", "付", "セット", "なし", "無し", "欠品")
 # A skip word ending in のみ ("only") is also cancelled when one of these follows it directly:
-# 箱のみ欠品 (only the box is missing) and 箱のみ傷みあり describe a console.
+# 箱のみ欠品 (only the box is missing) and 箱のみ傷みあり describe the product.
 ONLY_IS_ABOUT_A_FLAW = (
     "欠", "なし", "無", "傷", "キズ", "痛", "破損", "割れ", "汚", "ダメージ", "付", "ありません",
     "ございません",
@@ -82,13 +101,13 @@ class Source(Model):
 Cites = Annotated[tuple[Slug, ...], Field(min_length=1)]  # ids from Pack.sources
 
 
-class PackModel(Model):
-    """A base model (one of TRACKED_MODELS) or a variant of one: a limited edition, an import.
+class ProductModel(Model):
+    """One model of a product: a base model, or a variant of one (a limited edition, an import).
 
-    An edition worth the same as the plain unit needs no variant: put its number (PCHJ-...) in the
-    base model's aliases."""
+    An edition worth the same as the plain unit needs no variant: put its number in the base
+    model's aliases."""
 
-    id: Slug  # unique across all packs
+    id: Slug  # unique across all packs; also what usual prices are filed under
     model_number: str  # matched like an alias
     name: str  # shown in alerts, not matched
     aliases: tuple[str, ...] = ()  # names sellers use for exactly this model
@@ -98,9 +117,8 @@ class PackModel(Model):
     # gets no search of its own, only what turns up on the base model's sold page, so expect
     # "not enough data" and alerts only under the owner's max price.
     sold_keywords: str | None = None  # base models only, and required there: daily sold search
-    flag: str | None = None  # a risk line for every alert, e.g. "Import (backlit screen)"
+    flag: str | None = None  # a risk line for every alert, e.g. "Import"
     check_yourself: bool = False  # also mark every alert "check yourself"
-    cites: Cites
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -109,6 +127,10 @@ class PackModel(Model):
         if self.variant_of is not None and (self.sold_keywords or not self.pricing):
             raise ValueError(f"{self.id}: a variant needs pricing and no sold_keywords")
         return self
+
+
+class PackModel(ProductModel):
+    cites: Cites
 
 
 class PackSearch(Model):
@@ -143,89 +165,119 @@ class Wording(Model):
 
 
 class Complete(Model):
-    """What a complete console unit has. Items beyond both lists make it a bundle."""
+    """What a complete unit has. Items beyond both lists make it a bundle."""
 
-    required: Annotated[tuple[str, ...], Field(min_length=1)]  # e.g. console, battery cover
-    optional: tuple[str, ...] = ()  # e.g. box, manual, charger
+    required: tuple[str, ...] = ()
+    optional: tuple[str, ...] = ()
 
 
-class Pack(Model):
-    format: Literal[1]
-    id: Slug
-    name: str
-    models: Annotated[tuple[PackModel, ...], Field(min_length=1)]
-    searches: Annotated[tuple[PackSearch, ...], Field(min_length=1)]
+class Knowledge(Model):
+    """What is known about a product. A pack fills it in; a watch without a pack has hardly any."""
+
+    product: str  # what it is, in English, e.g. "wireless headphones". For the judge
+    models: Annotated[tuple[ProductModel, ...], Field(min_length=1)]
+    other_names: tuple[str, ...] = ()  # products that are NOT this one but share its wording
+    # Names too vague to say which model it is. One in the title saves it from WRONG_MODEL.
+    family_names: tuple[str, ...] = ()
     words: Words = Words()
-    other_names: tuple[str, ...] = ()  # consoles that are NOT this pack's, e.g. "3DS LL"
     seller_wording: tuple[Wording, ...] = ()
-    faults: Annotated[tuple[Fault, ...], Field(min_length=1)]
-    fake_signs: tuple[Sign, ...]  # may be empty, but must be stated
-    reshell_signs: tuple[Sign, ...]
-    complete: Complete
-    sources: Annotated[tuple[Source, ...], Field(min_length=1)]
+    faults: tuple[Fault, ...] = ()
+    fake_signs: tuple[Sign, ...] = ()
+    alteration_signs: tuple[Sign, ...] = ()  # changed by someone other than the maker
+    model_signs: tuple[Sign, ...] = ()  # how to tell the models apart; not a fault, not a mod
+    complete: Complete = Complete()
+    # Whether a unit can be switched on. If so, "not applicable" is no answer to "does it work".
+    # None = the judge decides.
+    can_be_tested: bool | None = None
 
-    @model_validator(mode="after")
-    def _check(self) -> Self:
-        if self.id not in TRACKED_MODELS:
-            raise ValueError(f"unknown pack id {self.id}")
-        base = {m.id for m in self.models if m.variant_of is None}
-        if base != set(TRACKED_MODELS[self.id]):
-            raise ValueError(f"base models must be exactly {TRACKED_MODELS[self.id]}")
-        ids = [m.id for m in self.models]
-        if len(ids) != len(set(ids)):
-            raise ValueError("duplicate model id")
-        for m in self.models:
-            if m.variant_of and m.variant_of not in base:
-                raise ValueError(f"{m.id}: variant_of must name a base model of this pack")
-        if len(self.searches) > MAX_SEARCHES[self.id]:
-            raise ValueError(f"at most {MAX_SEARCHES[self.id]} searches for this pack")
-        known = {s.id for s in self.sources}
-        signs: Sequence[Sign] = (*self.faults, *self.fake_signs, *self.reshell_signs)
-        cited = {c for m in self.models for c in m.cites} | {c for s in signs for c in s.cites}
-        if missing := cited - known:
-            raise ValueError(f"cites unknown sources: {sorted(missing)}")
-        return self
-
-    def model(self, model_id: str) -> PackModel | None:
+    def model(self, model_id: str) -> ProductModel | None:
         return next((m for m in self.models if m.id == model_id), None)
 
     def price_model(self, model_id: str) -> str:
-        """The model whose usual price and max price apply. KeyError if not in this pack."""
+        """The model whose usual price and max price apply. KeyError if not one of these."""
         found = self.model(model_id)
         if found is None:
             raise KeyError(model_id)
         return found.variant_of if found.variant_of and found.pricing == "base" else found.id
 
-    def all_words(self) -> Words:
-        """COMMON_WORDS plus this pack's own, without repeats."""
-        merged = {
-            key: tuple(dict.fromkeys((*getattr(COMMON_WORDS, key), *getattr(self.words, key))))
-            for key in Words.model_fields
-        }
-        return Words(**merged)
+
+class Pack(Knowledge):
+    """A pack file. Unknown and repeated keys are errors."""
+
+    format: Literal[2]
+    id: Slug
+    name: str
+    models: Annotated[tuple[PackModel, ...], Field(min_length=1)]
+    searches: Annotated[tuple[PackSearch, ...], Field(min_length=1, max_length=MAX_PACK_SEARCHES)]
+    # These must be stated, even if empty, so that nobody forgets to look.
+    faults: Annotated[tuple[Fault, ...], Field(min_length=1)]
+    fake_signs: tuple[Sign, ...]
+    alteration_signs: tuple[Sign, ...]
+    complete: Complete
+    can_be_tested: bool
+    sources: Annotated[tuple[Source, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        base = {m.id for m in self.models if m.variant_of is None}
+        ids = [m.id for m in self.models]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate model id")
+        if any(i[0] == "w" and i[1:].isdigit() for i in (self.id, *ids)):
+            raise ValueError("ids like w1 are kept for watches")
+        for m in self.models:
+            if m.variant_of and m.variant_of not in base:
+                raise ValueError(f"{m.id}: variant_of must name a base model of this pack")
+        known = {s.id for s in self.sources}
+        signs = (*self.faults, *self.fake_signs, *self.alteration_signs, *self.model_signs)
+        cited = {c for m in self.models for c in m.cites} | {c for s in signs for c in s.cites}
+        if missing := cited - known:
+            raise ValueError(f"cites unknown sources: {sorted(missing)}")
+        return self
 
 
-class CaseExpect(Model):
+class Target(Knowledge):
+    """A watch made ready for work: its pack's knowledge, if any, with the owner's wishes. Made by
+    contracts/watches.py; filters, pricing and judge see this and never ask where it came from."""
+
+    watch_id: Slug
+    pack_id: Slug | None
+    name: str  # the owner's name for the watch
+    searches: tuple[PackSearch, ...]
+    phrases: tuple[str, ...] = ()  # only without a pack: how a text names the one model
+    exclude: tuple[str, ...] = ()  # the owner's words, matched like Words.skip
+    rules: WatchRules = WatchRules()
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if (self.pack_id is None) != bool(self.phrases):
+            raise ValueError("phrases are given exactly when there is no pack")
+        return self
+
+
+class FilterExpect(Model):
     """What ListingFilter.check_detail must give. When `drop_reason` is set, only that is
     checked; when it is null, all fields are, so `model_id: null` means "cannot tell"."""
 
     drop_reason: DropReason | None = None
     model_id: Slug | None = None
     junk: bool = False
-    mod_kinds: tuple[ModKind, ...] = ()
+    mods: tuple[Slug, ...] = ()
     bundle: bool = False
 
 
 class PackCase(Model):
-    """One line of `packs/<id>.cases.jsonl`: an invented listing and what the filter must say."""
+    """One line of `packs/<id>.cases.jsonl`: an invented listing and what the filter must say of
+    it for a watch that uses the pack and asks for nothing else."""
 
     case_id: Slug
     title: str
     description: str = ""
     price_jpy: Yen
     status: ListingStatus = ListingStatus.ON_SALE
+    sale_format: SaleFormat = SaleFormat.FIXED_PRICE
     condition: ItemCondition = ItemCondition.UNKNOWN
-    expect: CaseExpect
+    expect: FilterExpect
     note: str = ""
 
 
@@ -260,14 +312,18 @@ def load_pack(path: Path) -> Pack:
 
 def load_packs(packs_dir: Path) -> dict[str, Pack]:
     """All packs by id. A missing or empty folder gives an empty dict."""
-    packs = [load_pack(p) for p in sorted(packs_dir.glob("*.yaml"))]
+    packs = {p.id: p for p in map(load_pack, sorted(packs_dir.glob("*.yaml")))}
+    check_model_ids(packs)
+    return packs
+
+
+def check_model_ids(packs: Mapping[str, Pack]) -> None:
     owners: dict[str, str] = {}
-    for pack in packs:
+    for pack in packs.values():
         for m in pack.models:
             if m.id in owners:
                 raise PackError(f"model id {m.id} is in both {owners[m.id]} and {pack.id}")
             owners[m.id] = pack.id
-    return {p.id: p for p in packs}
 
 
 def read_jsonl(path: Path) -> Iterator[tuple[int, str]]:

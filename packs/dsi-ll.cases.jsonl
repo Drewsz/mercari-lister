@@ -24,8 +24,8 @@
 {"case_id": "parts-board", "title": "DSi LL 部品取り用 基板のみ", "description": "液晶なし", "price_jpy": 1500, "expect": {"drop_reason": "skip_word"}}
 {"case_id": "not-junk", "title": "DSiLL ダークブラウン 本体 ジャンクではありません", "description": "問題なく使えます", "price_jpy": 6500, "expect": {"model_id": "utl-001"}}
 {"case_id": "untested", "title": "DSi LL 本体 動作未確認 充電器がないため", "description": "現状品です", "price_jpy": 3000, "expect": {"model_id": "utl-001", "junk": true}}
-{"case_id": "reshell", "title": "DSi LL 本体 外装交換済み クリアブルー", "description": "社外シェルです。中身は純正", "price_jpy": 8000, "expect": {"model_id": "utl-001", "mod_kinds": ["hardware"]}}
-{"case_id": "cfw", "title": "DSi LL 本体 Unlaunch導入済み 32GB SD付き", "description": "CFW入りです", "price_jpy": 9000, "expect": {"model_id": "utl-001", "mod_kinds": ["firmware"]}}
+{"case_id": "reshell", "title": "DSi LL 本体 外装交換済み クリアブルー", "description": "社外シェルです。中身は純正", "price_jpy": 8000, "expect": {"model_id": "utl-001", "mods": ["hardware"]}}
+{"case_id": "cfw", "title": "DSi LL 本体 Unlaunch導入済み 32GB SD付き", "description": "CFW入りです", "price_jpy": 9000, "expect": {"model_id": "utl-001", "mods": ["firmware"]}}
 {"case_id": "not-modded", "title": "DSi LL 未改造 本体 ワインレッド", "description": "CFWなど導入していません", "price_jpy": 7000, "expect": {"model_id": "utl-001"}}
 {"case_id": "mario-25", "title": "DSi LL スーパーマリオ25周年仕様 本体", "description": "箱に傷みあり", "price_jpy": 15000, "expect": {"model_id": "utl-001-mario25"}, "note": "the game character is not a bundled game"}
 {"case_id": "mario-25-official-name", "title": "ニンテンドーDSi LL（スーパーマリオ25周年仕様）", "description": "動作品", "price_jpy": 15000, "expect": {"model_id": "utl-001-mario25"}}

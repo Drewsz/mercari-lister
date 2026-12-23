@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "junk-untested-micro",
   "origin": "invented",
-  "pack_id": "gb-micro",
+  "group": "gb-micro",
   "note": "",
   "listing": {
     "listing_id": "m90000000007",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/junk-untested-micro/1.jpg",
     "seller_hash": "b096a30f28531a1cb8fef5489e20ee56",
     "listed_at": "2026-12-20T07:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "押し入れから出てきました。充電器がないため動作未確認です。現状品でのお渡しになります。",
     "photo_urls": [
@@ -23,9 +22,10 @@
       "https://photos.example.invalid/junk-untested-micro/2.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -42,37 +42,33 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "junk",
-    "filter_result": {
-      "pack_id": "gb-micro",
+    "filter": {
       "drop_reason": null,
       "model_id": "oxy-001",
       "junk": true,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": [
-        "動作未確認",
-        "現状品"
-      ]
+      "mods": []
     },
     "verdict": {
       "model_id": "oxy-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "untested",
       "damage_level": "minor",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
       "instructions_in_listing": false,
       "reasons": [
         "no charger, never switched on"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

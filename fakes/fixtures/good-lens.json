@@ -1,0 +1,74 @@
+{
+  "format": 2,
+  "fixture_id": "good-lens",
+  "origin": "invented",
+  "group": "lens",
+  "note": "A watch without a pack. The model is the watch itself.",
+  "listing": {
+    "listing_id": "m90000000024",
+    "url": "https://listings.example.invalid/item/m90000000024",
+    "title": "Canon EF 50mm F1.8 II 単焦点レンズ",
+    "price_jpy": 7500,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "good",
+    "thumbnail_url": "https://photos.example.invalid/good-lens/1.jpg",
+    "seller_hash": "00000000000000000000000000000018",
+    "listed_at": "2026-12-20T01:00:00Z",
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "カビ、クモリはありません。オートフォーカスも動作します。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-lens/1.jpg",
+      "https://photos.example.invalid/good-lens/2.jpg"
+    ],
+    "seller_rating": {
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-lens/1.jpg",
+      "file": null,
+      "scene": "Lens, front"
+    },
+    {
+      "url": "https://photos.example.invalid/good-lens/2.jpg",
+      "file": null,
+      "scene": "Lens against the light, clear"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter": {
+      "drop_reason": null,
+      "model_id": "lens",
+      "junk": false,
+      "bundle": false,
+      "mods": []
+    },
+    "verdict": {
+      "model_id": "lens",
+      "item_kind": "product",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "fake verdict"
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "met",
+      "unmet": []
+    }
+  }
+}

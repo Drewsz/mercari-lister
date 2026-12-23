@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "reshell-gba-ips",
   "origin": "invented",
-  "pack_id": "gba",
+  "group": "gba",
   "note": "Works well, but may alert only as MODDED.",
   "listing": {
     "listing_id": "m90000000013",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/reshell-gba-ips/1.jpg",
     "seller_hash": "b825b17ac18bc25778bda3d35bb2292c",
     "listed_at": "2026-12-20T01:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "IPSバックライト液晶に交換し、外装も社外品の新品にしました。動作確認済みです。",
     "photo_urls": [
@@ -24,9 +23,10 @@
       "https://photos.example.invalid/reshell-gba-ips/3.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -48,42 +48,38 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "modded",
-    "filter_result": {
-      "pack_id": "gba",
+    "filter": {
       "drop_reason": null,
       "model_id": "agb-001",
       "junk": false,
-      "mod_kinds": [
-        "hardware"
-      ],
       "bundle": false,
-      "matched_words": [
-        "外装交換",
-        "IPS"
+      "mods": [
+        "hardware"
       ]
     },
     "verdict": {
       "model_id": "agb-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "none",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "yes",
-      "mods": [
-        "IPS screen",
-        "third-party shell"
-      ],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
       "instructions_in_listing": false,
       "reasons": [
         "seller states the modifications"
-      ]
+      ],
+      "altered": "yes",
+      "alterations": [
+        "IPS screen",
+        "third-party shell"
+      ],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

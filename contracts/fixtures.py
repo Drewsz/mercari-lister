@@ -15,7 +15,6 @@ from pydantic import Field, ValidationError, model_validator
 
 from contracts.errors import PackError
 from contracts.models import (
-    FilterResult,
     JudgeVerdict,
     ListingDetail,
     ListingSummary,
@@ -23,7 +22,7 @@ from contracts.models import (
     SearchPage,
     Slug,
 )
-from contracts.packs import explain
+from contracts.packs import FilterExpect, explain
 
 
 class LabelKind(StrEnum):
@@ -40,8 +39,8 @@ class BadKind(StrEnum):
     PARTS = "parts"
     ACCESSORY = "accessory"
     FAKE = "fake"
-    MODDED = "modded"  # reshelled or modified: may alert, but only as MODDED
-    OTHER = "other"  # games only, another console
+    MODDED = "modded"  # altered or modified: may alert, but only as MODDED
+    OTHER = "other"  # another product
 
 
 class FixtureOrigin(StrEnum):
@@ -60,27 +59,28 @@ class FixturePhoto(Model):
 
 
 class FixtureExpect(Model):
-    """Invented fixtures only: the canned answers the fakes give."""
+    """Invented fixtures only: the canned answers the fakes give. For a watch without a pack,
+    whose model id is the watch id, `model_id` is the fixture's group."""
 
     label: LabelKind
     bad_kind: BadKind | None = None
-    filter_result: FilterResult
+    filter: FilterExpect  # with drop_reason set, only that is compared
     verdict: JudgeVerdict | None  # None when the filter drops it, so the judge is never asked
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         if (self.label is LabelKind.MUST_NOT_PASS) != (self.bad_kind is not None):
             raise ValueError("bad_kind goes with must_not_pass, and only with it")
-        if self.filter_result.passed != (self.verdict is not None):
+        if (self.filter.drop_reason is None) != (self.verdict is not None):
             raise ValueError("give a verdict exactly when the filter passes")
         return self
 
 
 class ListingFixture(Model):
-    format: Literal[1]
+    format: Literal[2]
     fixture_id: Slug  # also the file name; in recorded fixtures the listing id in lower case
     origin: FixtureOrigin
-    pack_id: Slug
+    group: Slug  # what it is a sample of: a pack id, or a watch of fakes/samples.json
     note: str = ""
     listing: ListingDetail
     photos: tuple[FixturePhoto, ...]  # same urls and order as listing.photo_urls
@@ -101,12 +101,12 @@ class ListingFixture(Model):
 
 
 class Label(Model):
-    """One line of `labels/<pack>-<a|b>.jsonl`."""
+    """One line of `labels/<group>-<a|b>.jsonl`."""
 
     fixture_id: Slug
     label: LabelKind
     bad_kind: BadKind | None = None  # exactly when label is must_not_pass
-    model_id: Slug | None = None  # None = cannot tell, or not a console
+    model_id: Slug | None = None  # None = cannot tell, or not the product
     bundle: bool = False
     note: str = Field(default="", max_length=300)  # no seller details
 

@@ -1,9 +1,11 @@
 # Original Game Boy Advance (AGB-001). The SP and the micro have their own packs.
 # Pages were read through a summarising tool. Where a source note says "unverified", the wording or
 # number next to it has no source.
-format: 1
+format: 2
 id: gba
 name: Game Boy Advance
+product: "Game Boy Advance game console"   # told to the judge
+can_be_tested: true
 models:
   - id: agb-001
     model_number: AGB-001
@@ -80,6 +82,7 @@ other_names:
   - Analogue Pocket
 words:
   skip:
+    - ソフトのみ
     - 空箱
     - カセットのみ
     - カバーのみ
@@ -130,27 +133,32 @@ words:
     - 動作確認していません
     - 動作確認しておりません
     - 動作確認できていません
-  mods_hardware:
-    - バックライト液晶
-    - バックライト搭載
-    - バックライト仕様
-    - フロントライト
-    - AGS-101液晶
-    - 液晶交換
-    - 液晶換装
-    - 液晶のみ交換
-    - 外装のみ交換
-    - シェルのみ交換
-    - 外装を交換
-    - シェルを交換
-    - シェルに交換
-    - 新品シェル
-    - 社外シェル
-    - 社外外装
-    - 社外品シェル
-    - 輝度調整
-    - Type-C化
-    - USB-C化
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - バックライト液晶
+      - バックライト搭載
+      - バックライト仕様
+      - フロントライト
+      - AGS-101液晶
+      - 液晶交換
+      - 液晶換装
+      - 液晶のみ交換
+      - 外装のみ交換
+      - シェルのみ交換
+      - 外装を交換
+      - シェルを交換
+      - シェルに交換
+      - 新品シェル
+      - 社外シェル
+      - 社外外装
+      - 社外品シェル
+      - 輝度調整
+      - Type-C化
+      - USB-C化
   bundle:
     - ソフト付
     - ソフトセット
@@ -258,7 +266,7 @@ faults:
   - {sign: "battery cover missing: 電池蓋欠品, 電池カバーなし", where: both, severity: minor, cites: [surugaya-archive]}
   - {sign: "red power lamp while on: low batteries, or a dirty power switch", where: photo, severity: minor, cites: [ifixit-trouble, gb-wiki]}
 fake_signs: []  # no source describing counterfeit AGB-001 consoles was found
-reshell_signs:
+alteration_signs:
   - {sign: "the screen is lit by itself, bright and even: a mod, because the original has no light", where: photo, cites: [ifixit-device, game-watch]}
   - {sign: "screen window larger than normal or with an uneven cut edge", where: photo, cites: [game-watch]}
   - {sign: "text says IPS液晶, バックライト液晶, 液晶交換 or 輝度調整", where: text, cites: [choge-blog, game-watch]}

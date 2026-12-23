@@ -1,7 +1,9 @@
 # Seller wording, spellings and price limits come from the pack author, not from sampled listings.
-format: 1
+format: 2
 id: gb-micro
 name: Game Boy Micro
+product: "Game Boy Micro game console"   # told to the judge
+can_be_tested: true
 models:
   - id: oxy-001
     model_number: OXY-001
@@ -82,6 +84,7 @@ other_names:
    ゲームボーイプレーヤー, ニンテンドーDS, DS Lite, ミクロマン]
 words:
   skip:
+    - ソフトのみ
     # one part or accessory
     - 空箱
     - 取説のみ
@@ -168,32 +171,37 @@ words:
     - 起動しません
     - バッテリー膨張
     - バッテリーが膨張
-  mods_hardware:
-    - 外装を交換
-    - 外装のみ交換済
-    - 外装新品交換
-    - 新品外装
-    - 社外外装
-    - 互換外装
-    - シェルを交換
-    - シェルのみ交換済
-    - 社外シェル
-    - 互換シェル
-    - リシェル
-    - リファビッシュ
-    - 再塗装
-    - 塗装済
-    - リペイント
-    - カスタム品
-    - カスタム済
-    - 改造品
-    - 改造済
-    - USB-C化
-    - Type-C化
-    - TypeC化
-    - タイプC化
-    - オーバークロック
-    - クロックアップ
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - 外装を交換
+      - 外装のみ交換済
+      - 外装新品交換
+      - 新品外装
+      - 社外外装
+      - 互換外装
+      - シェルを交換
+      - シェルのみ交換済
+      - 社外シェル
+      - 互換シェル
+      - リシェル
+      - リファビッシュ
+      - 再塗装
+      - 塗装済
+      - リペイント
+      - カスタム品
+      - カスタム済
+      - 改造品
+      - 改造済
+      - USB-C化
+      - Type-C化
+      - TypeC化
+      - タイプC化
+      - オーバークロック
+      - クロックアップ
   bundle: [ソフト付き, ソフトセット, カセット付き, ソフト1本, ソフト2本, ソフト3本, ソフト4本, ソフト5本, ソフト10本]
   exceptions:
     # the console comes with the part
@@ -317,7 +325,7 @@ faults:
 fake_signs:
   - {sign: "Runs Game Boy or Game Boy Color cartridges, which a real Micro cannot", where: both, cites: [nintendo-spec]}
   - {sign: "Shape clearly not 101 x 50 mm landscape with a 2.0 inch screen", where: photo, cites: [nintendo-spec]}
-reshell_signs:
+alteration_signs:
   - {sign: "Gold or chrome body, sold only as an aftermarket metal shell", where: photo, cites: [zedlabz, handheldlegend, nintendo-color]}
   - {sign: "Parts that do not fit or uneven gaps between shell parts", where: photo, cites: [handheldlegend]}
   - {sign: "Famicom, Pokemon or MOTHER 3 plate on a body of another colour: a plate swap, not that edition and not a reshell", where: photo, cites: [nintendo-color, famitsu]}

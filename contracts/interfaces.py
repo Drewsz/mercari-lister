@@ -33,13 +33,13 @@ from contracts.models import (
     ListingDetail,
     ListingRecord,
     ListingSummary,
-    ModelSettings,
     Notice,
     Photo,
     PriceKind,
     PurgeReport,
     ReadStage,
     RequestCount,
+    RereadEntry,
     SearchPage,
     SearchQuery,
     SoldClass,
@@ -49,7 +49,9 @@ from contracts.models import (
     SpendTotals,
     StoredListing,
     UsualPrice,
-    WatchEntry,
+    Watch,
+    WatchSpec,
+    WatchState,
 )
 
 
@@ -90,10 +92,15 @@ class ListingSource(Protocol):
     Read-only. Never retries. All methods raise SourceBlocked, SourceUnavailable, SourceChanged or
     RequestBudgetExhausted. SourceBlocked means "stop and tell the owner": after raising it once,
     the same source object raises it for every later call without sending anything. The pipeline
-    makes no call at all while GlobalSettings.blocked_reason is set."""
+    makes no call at all while GlobalSettings.blocked_reason is set.
+
+    "One request" in all limits is one page or photo opened by us, not the many files a browser
+    fetches behind it. Pages are loaded with images blocked."""
 
     async def search(self, query: SearchQuery) -> SearchPage:
-        """One page, newest first, one request."""
+        """One page, newest first, one request. Auctions and shop products are left out. A SOLD
+        search is also sorted by listing time. On a repeated first page, older listings may come
+        from memory, with the observed_at of that time."""
         ...
 
     async def fetch_detail(self, listing_id: str) -> ListingDetail | None:
@@ -105,8 +112,13 @@ class ListingSource(Protocol):
         ValueError. None = gone."""
         ...
 
+    def clear_block(self) -> None:
+        """Forget an earlier SourceBlocked. Called by the pipeline when, and only when, the owner
+        has cleared the block with `/pause off`; never automatically. Sends nothing."""
+        ...
+
     async def close(self) -> None:
-        """Free the browser. Safe to call twice."""
+        """Free the browser. Safe to call twice; a later call may open it again."""
         ...
 
 
@@ -115,34 +127,35 @@ class ListingSource(Protocol):
 
 class ListingFilter(Protocol):
     """Implemented by filters. Pure and free: no I/O, same input gives same output. KeyError if
-    `pack_id` is not loaded.
+    `watch_id` is not in Targets. Look the target up on every call: the owner edits watches.
 
-    Text is matched by contracts.matching.match_text and by nothing else, so that packs, their
-    cases and the filter mean the same thing. The rules, with examples, are in that module and in
-    README ("How pack words match"). Drop reasons in order, first match wins: NOT_ON_SALE,
-    PRICE_RANGE (outside every search of the pack), FAKE_WORD, SKIP_WORD, WRONG_MODEL."""
+    The answers are those of contracts/matching.py and of nothing else, so that packs, their cases
+    and the filter mean the same thing; the rules, with examples, are in that module. Drop reasons
+    in order, first match wins: NOT_ON_SALE, NOT_FIXED_PRICE, PRICE_RANGE (outside every search of
+    the target), CONDITION, SELLER_RATING, FAKE_WORD, SKIP_WORD, WRONG_MODEL."""
 
-    def check_summary(self, listing: ListingSummary, pack_id: str) -> FilterResult:
-        """Before opening. Sees the title only, so drops only what is certain."""
+    def check_summary(self, listing: ListingSummary, watch_id: str) -> FilterResult:
+        """Before opening. A search result shows little more than title and price, so condition,
+        shipping and rating usually wait for check_detail."""
         ...
 
-    def check_detail(self, listing: ListingDetail, pack_id: str) -> FilterResult:
-        """After opening: title and description. This result is the one kept."""
+    def check_detail(self, listing: ListingDetail, watch_id: str) -> FilterResult:
+        """After opening. This result is the one kept."""
         ...
 
-    def classify_sold(self, listing: ListingSummary, pack_id: str) -> SoldClass | None:
-        """For usual prices. The listing counts for the model its own title names, not for the
-        one searched, so a limited edition never enters the plain model's median. None = leave
-        out: not sold, dropped, bundle, modded, no single model named, or a variant that has no
-        price of its own (pricing: base)."""
+    def classify_sold(self, listing: ListingSummary, watch_id: str) -> SoldClass | None:
+        """For usual prices: contracts.matching.classify_sold. The listing counts for the model
+        its own title names, not for the one searched, so a limited edition never enters the plain
+        model's median."""
         ...
 
 
 class Deduper(Protocol):
     """Implemented by dedup. Reads the store, never writes to it."""
 
-    def is_seen(self, listing_id: str) -> bool:
-        """True once the listing was opened (Store.save_listing). Checked before opening."""
+    def is_seen(self, listing_id: str, watch_id: str) -> bool:
+        """True once the listing was opened for this watch (Store.save_listing). Checked before
+        opening."""
         ...
 
     def photo_hash(self, photo: Photo) -> str:
@@ -151,48 +164,56 @@ class Deduper(Protocol):
         ...
 
     def check(
-        self, listing: ListingDetail, first_photo_hash: str | None, total_jpy: int
+        self, listing: ListingDetail, watch_id: str, first_photo_hash: str | None, total_jpy: int
     ) -> DedupResult:
-        """Same seller hash plus same first photo or same normalised title = same item. Only
-        earlier listings that ALERTED suppress; the one with the lowest alerted total is compared.
-        An earlier listing that never alerted gives NEW."""
+        """SEEN if this watch has opened it. Then only the seller's earlier listings that ALERTED
+        count, whichever watch it was for, so overlapping watches do not alert twice:
+
+        - same listing id or same normalised title: RELIST, or RELIST_CHEAPER if the total is 10%
+          or more below the lowest total alerted for a match;
+        - else same first photo: POSSIBLE_RELIST, which goes on;
+        - else NEW."""
         ...
 
 
 class PricingEngine(Protocol):
-    """Implemented by pricing. Reads settings and usual prices from the store."""
+    """Implemented by pricing. Reads the switches and usual prices from the store, and the Target
+    with its WatchRules by filter_result.watch_id, on every call. KeyError if that is gone."""
 
     def classify(
         self, filter_result: FilterResult, verdict: JudgeVerdict | None, *, unconfirmed: bool
     ) -> Classification:
         """The rules, all of them applied:
 
-        rejected   item_kind BOX_ONLY, PARTS, ACCESSORY, SOFTWARE or OTHER; authenticity FAKE; or
-                   the filter dropped it.
+        rejected   item_kind anything but PRODUCT or UNCLEAR; authenticity FAKE; or the filter
+                   dropped it.
         junk       filter mark, or works NO or UNTESTED. The verdict cannot clear a filter mark.
-        mod_kinds  HARDWARE: filter mark, reshell YES, or any mods. FIRMWARE: filter mark or
-                   firmware_modded. The verdict cannot clear a mark. Being a variant or an import
-                   (PackModel.flag) is never a mod.
+        mods       the filter's kinds, then the verdict's alterations (or "altered" if it says YES
+                   and names none). The verdict cannot clear a mark. Being a variant or an import
+                   (ProductModel.flag) is never a mod.
         bundle     filter mark or verdict.
         unclear    no verdict; unconfirmed; works, damage, authenticity or item_kind UNCLEAR;
-                   authenticity SUSPECT; reshell SUSPECTED; damage MAJOR; photos UNUSABLE;
-                   confidence LOW; instructions_in_listing; verdict.model_id None or not in the
-                   packs; or the pack model says check_yourself.
-        model_id   verdict's if it is in a pack, else the filter's.
+                   works NOT_APPLICABLE although Target.can_be_tested is true; authenticity
+                   SUSPECT; altered SUSPECTED; damage MAJOR; photos UNUSABLE; confidence LOW;
+                   instructions_in_listing; verdict.model_id None or not in this target;
+                   must_haves UNCLEAR, or NONE_ASKED although the watch asks for some; or the
+                   model says check_yourself.
+        model_id   verdict's if it is in this target, else the filter's.
         """
         ...
 
     def decide(self, deal: DealInput) -> DealDecision:
-        """Outcomes in order, first match wins: REJECTED, UNKNOWN_MODEL, SWITCHED_OFF (junk or
-        modded unit with its switch off; a unit that is both needs both on), MUTED (the model or
-        its price model is muted), then price.
+        """Outcomes in order, first match wins: REJECTED, UNKNOWN_MODEL, SWITCHED_OFF (when
+        contracts.rules.excluded_by gives a reason), MUTED (the model or its price model is in
+        muted_models), then price.
 
-        Prices and max prices are those of Pack.price_model(model_id): the model itself, or the
+        Prices and max prices are those of Target.price_model(model_id): the model itself, or the
         base model for a variant with pricing "base". A variant with pricing "own" is never
         compared with the base price; until it has 8 sales it can alert only on its own max price.
-        Junk is compared with the JUNK usual price and max_junk_jpy; all else with NORMAL and
-        max_normal_jpy. ALERT if total <= 70% of usual OR total <= max. Otherwise NOT_ENOUGH_DATA
-        if there is no median, else TOO_EXPENSIVE. `risks` includes PackModel.flag."""
+        Junk is compared with the JUNK usual price, all else with NORMAL. The max price is
+        contracts.rules.owner_max_jpy. ALERT if total <= percent_of_usual (default 70%) OR total
+        <= max. Otherwise NOT_ENOUGH_DATA if there is no median, else TOO_EXPENSIVE. `risks`
+        includes ProductModel.flag and unconfirmed must-haves."""
         ...
 
     def record_sold(self, samples: Sequence[SoldSample]) -> None:
@@ -200,8 +221,8 @@ class PricingEngine(Protocol):
         ...
 
     def refresh(self, model_id: str) -> tuple[UsualPrice, UsualPrice]:
-        """Work out and save (NORMAL, JUNK) for one model that has its own price. Called daily
-        after record_sold, for base models and for variants with pricing "own"."""
+        """Work out and save (NORMAL, JUNK) for one model. Called daily after record_sold, for each
+        of PriceJob.refresh."""
         ...
 
 
@@ -238,9 +259,10 @@ class PaidAI(Protocol):
     scope is fixed when it is built, so a caller cannot pick a roomier cap."""
 
     async def complete(self, request: AIRequest) -> AIResponse:
-        """Reserve the worst case (all input plus max_output_tokens), call, settle. At most 2
-        calls at once per process; backs off on 429. When it is unknown whether a call was billed
-        (timeout), the reservation stays. Raises BudgetExceeded, AIUnavailable, AIBadResponse."""
+        """Reserve the worst case (all input plus max_output_tokens), call, settle. At most
+        max_parallel_calls (2) at once ON THIS MACHINE, over all processes, because the key is
+        shared; backs off on 429. When it is unknown whether a call was billed (timeout), the
+        reservation stays. Raises BudgetExceeded, AIUnavailable, AIBadResponse."""
         ...
 
 
@@ -255,8 +277,30 @@ class Judge(Protocol):
         stage: ReadStage,
     ) -> JudgeResult:
         """Photos in page order; extras beyond the stage's limit are ignored. An answer whose
-        model_id is not in the pack comes back as None. Raises like PaidAI.complete. Does not
-        save anything but the ledger entry."""
+        model_id is not in the target comes back as None. Raises like PaidAI.complete. Does not
+        save anything but the ledger entry.
+
+        The target comes from Targets by filter_result.watch_id on every call; KeyError if it is
+        gone. The system prompt names no product. What the product is, its models, signs and
+        faults, and the owner's must_have go into trusted_text, as far as the target has them."""
+        ...
+
+
+class WatchParser(Protocol):
+    """Implemented by judge, called by telegram."""
+
+    async def propose(self, text: str, current: WatchSpec | None) -> WatchSpec:
+        """Turn the owner's sentence into a watch, or into an edited copy of `current`. Is told
+        the ids, names and models of the packs, and sets pack_id if one fits. Uses
+        PaidAI (first-read model, purpose "watch_text", schema contracts.verdict.WATCH_JSON_SCHEMA)
+        with the sentence as trusted_text. Saves nothing: the owner confirms first. Raises like
+        PaidAI.complete; AIBadResponse also when the answer is not a valid WatchSpec or names an
+        unknown pack or model.
+
+        Conventions: phrases are what Japanese sellers write (brand and model number, at most 3).
+        "under 15,000" sets price_max_jpy AND max_total_jpy, so nothing dearer alerts and anything
+        in range does. Colour, box and the like go to must_have, in the owner's words. What the
+        sentence does not mention keeps its default or its current value."""
         ...
 
 
@@ -266,10 +310,10 @@ class Judge(Protocol):
 class Notifier(Protocol):
     """Implemented by telegram, called by pipeline. Writes only to the owner's chat."""
 
-    async def send_alert(self, alert: Alert, photo: Photo | None) -> int:
-        """Return Telegram's message id. Sends the image bytes, never the photo URL (Telegram
-        would fetch it from Mercari). Does not touch the store. Raises NotDelivered or
-        DeliveryUnknown."""
+    async def send_alert(self, alert: Alert, photo: Photo | None, *, silent: bool = False) -> int:
+        """Return Telegram's message id. `silent` (quiet hours) = delivered without a sound. Sends
+        the image bytes, never the photo URL (Telegram would fetch it from Mercari). Does not
+        touch the store. Raises NotDelivered or DeliveryUnknown."""
         ...
 
     async def send_notice(self, notice: Notice) -> None:
@@ -286,19 +330,13 @@ class StatusProvider(Protocol):
 class TelegramBot(Notifier, Protocol):
     async def run(self, status: StatusProvider) -> None:
         """Long-poll for buttons and commands until cancelled; survives network errors. Ignores
-        every other chat and user without replying. Writes settings and feedback straight to the
-        store; the pipeline reads settings afresh for each decision.
+        every other chat and user without replying. Writes watches, settings and feedback straight
+        to the store; everyone reads them afresh for each decision.
 
         Button data (64 bytes at most): `v1:g:<alert_id>`, `v1:b:<alert_id>`, `v1:m:<alert_id>`.
 
-        /list                         models with usual prices, max prices, mute state
-        /add <model>                  unmute a model
-        /max <model> <yen|off> [junk] set or clear a max price; `junk` sets the junk one
-        /junk on|off, /modded on|off
-        /pause, /pause off            stop everything; resume (also clears a block)
-        /status
-        <model> is any pack model id, any case. /max on a variant with pricing "base" answers
-        that the base model's max price applies."""
+        Buttons and commands about watches: README, "Telegram". Their button data is
+        telegram's own business; it starts with `w:`."""
         ...
 
 
@@ -324,38 +362,54 @@ class ListingStore(Protocol):
         first_photo_hash: str | None,
         total_jpy: int,
     ) -> ListingRecord:
-        """Insert or update by listing_id; first_seen_at and alert fields are kept."""
+        """Insert or update by (listing_id, filter_result.watch_id); first_seen_at and alert fields
+        are kept."""
         ...
 
-    def get_record(self, listing_id: str) -> ListingRecord | None: ...
+    def get_record(self, listing_id: str, watch_id: str) -> ListingRecord | None: ...
 
     def records_by_seller(self, seller_hash: str) -> list[ListingRecord]:
-        """Newest first_seen_at first."""
+        """Of all watches, newest first_seen_at first."""
         ...
 
     def save_result(self, result: JudgeResult) -> None:
-        """One per listing and stage; a repeat replaces. NotFound if the listing is unknown."""
+        """One per listing, watch and stage; a repeat replaces. NotFound if the listing is unknown
+        for this watch."""
         ...
 
-    def get_stored(self, listing_id: str) -> StoredListing | None:
+    def get_stored(self, listing_id: str, watch_id: str) -> StoredListing | None:
         """None if unknown or already stripped by purge."""
         ...
 
-
-class WatchStore(Protocol):
-    def put_watch(self, entry: WatchEntry, limit: int) -> None:
-        """Insert or update. Over the limit, entries with the oldest added_at are removed."""
+    def forget_unalerted(self, watch_id: str) -> int:
+        """Delete this watch's records that never alerted, have no alert row and are not on the
+        re-read list, so that they count as unseen again. Returns how many. Called after an
+        edit."""
         ...
 
-    def due_watches(self, now: datetime) -> list[WatchEntry]:
+
+class RereadStore(Protocol):
+    """The re-read list, keyed by (listing_id, watch_id)."""
+
+    def put_reread(self, entry: RereadEntry, limit: int) -> None:
+        """Insert or update; NotFound if the listing is unknown. Over the limit, the watch with the
+        most entries loses its one with the oldest added_at, until it fits: a broad watch cannot
+        push the others out."""
+        ...
+
+    def due_rereads(self, now: datetime) -> list[RereadEntry]:
         """next_read_at <= now, oldest first."""
         ...
 
-    def remove_watch(self, listing_id: str) -> None:
+    def reread_entries(self, watch_id: str) -> list[RereadEntry]:
+        """All entries of one watch, due or not, oldest added_at first."""
+        ...
+
+    def remove_reread(self, listing_id: str, watch_id: str) -> None:
         """No error if absent."""
         ...
 
-    def watch_count(self) -> int: ...
+    def reread_count(self) -> int: ...
 
 
 class PriceStore(Protocol):
@@ -364,7 +418,7 @@ class PriceStore(Protocol):
         ...
 
     def sold_since(self, model_id: str, kind: PriceKind, since: datetime) -> list[SoldSample]:
-        """sold_at >= since, newest first."""
+        """seen_sold_at >= since, newest first."""
         ...
 
     def save_usual(self, price: UsualPrice) -> None: ...
@@ -376,8 +430,10 @@ class PriceStore(Protocol):
 
 class AlertStore(Protocol):
     def create_alert(self, draft: AlertDraft) -> Alert:
-        """State PENDING. If the listing already has a PENDING or SENDING alert, or a SENT one
-        with the same or a lower total, that alert is returned instead: safe to repeat."""
+        """State PENDING. NotFound if the listing is unknown for this watch. If the listing already
+        has a PENDING or SENDING alert, or a SENT one with the same or a lower total, for
+        whichever watch, that alert is returned instead: safe to repeat. CANCELLED ones do not
+        count."""
         ...
 
     def mark_sending(self, alert_id: int, *, late: bool) -> None:
@@ -386,6 +442,10 @@ class AlertStore(Protocol):
 
     def mark_pending(self, alert_id: int) -> None:
         """SENDING -> PENDING, only after NotDelivered."""
+        ...
+
+    def cancel_alert(self, alert_id: int) -> None:
+        """PENDING -> CANCELLED. ValueError from other states."""
         ...
 
     def mark_sent(self, alert_id: int, message_id: int, at: datetime) -> None:
@@ -405,7 +465,8 @@ class AlertStore(Protocol):
     def late_alerts_since(self, since: datetime) -> int: ...
 
     def add_feedback(self, alert_id: int, kind: FeedbackKind, at: datetime) -> None:
-        """Repeat presses are harmless. MUTE also mutes the alert's model, in one transaction.
+        """Repeat presses are harmless. MUTE also, in the same transaction, adds the alert's model
+        to muted_models of a watch with a pack, or sets a watch without one PAUSED.
         NotFound if the alert is unknown."""
         ...
 
@@ -417,12 +478,6 @@ class SettingsStore(Protocol):
 
     def save_global_settings(self, settings: GlobalSettings) -> None: ...
 
-    def model_settings(self, model_id: str) -> ModelSettings:
-        """Defaults if no row exists."""
-        ...
-
-    def save_model_settings(self, settings: ModelSettings) -> None: ...
-
     def get_state(self, key: str) -> str | None:
         """Small pipeline state that must outlive a restart, e.g. `last_successful_poll_at`."""
         ...
@@ -430,13 +485,49 @@ class SettingsStore(Protocol):
     def set_state(self, key: str, value: str) -> None: ...
 
 
-class Store(ListingStore, WatchStore, PriceStore, AlertStore, SettingsStore, Protocol):
-    """Implemented by store on contracts/schema.sql. Every method is one transaction. Take the
-    narrower protocol above when that is all you need."""
+class WatchStore(Protocol):
+    """The owner's watches. Every change here also raises watches_revision."""
+
+    def watches(self) -> list[Watch]:
+        """All of them, DELETED included, by number."""
+        ...
+
+    def add_watch(self, spec: WatchSpec) -> Watch:
+        """ACTIVE, with the next free id w1, w2..."""
+        ...
+
+    def update_watch(self, watch_id: str, spec: WatchSpec, expected_revision: int) -> Watch:
+        """Replace the spec; an unchanged one changes nothing. StaleWatch if the revision has moved
+        on, NotFound if unknown. If `phrases` or `pack_id` change it may be another product: the
+        same transaction deletes the watch's re-read entries and, filed under the watch's own id,
+        sold samples and usual prices. Prices of pack models stay."""
+        ...
+
+    def set_watch_state(self, watch_id: str, state: WatchState) -> Watch:
+        """Safe to repeat. DELETED also deletes the watch's re-read entries; nothing else. A
+        deleted watch can be made ACTIVE again. NotFound if unknown."""
+        ...
+
+    def watches_revision(self) -> int:
+        """Cheap: called on every lookup in Targets."""
+        ...
+
+
+class Store(
+    WatchStore,
+    ListingStore,
+    RereadStore,
+    PriceStore,
+    AlertStore,
+    SettingsStore,
+    Protocol,
+):
+    """Implemented by store on contracts/schema.sql. Every method is one transaction and may also
+    raise StoreError. Take a narrower protocol above when that is all you need."""
 
     def purge(self, now: datetime) -> PurgeReport:
         """For listings first seen over 30 days ago: delete description, photo URLs, verdicts and
-        the watch entry, and blank the photo URL and risks of their alerts. Records, titles and
+        the re-read entry, and blank the photo URL and risks of their alerts. Records, titles and
         prices stay. Sold samples over 90 days old go too. Safe to repeat."""
         ...
 

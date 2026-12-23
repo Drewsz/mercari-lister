@@ -1,9 +1,11 @@
 # PlayStation Vita handhelds. PlayStation Vita TV (VTE-1000) is out of scope.
 # "Unverified" below means: no source was read for it. Seller words without a source are expected
 # wording, to be checked on recorded listings.
-format: 1
+format: 2
 id: vita
 name: PlayStation Vita
+product: "PlayStation Vita game console"   # told to the judge
+can_be_tested: true
 
 models:
   - id: pch-1000
@@ -221,6 +223,7 @@ other_names:
 
 words:
   skip:
+    - ソフトのみ
     - 空箱
     - カセットのみ
     - 充電器のみ
@@ -286,28 +289,33 @@ words:
     - 故障品
     - 充電不可
     - 充電できません
-  mods_hardware:
-    - 外装を交換
-    - シェルを交換
-    - ハウジング交換
-    - 液晶交換
-    - 液晶を交換
-    - 有機EL交換
-    - 有機ELを交換
-    - 画面交換
-  mods_firmware:
-    - HENkaku
-    - 変革
-    - Enso
-    - Ensō
-    - h-encore
-    - CFW
-    - カスタムファームウェア
-    - 改造済  # software on a Vita as far as known (unverified); shells are said to be 交換
-    - 脱獄
-    - SD2Vita  # works on a modified console only
-    - VitaShell
-    - molecularShell
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - 外装を交換
+      - シェルを交換
+      - ハウジング交換
+      - 液晶交換
+      - 液晶を交換
+      - 有機EL交換
+      - 有機ELを交換
+      - 画面交換
+    firmware:
+      - HENkaku
+      - 変革
+      - Enso
+      - Ensō
+      - h-encore
+      - CFW
+      - カスタムファームウェア
+      - 改造済  # software on a Vita as far as known (unverified); shells are said to be 交換
+      - 脱獄
+      - SD2Vita  # works on a modified console only
+      - VitaShell
+      - molecularShell
   bundle:
     - ソフト付
     - ソフトセット
@@ -479,7 +487,7 @@ faults:
 # No report of counterfeit Vita consoles was found.
 fake_signs: []
 
-reshell_signs:
+alteration_signs:
   - {sign: "Text says the shell, housing or screen was replaced (外装交換, シェル交換, 液晶交換)", where: text, cites: [ifixit]}
   - {sign: "Non-original sticks (非純正品のスティックに交換済): a repair to mention, not a reshell", where: both, cites: [rakuma]}
   - {sign: "Body colour that is not one of the official colours or editions of that model. Exclude covers and skins", where: photo, cites: [famitsu-colors, wiki-ja]}

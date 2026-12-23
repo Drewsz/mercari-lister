@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "good-vita-2000",
   "origin": "invented",
-  "pack_id": "vita",
+  "group": "vita",
   "note": "",
   "listing": {
     "listing_id": "m90000000003",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/good-vita-2000/1.jpg",
     "seller_hash": "011b4c5dc74ed46859461d3e102cd14b",
     "listed_at": "2026-12-20T03:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "初期化済みです。スティックのドリフトなし、タッチも正常です。画面は保護フィルムを貼って使用していました。",
     "photo_urls": [
@@ -24,9 +23,10 @@
       "https://photos.example.invalid/good-vita-2000/3.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -48,27 +48,22 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "vita",
+    "filter": {
       "drop_reason": null,
       "model_id": "pch-2000",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "pch-2000",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "none",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -76,7 +71,11 @@
       "reasons": [
         "tested sticks and touch",
         "screen clean when lit"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

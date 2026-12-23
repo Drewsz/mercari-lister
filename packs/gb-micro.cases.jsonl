@@ -14,11 +14,11 @@
 {"case_id": "untested-description", "title": "ゲームボーイミクロ パープル 本体", "description": "充電器がないため動作確認できていません。", "price_jpy": 8000, "expect": {"model_id": "oxy-001", "junk": true}}
 {"case_id": "junk-parts-suggestion", "title": "【ジャンク】ゲームボーイミクロ シルバー 電源入らず", "description": "部品取りにもどうぞ。", "price_jpy": 6000, "expect": {"model_id": "oxy-001", "junk": true}}
 {"case_id": "parts-board", "title": "ゲームボーイミクロ 部品取り用 基板", "description": "動きません。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
-{"case_id": "reshell-gold", "title": "ゲームボーイミクロ 外装交換済み ゴールド 美品", "description": "中身は純正、外装は社外品です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}, "note": "a reshell is not a fake"}
+{"case_id": "reshell-gold", "title": "ゲームボーイミクロ 外装交換済み ゴールド 美品", "description": "中身は純正、外装は社外品です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mods": ["hardware"]}, "note": "a reshell is not a fake"}
 {"case_id": "shell-kit", "title": "ゲームボーイミクロ 交換用シェル ブラック 工具付き", "description": "組み立てはご自身でお願いします。", "price_jpy": 4000, "expect": {"drop_reason": "skip_word"}}
-{"case_id": "shell-only-replaced", "title": "ゲームボーイミクロ 外装のみ交換済み", "description": "基板は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}, "note": "のみ here says what was replaced"}
+{"case_id": "shell-only-replaced", "title": "ゲームボーイミクロ 外装のみ交換済み", "description": "基板は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mods": ["hardware"]}, "note": "のみ here says what was replaced"}
 {"case_id": "no-reshell", "title": "ゲームボーイミクロ ブラック 本体", "description": "外装交換はしていません。純正のままです。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
-{"case_id": "usb-c", "title": "ゲームボーイミクロ USB-C化 動作品", "description": "充電端子を改造しています。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mod_kinds": ["hardware"]}}
+{"case_id": "usb-c", "title": "ゲームボーイミクロ USB-C化 動作品", "description": "充電端子を改造しています。", "price_jpy": 15000, "expect": {"model_id": "oxy-001", "mods": ["hardware"]}}
 {"case_id": "battery-replaced", "title": "ゲームボーイミクロ バッテリー新品交換済み", "description": "互換バッテリーに交換しました。動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}, "note": "repair, not a mod"}
 {"case_id": "battery-only-replaced", "title": "ゲームボーイミクロ バッテリーのみ交換 シルバー", "description": "動作良好です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}
 {"case_id": "compatible-charger", "title": "ゲームボーイミクロ シルバー 動作品", "description": "充電器は互換品です。本体は純正です。", "price_jpy": 15000, "expect": {"model_id": "oxy-001"}}

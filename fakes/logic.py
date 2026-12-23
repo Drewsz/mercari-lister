@@ -10,8 +10,9 @@ from PIL import Image, UnidentifiedImageError
 
 from contracts.config import Config
 from contracts.interfaces import Clock, Store
-from contracts.matching import reference_result
+from contracts.matching import classify_sold, filter_listing
 from contracts.models import (
+    Altered,
     Authenticity,
     Classification,
     Confidence,
@@ -21,55 +22,46 @@ from contracts.models import (
     DealReason,
     DedupResult,
     DedupStatus,
-    DropReason,
     FilterResult,
     ItemKind,
     JudgeVerdict,
     ListingDetail,
-    ListingStatus,
     ListingSummary,
-    ModKind,
+    MustHaves,
     Outcome,
     Photo,
     PhotoQuality,
     PriceKind,
-    Reshell,
     SoldClass,
     SoldSample,
     UsualPrice,
     Works,
 )
-from contracts.packs import Pack
-from contracts.rules import fell_enough, is_below_usual, percent_below, total_price_jpy
+from contracts.packs import Target
+from contracts.rules import (
+    excluded_by,
+    fell_enough,
+    is_below_usual,
+    owner_max_jpy,
+    percent_below,
+    total_price_jpy,
+)
 
 
 class FakeFilter:
-    """Uses the shared matching rules. The real one adds little: see the filters row in README."""
+    """The shared matching rules and nothing else."""
 
-    def __init__(self, packs: Mapping[str, Pack]) -> None:
-        self._packs = packs
+    def __init__(self, targets: Mapping[str, Target]) -> None:
+        self._targets = targets
 
-    def check_summary(self, listing: ListingSummary, pack_id: str) -> FilterResult:
-        pack = self._packs[pack_id]
-        return reference_result(pack, listing.title, "", listing.price_jpy, listing.status)
+    def check_summary(self, listing: ListingSummary, watch_id: str) -> FilterResult:
+        return filter_listing(self._targets[watch_id], listing, title_only=True)
 
-    def check_detail(self, listing: ListingDetail, pack_id: str) -> FilterResult:
-        pack = self._packs[pack_id]
-        return reference_result(
-            pack, listing.title, listing.description, listing.price_jpy, listing.status
-        )
+    def check_detail(self, listing: ListingDetail, watch_id: str) -> FilterResult:
+        return filter_listing(self._targets[watch_id], listing)
 
-    def classify_sold(self, listing: ListingSummary, pack_id: str) -> SoldClass | None:
-        pack = self._packs[pack_id]
-        if listing.status is not ListingStatus.SOLD:
-            return None
-        f = reference_result(pack, listing.title, "", listing.price_jpy, ListingStatus.ON_SALE)
-        dropped = f.drop_reason not in (None, DropReason.PRICE_RANGE)
-        if dropped or f.modded or f.bundle or f.model_id is None:
-            return None
-        if pack.price_model(f.model_id) != f.model_id:
-            return None
-        return SoldClass(model_id=f.model_id, kind=PriceKind.JUNK if f.junk else PriceKind.NORMAL)
+    def classify_sold(self, listing: ListingSummary, watch_id: str) -> SoldClass | None:
+        return classify_sold(self._targets[watch_id], listing)
 
 
 class FakeDeduper:
@@ -79,8 +71,8 @@ class FakeDeduper:
         self._store = store
         self._deal = config.deal
 
-    def is_seen(self, listing_id: str) -> bool:
-        return self._store.get_record(listing_id) is not None
+    def is_seen(self, listing_id: str, watch_id: str) -> bool:
+        return self._store.get_record(listing_id, watch_id) is not None
 
     def photo_hash(self, photo: Photo) -> str:
         try:
@@ -91,40 +83,42 @@ class FakeDeduper:
         return hashlib.sha256(pixels).hexdigest()[:16]
 
     def check(
-        self, listing: ListingDetail, first_photo_hash: str | None, total_jpy: int
+        self, listing: ListingDetail, watch_id: str, first_photo_hash: str | None, total_jpy: int
     ) -> DedupResult:
-        if self.is_seen(listing.listing_id):
+        if self.is_seen(listing.listing_id, watch_id):
             return DedupResult(status=DedupStatus.SEEN)
-        same = [
-            (r.alerted_total_jpy, r.listing_id)
+        alerted = [
+            (r.alerted_total_jpy, r)
             for r in self._store.records_by_seller(listing.seller_hash)
             if r.alerted_total_jpy is not None
-            and (
-                (first_photo_hash is not None and r.first_photo_hash == first_photo_hash)
-                or "".join(r.title.split()) == "".join(listing.title.split())
-            )
         ]
-        if not same:
-            return DedupResult(status=DedupStatus.NEW)
-        lowest, match = min(same)
-        cheaper = fell_enough(total_jpy, lowest, self._deal)
-        status = DedupStatus.RELIST_CHEAPER if cheaper else DedupStatus.RELIST
-        return DedupResult(status=status, matched_listing_id=match)
-
-
-def ids(pack: Pack) -> list[str]:
-    return [m.id for m in pack.models]
+        same = [
+            (total, r.listing_id)
+            for total, r in alerted
+            if r.listing_id == listing.listing_id
+            or "".join(r.title.split()) == "".join(listing.title.split())
+        ]
+        if same:
+            lowest, match = min(same)
+            cheaper = fell_enough(total_jpy, lowest, self._deal)
+            status = DedupStatus.RELIST_CHEAPER if cheaper else DedupStatus.RELIST
+            return DedupResult(status=status, matched_listing_id=match)
+        for _, r in alerted:
+            if first_photo_hash is not None and r.first_photo_hash == first_photo_hash:
+                return DedupResult(
+                    status=DedupStatus.POSSIBLE_RELIST, matched_listing_id=r.listing_id
+                )
+        return DedupResult(status=DedupStatus.NEW)
 
 
 class FakePricing:
     """The deal rule as written in PricingEngine. Seed usual prices with `set_usual`."""
 
     def __init__(
-        self, store: Store, packs: Mapping[str, Pack], config: Config, clock: Clock
+        self, store: Store, targets: Mapping[str, Target], config: Config, clock: Clock
     ) -> None:
         self._store = store
-        self._models = {m.id: m for p in packs.values() for m in p.models}
-        self._price_model = {i: p.price_model(i) for p in packs.values() for i in ids(p)}
+        self._targets = targets
         self._deal = config.deal
         self._clock = clock
 
@@ -144,47 +138,47 @@ class FakePricing:
         self, filter_result: FilterResult, verdict: JudgeVerdict | None, *, unconfirmed: bool
     ) -> Classification:
         f, v = filter_result, verdict
+        target = self._targets[f.watch_id]
         if v is None:
-            model = self._models.get(f.model_id or "")
+            model = target.model(f.model_id or "")
             return Classification(
                 rejected=not f.passed,
                 reject_reason=f.drop_reason,
                 junk=f.junk,
-                mod_kinds=f.mod_kinds,
+                mods=f.mods,
                 bundle=f.bundle,
                 unclear=True,
                 model_id=model.id if model else None,
             )
         reason: str | None = f.drop_reason
-        if v.item_kind not in (ItemKind.CONSOLE, ItemKind.UNCLEAR):
+        if v.item_kind not in (ItemKind.PRODUCT, ItemKind.UNCLEAR):
             reason = v.item_kind
         elif v.authenticity is Authenticity.FAKE:
             reason = "fake"
-        named = self._models.get(v.model_id or "")
-        model = named or self._models.get(f.model_id or "")
+        named = target.model(v.model_id or "")
+        model = named or target.model(f.model_id or "")
         unclear = (
             unconfirmed
             or named is None
             or bool(model and model.check_yourself)
             or v.item_kind is ItemKind.UNCLEAR
             or v.works is Works.UNCLEAR
+            or (v.works is Works.NOT_APPLICABLE and target.can_be_tested is True)
             or v.damage_level in (Damage.MAJOR, Damage.UNCLEAR)
             or v.authenticity in (Authenticity.SUSPECT, Authenticity.UNCLEAR)
-            or v.reshell is Reshell.SUSPECTED
+            or v.altered is Altered.SUSPECTED
             or v.photo_quality is PhotoQuality.UNUSABLE
             or v.confidence is Confidence.LOW
             or v.instructions_in_listing
+            or v.must_haves is MustHaves.UNCLEAR
+            or (bool(target.rules.must_have) and v.must_haves is MustHaves.NONE_ASKED)
         )
-        kinds = set(f.mod_kinds)
-        if v.reshell is Reshell.YES or v.mods:
-            kinds.add(ModKind.HARDWARE)
-        if v.firmware_modded:
-            kinds.add(ModKind.FIRMWARE)
+        found = v.alterations or (("altered",) if v.altered is Altered.YES else ())
         return Classification(
             rejected=reason is not None,
             reject_reason=reason,
             junk=f.junk or v.works in (Works.NO, Works.UNTESTED),
-            mod_kinds=tuple(k for k in ModKind if k in kinds),
+            mods=tuple(dict.fromkeys((*f.mods, *found))),
             bundle=f.bundle or v.bundle,
             unclear=unclear,
             model_id=model.id if model else None,
@@ -204,28 +198,33 @@ class FakePricing:
             return done(Outcome.REJECTED)
         if kind_of.model_id is None:
             return done(Outcome.UNKNOWN_MODEL)
-        settings = self._store.global_settings()
-        if (kind_of.junk and not settings.junk_on) or (kind_of.modded and not settings.modded_on):
-            return done(Outcome.SWITCHED_OFF)
-        spec = self._models[kind_of.model_id]
-        price_model = self._price_model[spec.id]
-        mine = self._store.model_settings(price_model)
-        if mine.muted or self._store.model_settings(spec.id).muted:
+        target = self._targets[deal.filter_result.watch_id]
+        rules = target.rules
+        switches = self._store.global_settings()
+        if why := excluded_by(kind_of, deal.verdict, rules, switches):
+            return done(Outcome.SWITCHED_OFF, excluded_by=why)
+        model = target.model(kind_of.model_id)
+        assert model is not None  # noqa: S101 - classify only names models of this target
+        price_model = target.price_model(model.id)
+        if {model.id, price_model} & set(rules.muted_models):
             return done(Outcome.MUTED)
         kind = PriceKind.JUNK if kind_of.junk else PriceKind.NORMAL
         usual = self._store.get_usual(price_model, kind)
         middle = usual.median_jpy if usual else None
-        limit = mine.max_junk_jpy if kind_of.junk else mine.max_normal_jpy
+        limit = owner_max_jpy(rules, price_model, junk=kind_of.junk)
         reasons = []
-        if middle is not None and is_below_usual(total, middle, self._deal):
+        percent = rules.percent_of_usual
+        if middle is not None and is_below_usual(total, middle, self._deal, percent):
             reasons.append(DealReason.BELOW_USUAL)
         if limit is not None and total <= limit:
             reasons.append(DealReason.BELOW_MAX)
-        risks = [spec.flag] if spec.flag else []
+        risks = [model.flag] if model.flag else []
         if deal.verdict is not None:
             v = deal.verdict
             risks += [*v.damage, *(f"missing: {p}" for p in v.missing_parts), *v.fake_signs]
-            risks += [*v.mods, *(["custom firmware"] if v.firmware_modded else [])]
+            risks += v.alterations
+            if v.must_haves is MustHaves.UNCLEAR:
+                risks += [f"not confirmed: {x}" for x in v.unmet]
         outcome = Outcome.TOO_EXPENSIVE
         if reasons:
             outcome = Outcome.ALERT

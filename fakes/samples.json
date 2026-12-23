@@ -1,0 +1,1113 @@
+{
+ "packs": [
+  {
+   "format": 2,
+   "id": "gb-classic",
+   "name": "Test pack gb-classic",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "dmg-01",
+     "model_number": "DMG-01",
+     "name": "Test DMG-01",
+     "aliases": [
+      "ゲームボーイ",
+      "初代ゲームボーイ"
+     ],
+     "sold_keywords": "DMG-01",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "mgb-001",
+     "model_number": "MGB-001",
+     "name": "Test MGB-001",
+     "aliases": [],
+     "sold_keywords": "MGB-001",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "mgb-101",
+     "model_number": "MGB-101",
+     "name": "Test MGB-101",
+     "aliases": [],
+     "sold_keywords": "MGB-101",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "ゲームボーイ",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [
+    "ゲームボーイカラー",
+    "ゲームボーイアドバンス",
+    "ゲームボーイミクロ"
+   ],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "gbc",
+   "name": "Test pack gbc",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "cgb-001",
+     "model_number": "CGB-001",
+     "name": "Test CGB-001",
+     "aliases": [
+      "ゲームボーイカラー"
+     ],
+     "sold_keywords": "CGB-001",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "ゲームボーイカラー",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "gba",
+   "name": "Test pack gba",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "agb-001",
+     "model_number": "AGB-001",
+     "name": "Test AGB-001",
+     "aliases": [
+      "ゲームボーイアドバンス"
+     ],
+     "sold_keywords": "AGB-001",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "ゲームボーイアドバンス",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [
+    "ゲームボーイアドバンスSP",
+    "GBA SP"
+   ],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "gba-sp",
+   "name": "Test pack gba-sp",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "ags-001",
+     "model_number": "AGS-001",
+     "name": "Test AGS-001",
+     "aliases": [
+      "ゲームボーイアドバンスSP",
+      "GBA SP"
+     ],
+     "sold_keywords": "AGS-001",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "ags-101",
+     "model_number": "AGS-101",
+     "name": "Test AGS-101",
+     "variant_of": "ags-001",
+     "pricing": "base",
+     "flag": "Backlit model: import or reshell",
+     "check_yourself": true,
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "SP",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "gb-micro",
+   "name": "Test pack gb-micro",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "oxy-001",
+     "model_number": "OXY-001",
+     "name": "Test OXY-001",
+     "aliases": [
+      "ゲームボーイミクロ"
+     ],
+     "sold_keywords": "OXY-001",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "oxy-001-famicom",
+     "model_number": "OXY-S-ZA",
+     "name": "Test Famicom edition",
+     "aliases": [
+      "ファミコンカラー",
+      "ファミコンバージョン"
+     ],
+     "variant_of": "oxy-001",
+     "pricing": "own",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "ゲームボーイミクロ",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "gamecube",
+   "name": "Test pack gamecube",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "dol-001",
+     "model_number": "DOL-001",
+     "name": "Test DOL-001",
+     "aliases": [
+      "ゲームキューブ"
+     ],
+     "sold_keywords": "DOL-001",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "dol-101",
+     "model_number": "DOL-101",
+     "name": "Test DOL-101",
+     "aliases": [],
+     "sold_keywords": "DOL-101",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "ゲームキューブ",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "dsi-ll",
+   "name": "Test pack dsi-ll",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "utl-001",
+     "model_number": "UTL-001",
+     "name": "Test UTL-001",
+     "aliases": [
+      "DSi LL",
+      "DS LL"
+     ],
+     "sold_keywords": "UTL-001",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "DSi LL",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [
+    "3DS LL",
+    "2DS LL"
+   ],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "vita",
+   "name": "Test pack vita",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "pch-1000",
+     "model_number": "PCH-1000",
+     "name": "Test PCH-1000",
+     "aliases": [
+      "PS Vita"
+     ],
+     "sold_keywords": "PCH-1000",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "pch-1100",
+     "model_number": "PCH-1100",
+     "name": "Test PCH-1100",
+     "aliases": [],
+     "sold_keywords": "PCH-1100",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "pch-2000",
+     "model_number": "PCH-2000",
+     "name": "Test PCH-2000",
+     "aliases": [],
+     "sold_keywords": "PCH-2000",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "Vita",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "psp",
+   "name": "Test pack psp",
+   "product": "game console",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "psp-1000",
+     "model_number": "PSP-1000",
+     "name": "Test PSP-1000",
+     "aliases": [],
+     "sold_keywords": "PSP-1000",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "psp-2000",
+     "model_number": "PSP-2000",
+     "name": "Test PSP-2000",
+     "aliases": [],
+     "sold_keywords": "PSP-2000",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "psp-3000",
+     "model_number": "PSP-3000",
+     "name": "Test PSP-3000",
+     "aliases": [],
+     "sold_keywords": "PSP-3000",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "psp-n1000",
+     "model_number": "PSP-N1000",
+     "name": "Test PSP-N1000",
+     "aliases": [
+      "PSP go"
+     ],
+     "sold_keywords": "PSP-N1000",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "PSP",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [],
+   "words": {
+    "skip": [
+     "ソフトのみ"
+    ],
+    "mods": {
+     "hardware": [
+      "外装交換",
+      "シェル交換",
+      "IPS",
+      "バックライト化"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "mismatched screws",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "console"
+    ],
+    "optional": [
+     "charger",
+     "box",
+     "manual"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  },
+  {
+   "format": 2,
+   "id": "headphones",
+   "name": "Test pack headphones",
+   "product": "wireless headphones",
+   "can_be_tested": true,
+   "models": [
+    {
+     "id": "wh-1000xm4",
+     "model_number": "WH-1000XM4",
+     "name": "Test WH-1000XM4",
+     "sold_keywords": "WH-1000XM4",
+     "cites": [
+      "invented"
+     ]
+    },
+    {
+     "id": "wh-1000xm5",
+     "model_number": "WH-1000XM5",
+     "name": "Test WH-1000XM5",
+     "sold_keywords": "WH-1000XM5",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "searches": [
+    {
+     "keywords": "WH-1000XM",
+     "price_min_jpy": 500,
+     "price_max_jpy": 30000
+    }
+   ],
+   "other_names": [
+    "WF-1000XM4"
+   ],
+   "words": {
+    "accessory": [
+     "イヤーパッド",
+     "ケース"
+    ],
+    "mods": {
+     "battery": [
+      "バッテリー交換済"
+     ]
+    }
+   },
+   "faults": [
+    {
+     "sign": "cracked shell",
+     "where": "photo",
+     "severity": "major",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "fake_signs": [
+    {
+     "sign": "no serial on the label",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "alteration_signs": [
+    {
+     "sign": "a battery cover glued back",
+     "where": "photo",
+     "cites": [
+      "invented"
+     ]
+    }
+   ],
+   "complete": {
+    "required": [
+     "headphones"
+    ],
+    "optional": [
+     "case",
+     "cable",
+     "box"
+    ]
+   },
+   "sources": [
+    {
+     "id": "invented",
+     "url": "https://example.invalid/",
+     "note": "invented"
+    }
+   ]
+  }
+ ],
+ "watches": {
+  "gb-classic": {
+   "name": "Test pack gb-classic",
+   "pack_id": "gb-classic"
+  },
+  "gbc": {
+   "name": "Test pack gbc",
+   "pack_id": "gbc"
+  },
+  "gba": {
+   "name": "Test pack gba",
+   "pack_id": "gba"
+  },
+  "gba-sp": {
+   "name": "Test pack gba-sp",
+   "pack_id": "gba-sp"
+  },
+  "gb-micro": {
+   "name": "Test pack gb-micro",
+   "pack_id": "gb-micro"
+  },
+  "gamecube": {
+   "name": "Test pack gamecube",
+   "pack_id": "gamecube"
+  },
+  "dsi-ll": {
+   "name": "Test pack dsi-ll",
+   "pack_id": "dsi-ll"
+  },
+  "vita": {
+   "name": "Test pack vita",
+   "pack_id": "vita"
+  },
+  "psp": {
+   "name": "Test pack psp",
+   "pack_id": "psp"
+  },
+  "headphones": {
+   "name": "Test pack headphones",
+   "pack_id": "headphones"
+  },
+  "lens": {
+   "name": "Canon EF 50mm F1.8",
+   "phrases": [
+    "Canon EF 50mm F1.8"
+   ],
+   "exclude": [
+    "フード"
+   ],
+   "price_max_jpy": 15000,
+   "max_total_jpy": 9000,
+   "must_have": [
+    "no fungus"
+   ]
+  }
+ },
+ "usual": {
+  "dmg-01": [
+   8000,
+   2500
+  ],
+  "cgb-001": [
+   7000,
+   2500
+  ],
+  "agb-001": [
+   14000,
+   2000
+  ],
+  "ags-001": [
+   9000,
+   3000
+  ],
+  "oxy-001": [
+   15000,
+   9000
+  ],
+  "dol-001": [
+   8500,
+   2500
+  ],
+  "utl-001": [
+   6000,
+   2000
+  ],
+  "pch-1000": [
+   12000,
+   4000
+  ],
+  "pch-2000": [
+   17000,
+   6000
+  ],
+  "psp-1000": [
+   6500,
+   2500
+  ],
+  "psp-3000": [
+   9500,
+   3500
+  ],
+  "psp-n1000": [
+   18000,
+   7000
+  ],
+  "wh-1000xm4": [
+   20000,
+   7000
+  ],
+  "wh-1000xm5": [
+   30000,
+   10000
+  ]
+ }
+}

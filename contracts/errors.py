@@ -24,8 +24,8 @@ class SourceUnavailable(SourceError):
 
 
 class SourceChanged(SourceError):
-    """The page loaded but could not be parsed. Skip it; if every poll fails this way, the 15 min
-    warning fires."""
+    """The page loaded but could not be parsed. Skip it; if every poll fails this way, the
+    no-poll warning fires."""
 
 
 class RequestBudgetExhausted(SourceError):
@@ -69,8 +69,16 @@ class DeliveryUnknown(NotifyError):
 # --- store, config, packs ---------------------------------------------------------------------
 
 
+class StoreError(DealfinderError):
+    """The database failed: disk full, locked, damaged."""
+
+
 class NotFound(DealfinderError):
     """An id that should exist does not."""
+
+
+class StaleWatch(DealfinderError):
+    """The watch was changed in the meantime. Show it again and let the owner repeat the edit."""
 
 
 class ConfigError(DealfinderError):

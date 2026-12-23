@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import Field, SecretBytes, SecretStr, ValidationError
 
 from contracts.errors import ConfigError
-from contracts.models import Model
+from contracts.models import Effort, Model
 
 PLACEHOLDER = "REPLACE_ME"
 
@@ -40,14 +40,24 @@ class StorageConfig(Model):
 
 
 class PaceConfig(Model):
-    day_poll_minutes: int = Field(default=5, ge=5)
-    night_poll_minutes: int = Field(default=10, ge=5)
+    """How much is asked of Mercari. One "request" means one page or photo opened by us and is
+    what the limits count; loading one page makes the browser fetch many files behind it (about
+    86 with images blocked), so the real load is far higher than these numbers.
+
+    Telegram can slow the poll down but not beyond these values."""
+
+    day_poll_minutes: int = Field(default=15, ge=5)
+    night_poll_minutes: int = Field(default=30, ge=5)
     night_start_hour_jst: int = Field(default=2, ge=0, le=23)
     night_end_hour_jst: int = Field(default=6, ge=0, le=24)
     seconds_per_request: float = Field(default=5.0, ge=5.0)
     max_requests_per_day: int = Field(default=7000, gt=0, le=17280)
-    late_after_minutes: int = Field(default=30, gt=0)
-    no_poll_warning_minutes: int = Field(default=15, gt=0)
+    # Shares of max_requests_per_day.
+    max_active_searches: int = Field(default=40, ge=1)
+    search_pages_per_day: int = Field(default=3000, ge=1)  # above it watches slow down
+    openings_per_day: int = Field(default=400, ge=1)  # new listings opened, ~5 requests each
+    second_reads_per_day: int = Field(default=40, ge=1)  # the expensive AI read
+    late_margin_minutes: int = Field(default=15, ge=1)  # late = older than one poll plus this
     catch_up_max_pages: int = Field(default=5, ge=1)
     reread_hours: int = Field(default=6, ge=1)
     reread_max_listings: int = Field(default=200, ge=0, le=200)
@@ -70,6 +80,7 @@ class ReadConfig(Model):
     model: str
     max_photos: int = Field(gt=0)
     max_output_tokens: int = Field(gt=0)
+    effort: Effort = "medium"
 
 
 class AIConfig(Model):

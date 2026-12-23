@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "bundle-gba-sp",
   "origin": "invented",
-  "pack_id": "gba-sp",
+  "group": "gba-sp",
   "note": "Compared with the console-only price and marked as a bundle.",
   "listing": {
     "listing_id": "m90000000015",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/bundle-gba-sp/1.jpg",
     "seller_hash": "62ff58c76bfc9bb17d729aa0b480eee7",
     "listed_at": "2026-12-20T03:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "本体とソフト8本のセットです。本体、ソフトとも動作確認済み。充電器付き。",
     "photo_urls": [
@@ -24,9 +23,10 @@
       "https://photos.example.invalid/bundle-gba-sp/3.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -48,29 +48,22 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "gba-sp",
+    "filter": {
       "drop_reason": null,
       "model_id": "ags-001",
       "junk": false,
-      "mod_kinds": [],
       "bundle": true,
-      "matched_words": [
-        "まとめ"
-      ]
+      "mods": []
     },
     "verdict": {
       "model_id": "ags-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "minor",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": true,
       "photo_quality": "good",
       "confidence": "high",
@@ -78,7 +71,11 @@
       "reasons": [
         "eight games included",
         "shown running"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

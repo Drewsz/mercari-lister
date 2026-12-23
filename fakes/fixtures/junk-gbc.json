@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "junk-gbc",
   "origin": "invented",
-  "pack_id": "gbc",
+  "group": "gbc",
   "note": "",
   "listing": {
     "listing_id": "m90000000006",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/junk-gbc/1.jpg",
     "seller_hash": "753f7b8f6824efe1e18b95965ed164c6",
     "listed_at": "2026-12-20T06:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "電源が入りません。電池端子に腐食があります。ジャンク品としてお願いします。返品不可。",
     "photo_urls": [
@@ -23,9 +22,10 @@
       "https://photos.example.invalid/junk-gbc/2.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -42,20 +42,16 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "junk",
-    "filter_result": {
-      "pack_id": "gbc",
+    "filter": {
       "drop_reason": null,
       "model_id": "cgb-001",
       "junk": true,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": [
-        "ジャンク"
-      ]
+      "mods": []
     },
     "verdict": {
       "model_id": "cgb-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "no",
       "damage_level": "major",
       "damage": [
@@ -64,16 +60,17 @@
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
       "instructions_in_listing": false,
       "reasons": [
         "does not power on"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

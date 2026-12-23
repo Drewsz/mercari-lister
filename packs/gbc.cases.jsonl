@@ -16,12 +16,12 @@
 {"case_id": "not-junk", "title": "ゲームボーイカラー 本体 美品", "description": "ジャンクではありません。動作良好。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "negated"}
 {"case_id": "parts-in-description", "title": "ゲームボーイカラー 本体 レッド", "description": "部品取りにどうぞ。", "price_jpy": 1200, "expect": {"model_id": "cgb-001", "junk": true}}
 {"case_id": "parts-title", "title": "ゲームボーイカラー 部品取り用", "description": "基板腐食あり。", "price_jpy": 900, "expect": {"drop_reason": "skip_word"}}
-{"case_id": "ips-reshell", "title": "ゲームボーイカラー IPS液晶 新品シェル 本体", "description": "バックライト化済み。", "price_jpy": 12000, "expect": {"model_id": "cgb-001", "mod_kinds": ["hardware"]}}
+{"case_id": "ips-reshell", "title": "ゲームボーイカラー IPS液晶 新品シェル 本体", "description": "バックライト化済み。", "price_jpy": 12000, "expect": {"model_id": "cgb-001", "mods": ["hardware"]}}
 {"case_id": "ips-kit", "title": "ゲームボーイカラー用 IPS液晶キット バックライト", "description": "本体は付属しません。", "price_jpy": 5000, "expect": {"drop_reason": "skip_word"}, "note": "kit, no console"}
 {"case_id": "not-ips", "title": "ゲームボーイカラー 本体 クリア 未改造", "description": "IPSではありません。外装も純正です。", "price_jpy": 4500, "expect": {"model_id": "cgb-001"}, "note": "negated mods"}
 {"case_id": "mod-base", "title": "ゲームボーイカラー 本体 イエロー", "description": "IPS化のベースにいかがでしょうか。", "price_jpy": 3000, "expect": {"model_id": "cgb-001"}, "note": "suggested mod, not done"}
 {"case_id": "shell-part", "title": "ゲームボーイカラー 交換用シェル クリアブラック", "description": "社外品、ボタン付き。", "price_jpy": 1800, "expect": {"drop_reason": "skip_word"}, "note": "part"}
-{"case_id": "reshell-no-hontai", "title": "ゲームボーイカラー 外装交換済み ライムグリーン", "description": "動作品です。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "mod_kinds": ["hardware"]}, "note": "no 本体, still a console"}
+{"case_id": "reshell-no-hontai", "title": "ゲームボーイカラー 外装交換済み ライムグリーン", "description": "動作品です。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "mods": ["hardware"]}, "note": "no 本体, still a console"}
 {"case_id": "with-games", "title": "ゲームボーイカラー 本体 ソフト5本セット", "description": "全て起動しました。", "price_jpy": 7000, "expect": {"model_id": "cgb-001", "bundle": true}}
 {"case_id": "with-color-game", "title": "ゲームボーイカラー 本体 カラー専用ソフト付き", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "bundle": true}, "note": "カラー専用 inside a console bundle"}
 {"case_id": "color-game-set", "title": "ゲームボーイカラー 本体 カラーソフトセット", "description": "動作確認済み。", "price_jpy": 5000, "expect": {"model_id": "cgb-001", "bundle": true}, "note": "カラーソフト inside a console bundle"}

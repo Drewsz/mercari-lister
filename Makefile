@@ -1,6 +1,6 @@
 # `make check` is the one gate every agent and the integrator run.
 RUN := uv run --frozen --no-sync
-PY_DIRS := contracts fakes src tests $(wildcard eval)
+PY_DIRS := contracts fakes src tests $(wildcard eval) $(wildcard scripts/*.py)
 
 .PHONY: check setup lint types validate test format clean
 

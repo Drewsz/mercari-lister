@@ -25,10 +25,14 @@ from contracts.interfaces import (
     SpendLedger,
     Store,
     TelegramBot,
+    WatchParser,
 )
 from contracts.models import SpendScope
 from contracts.packs import Pack
+from contracts.watches import Targets
 
+# Both come from ops: Packs once at start-up, and Targets(packs, store), whose content follows the
+# owner's edits. Look targets up on every call.
 Packs = Mapping[str, Pack]
 
 
@@ -43,7 +47,7 @@ class CreateSource(Protocol):
 
 
 class CreateFilter(Protocol):
-    def __call__(self, packs: Packs) -> ListingFilter: ...
+    def __call__(self, targets: Targets) -> ListingFilter: ...
 
 
 class CreateDeduper(Protocol):
@@ -52,7 +56,7 @@ class CreateDeduper(Protocol):
 
 class CreatePricing(Protocol):
     def __call__(
-        self, store: Store, packs: Packs, config: Config, clock: Clock
+        self, store: Store, targets: Targets, config: Config, clock: Clock
     ) -> PricingEngine: ...
 
 
@@ -64,6 +68,7 @@ class CreatePaidAI(Protocol):
     def __call__(
         self,
         api_key: SecretStr,
+        storage: StorageConfig,
         ledger: SpendLedger,
         scope: SpendScope,
         ai: AIConfig,
@@ -72,16 +77,23 @@ class CreatePaidAI(Protocol):
 
 
 class CreateJudge(Protocol):
-    def __call__(self, paid_ai: PaidAI, packs: Packs, ai: AIConfig, clock: Clock) -> Judge: ...
+    def __call__(self, paid_ai: PaidAI, targets: Targets, ai: AIConfig, clock: Clock) -> Judge: ...
+
+
+class CreateWatchParser(Protocol):
+    def __call__(self, paid_ai: PaidAI, packs: Packs, ai: AIConfig) -> WatchParser: ...
 
 
 class CreateTelegram(Protocol):
+    """`watch_parser` is None when there is no Claude key: buttons and commands only."""
+
     def __call__(
         self,
         token: SecretStr,
         telegram: TelegramConfig,
         store: Store,
-        packs: Packs,
+        targets: Targets,
+        watch_parser: WatchParser | None,
         pace: PaceConfig,
         clock: Clock,
     ) -> TelegramBot: ...
@@ -101,7 +113,7 @@ class CreatePipeline(Protocol):
         ledger: SpendLedger,
         notifier: Notifier,
         store: Store,
-        packs: Packs,
+        targets: Targets,
         config: Config,
         clock: Clock,
     ) -> Pipeline: ...
@@ -118,6 +130,7 @@ FACTORIES: dict[str, dict[str, type]] = {
         "create_ledger": CreateLedger,
         "create_paid_ai": CreatePaidAI,
         "create_judge": CreateJudge,
+        "create_watch_parser": CreateWatchParser,
     },
     "telegram": {"create_telegram": CreateTelegram},
     "pipeline": {"create_pipeline": CreatePipeline},

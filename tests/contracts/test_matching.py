@@ -1,13 +1,19 @@
+"""How words and names match. The samples happen to come from several kinds of product."""
+
 import pytest
 
-from contracts.matching import check_names, match_text
-from contracts.models import ModKind
-from contracts.packs import Pack, Words
-from fakes import fake_packs
+from contracts.matching import check_names, filter_listing, match_text, plain_target
+from contracts.models import DropReason, SaleFormat
+from contracts.packs import Pack, Target, Words
+from fakes import fake_packs, invented_fixtures
 
 
-def pack(pack_id: str, **words: tuple[str, ...]) -> Pack:
-    return fake_packs()[pack_id].model_copy(update={"words": Words(**words)})
+def pack(pack_id: str, **words: object) -> Pack:
+    return fake_packs()[pack_id].model_copy(update={"words": Words.model_validate(words)})
+
+
+def target(pack_id: str, **words: object) -> Target:
+    return plain_target(pack(pack_id, **words) if words else fake_packs()[pack_id])
 
 
 @pytest.mark.parametrize(
@@ -22,14 +28,17 @@ def pack(pack_id: str, **words: tuple[str, ...]) -> Pack:
         ("GBA SP 部品取り", True),
         ("GBA SP 電池カバーのみ欠品", False),
         ("GBA SP 電池カバーのみ", True),
+        ("GBA SP 本体と箱のみ", False),
+        ("GBA SP 本体・説明書のみ", False),
+        ("GBA SP 箱と説明書のみ", True),
     ],
 )
 def test_skip_words_in_titles(title: str, skipped: bool) -> None:
-    assert bool(match_text(pack("gba-sp", skip=("カバーのみ",)), title).skip) is skipped
+    assert bool(match_text(target("gba-sp", skip=("カバーのみ",)), title).skip) is skipped
 
 
 def test_skip_words_in_descriptions() -> None:
-    p = pack("gba-sp", skip_anywhere=("空箱です",))
+    p = target("gba-sp", skip_anywhere=("空箱です",))
     assert not match_text(p, "GBA SP", "充電器は互換品です。箱のみ").skip
     parts = match_text(p, "GBA SP", "部品取りにどうぞ")
     assert not parts.skip
@@ -38,10 +47,10 @@ def test_skip_words_in_descriptions() -> None:
 
 
 def test_exceptions_cancel_common_words_only_where_they_stand() -> None:
-    p = pack("psp", exceptions=("ダウンロードソフトのみ",))
+    p = target("psp", skip=("ソフトのみ",), exceptions=("ダウンロードソフトのみ",))
     assert not match_text(p, "PSP go ダウンロードソフトのみ対応").skip
     assert match_text(p, "PSP go ダウンロードソフトのみ対応 ソフトのみ").skip
-    assert match_text(pack("psp"), "PSP go ダウンロードソフトのみ対応").skip
+    assert match_text(target("psp"), "PSP go ダウンロードソフトのみ対応").skip
 
 
 @pytest.mark.parametrize(
@@ -56,19 +65,44 @@ def test_exceptions_cancel_common_words_only_where_they_stand() -> None:
         ("バックライト化", False, False, True),
         ("ＩＰＳ液晶", False, False, True),
         ("chips", False, False, False),
+        ("ジャン\u200bク", True, False, False),
+        ("ジャンクではございません", False, False, False),
     ],
 )
 def test_marks(text: str, junk: bool, bundle: bool, mods: bool) -> None:
-    m = match_text(pack("gba"), "本体", text)
-    assert (bool(m.junk), bool(m.bundle), bool(m.mods_hardware)) == (junk, bundle, mods)
+    m = match_text(target("gba"), "本体", text)
+    assert (bool(m.junk), bool(m.bundle), bool(m.mods)) == (junk, bundle, mods)
 
 
-def test_firmware_is_not_hardware() -> None:
-    from contracts.matching import reference_result
+def test_the_pack_names_its_kinds_of_mods() -> None:
+    p = target("vita", mods={"hardware": ["IPS"], "firmware": ["CFW", "Enso"]})
+    assert match_text(p, "PCH-2000 CFW導入済").mods == {"firmware": ("CFW",)}
+    assert match_text(p, "PCH-2000 sensor ok").mods == {}
 
-    p = pack("vita", mods_firmware=("CFW", "Enso"))
-    assert reference_result(p, "PCH-2000 CFW導入済", "", 9000).mod_kinds == (ModKind.FIRMWARE,)
-    assert reference_result(p, "PCH-2000 sensor ok", "", 9000).mod_kinds == ()
+
+def test_accessories_count_only_without_a_unit() -> None:
+    p = target("headphones", accessory=("ケース",))
+    assert match_text(p, "WH-1000XM4 ケース 純正").skip
+    assert not match_text(p, "WH-1000XM4 本体 ケース").skip
+    assert not match_text(p, "WH-1000XM4 ケース付き").skip
+
+
+def test_family_name_saves_from_wrong_model() -> None:
+    p = plain_target(fake_packs()["gba"].model_copy(update={"family_names": ("ゲームボーイ",)}))
+    assert match_text(p, "ゲームボーイアドバンスSP").wrong_model
+    both = match_text(p, "ゲームボーイ ゲームボーイアドバンスSP")
+    assert (both.wrong_model, both.model_id) == (False, None)
+
+
+def test_only_fixed_prices_pass() -> None:
+    listing = invented_fixtures()["good-headphones"].listing
+    for sale, reason in [
+        (SaleFormat.FIXED_PRICE, None),
+        (SaleFormat.AUCTION, DropReason.NOT_FIXED_PRICE),
+        (SaleFormat.UNKNOWN, DropReason.NOT_FIXED_PRICE),
+    ]:
+        item = listing.model_copy(update={"sale_format": sale})
+        assert filter_listing(target("headphones"), item).drop_reason is reason
 
 
 @pytest.mark.parametrize(
@@ -79,6 +113,10 @@ def test_firmware_is_not_hardware() -> None:
         ("psp", "ＰＳＰ１０００", "psp-1000", False),
         ("psp", "PSP-100 ACアダプター", None, False),
         ("psp", "PSP-10001", None, False),
+        ("psp", "PSP−1000", "psp-1000", False),
+        ("psp", "PSPー1000", "psp-1000", False),
+        ("psp", "PSP-1000① 本体", "psp-1000", False),
+        ("psp", "PSP 1000円", None, False),
         ("psp", "PSP-1000 PSP-2000", None, False),
         ("dsi-ll", "DS LL ブラウン", "utl-001", False),
         ("dsi-ll", "3DS LL 本体", None, True),
@@ -93,12 +131,12 @@ def test_firmware_is_not_hardware() -> None:
     ],
 )
 def test_models(pack_id: str, title: str, model_id: str | None, wrong: bool) -> None:
-    m = match_text(fake_packs()[pack_id], title)
+    m = match_text(target(pack_id), title)
     assert (m.model_id, m.wrong_model) == (model_id, wrong)
 
 
 def test_title_decides_before_description() -> None:
-    p = fake_packs()["psp"]
+    p = target("psp")
     assert match_text(p, "PSP-1000", "PSP-3000も出品中").model_id == "psp-1000"
     assert match_text(p, "本体", "型番はPSP-3000").model_id == "psp-3000"
 

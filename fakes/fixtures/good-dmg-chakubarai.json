@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "good-dmg-chakubarai",
   "origin": "invented",
-  "pack_id": "gb-classic",
+  "group": "gb-classic",
   "note": "Buyer pays shipping, still a deal after +1,000 yen.",
   "listing": {
     "listing_id": "m90000000002",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/good-dmg-chakubarai/1.jpg",
     "seller_hash": "34058e5ea11b4f1c37e9ec81eb245e63",
     "listed_at": "2026-12-20T02:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "テトリスで動作確認しました。液晶の線抜けはありません。電池フタあります。送料は着払いでお願いします。",
     "photo_urls": [
@@ -24,9 +23,10 @@
       "https://photos.example.invalid/good-dmg-chakubarai/3.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -48,27 +48,22 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "gb-classic",
+    "filter": {
       "drop_reason": null,
       "model_id": "dmg-01",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "dmg-01",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "minor",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -76,7 +71,11 @@
       "reasons": [
         "screen shown without missing lines",
         "battery cover present"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

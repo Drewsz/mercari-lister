@@ -1,7 +1,7 @@
 """`python -m contracts.validate`: import rules, packs, cases, fixtures, labels, config example.
 
 Folders that are missing or empty are fine. With pack ids as arguments, those packs must exist and
-be complete: `python -m contracts.validate gba-sp`.
+be complete: `python -m contracts.validate <pack-id>`.
 """
 
 import sys
@@ -12,7 +12,7 @@ from contracts.errors import DealfinderError, PackError
 from contracts.fixtures import load_fixtures, load_labels, load_search_pages
 from contracts.guards import check_repo
 from contracts.matching import check_cases, check_names
-from contracts.packs import TRACKED_MODELS, load_cases, load_pack, load_packs
+from contracts.packs import load_cases, load_pack, load_packs
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -55,9 +55,9 @@ def validate(root: Path, required: list[str]) -> tuple[list[str], list[str]]:
         attempt(folder, lambda folder=folder: len(load_fixtures(root / folder)))
         attempt(f"{folder} pages", lambda folder=folder: len(load_search_pages(root / folder)))
     for path in sorted((root / "labels").glob("*.jsonl")):
-        pack_id, _, side = path.stem.rpartition("-")
-        if pack_id not in TRACKED_MODELS or side not in ("a", "b"):
-            problems.append(f"{path}: name must be <pack>-<a|b>.jsonl")
+        group, _, side = path.stem.rpartition("-")
+        if not group or side not in ("a", "b"):
+            problems.append(f"{path}: name must be <group>-<a|b>.jsonl")
         attempt(f"labels {path.stem}", lambda path=path: len(load_labels(path)))
     example = root / "contracts" / "config.example.toml"
     if example.is_file():

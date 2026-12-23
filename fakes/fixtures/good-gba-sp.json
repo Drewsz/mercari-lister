@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "good-gba-sp",
   "origin": "invented",
-  "pack_id": "gba-sp",
+  "group": "gba-sp",
   "note": "Plain good deal.",
   "listing": {
     "listing_id": "m90000000001",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/good-gba-sp/1.jpg",
     "seller_hash": "e240c737791094cea2aa3b7d76cdd3eb",
     "listed_at": "2026-12-20T01:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "動作確認済みです。ボタン、音、画面とも問題ありません。天板に細かい擦り傷があります。純正の充電器をお付けします。",
     "photo_urls": [
@@ -25,9 +24,10 @@
       "https://photos.example.invalid/good-gba-sp/4.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -54,18 +54,16 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "gba-sp",
+    "filter": {
       "drop_reason": null,
       "model_id": "ags-001",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "ags-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "minor",
       "damage": [
@@ -74,9 +72,6 @@
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -84,7 +79,11 @@
       "reasons": [
         "seller states it was tested",
         "photo shows it running"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

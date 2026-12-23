@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "accessory-dmg",
   "origin": "invented",
-  "pack_id": "gb-classic",
+  "group": "gb-classic",
   "note": "Passes the word filter; the judge must catch it.",
   "listing": {
     "listing_id": "m90000000011",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/accessory-dmg/1.jpg",
     "seller_hash": "4f6ae8590f44901290223211e3c169e2",
     "listed_at": "2026-12-20T11:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "初代ゲームボーイ用の充電式アダプタです。通電確認済み。",
     "photo_urls": [
@@ -23,9 +22,10 @@
       "https://photos.example.invalid/accessory-dmg/2.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -42,14 +42,12 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "accessory",
-    "filter_result": {
-      "pack_id": "gb-classic",
+    "filter": {
       "drop_reason": null,
       "model_id": "dmg-01",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "dmg-01",
@@ -60,16 +58,17 @@
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
       "instructions_in_listing": false,
       "reasons": [
         "battery pack only, no console in any photo"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

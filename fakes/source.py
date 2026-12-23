@@ -7,14 +7,14 @@ from collections.abc import Iterable
 
 from PIL import Image
 
-from contracts.errors import RequestBudgetExhausted, SourceError
+from contracts.errors import RequestBudgetExhausted, SourceBlocked, SourceError
 from contracts.fixtures import ListingFixture, to_summary
 from contracts.interfaces import Clock, RateLimiter
 from contracts.models import (
     ListingDetail,
-    ListingStatus,
     Photo,
     RequestCount,
+    SaleFormat,
     SearchPage,
     SearchQuery,
 )
@@ -54,7 +54,8 @@ def _fold(text: str) -> str:
 class FakeSource:
     """Search matches titles that contain every word of the keywords; "*" matches all.
 
-    Change the market with put / change / remove. `fail_with` makes every call raise it."""
+    Change the market with put / change / remove. `fail_with` makes every call raise it; after a
+    SourceBlocked every call raises until clear_block, even with `fail_with` unset."""
 
     PAGE_SIZE = 30
 
@@ -67,6 +68,7 @@ class FakeSource:
         self.fail_with: SourceError | None = None
         self.calls: list[tuple[str, str]] = []  # ("search" | "detail" | "photo", argument)
         self.closed = False
+        self._blocked = False
 
     def put(self, listing: ListingDetail) -> None:
         self._listings[listing.listing_id] = listing
@@ -79,9 +81,12 @@ class FakeSource:
         del self._listings[listing_id]
 
     async def _request(self, kind: str, argument: str) -> None:
+        if self._blocked:
+            raise SourceBlocked("blocked earlier")
         await self._limiter.acquire()
         self.calls.append((kind, argument))
         if self.fail_with is not None:
+            self._blocked = isinstance(self.fail_with, SourceBlocked)
             raise self.fail_with
 
     async def search(self, query: SearchQuery) -> SearchPage:
@@ -93,11 +98,11 @@ class FakeSource:
             x
             for x in self._listings.values()
             if x.status is query.status
+            and x.sale_format is SaleFormat.FIXED_PRICE
             and low <= x.price_jpy <= high
             and all(w in _fold(x.title) for w in words)
         ]
-        when = "sold_at" if query.status is ListingStatus.SOLD else "listed_at"
-        found.sort(key=lambda x: getattr(x, when) or x.observed_at, reverse=True)
+        found.sort(key=lambda x: x.listed_at or x.observed_at, reverse=True)
         start = (query.page - 1) * self.PAGE_SIZE
         now = self._clock.now()
         return SearchPage(
@@ -121,6 +126,9 @@ class FakeSource:
             raise ValueError("photo url does not come from a listing")
         await self._request("photo", url)
         return Photo(url=url, media_type="image/png", content=draw(url))
+
+    def clear_block(self) -> None:
+        self._blocked = False
 
     async def close(self) -> None:
         self.closed = True

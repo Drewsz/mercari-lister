@@ -1,6 +1,8 @@
-format: 1
+format: 2
 id: gb-classic
 name: Game Boy (original, Pocket, Light)
+product: "Game Boy (original, Pocket, Light) game console"   # told to the judge
+can_be_tested: true
 # A title that says only ゲームボーイ names no model on purpose: the photos decide.
 models:
   - id: dmg-01
@@ -133,6 +135,7 @@ searches:
   - {keywords: ゲームボーイ 本体, price_min_jpy: 500, price_max_jpy: 100000}
   - {keywords: ゲームボーイライト, price_min_jpy: 1000, price_max_jpy: 150000}
 
+family_names: [ゲームボーイ]   # says it may be one of ours, not which
 other_names:
   - ゲームボーイカラー
   - 初代ゲームボーイカラー
@@ -185,6 +188,7 @@ other_names:
 
 words:
   skip:
+    - ソフトのみ
     - 空箱
     - 取説のみ
     - カセットのみ
@@ -230,31 +234,36 @@ words:
     - 電源がつきません
     - 現状渡し
     - 故障品
-  mods_hardware:
-    - 外装を交換
-    - シェルを交換
-    - 外装新品
-    - 新品シェル
-    - 新品外装
-    - 社外シェル
-    - 社外品シェル
-    - 社外外装
-    - 互換シェル
-    - 液晶交換
-    - 液晶を交換
-    - 偏光板交換
-    - 偏光板を交換
-    - バックライト加工
-    - バックライト改造
-    - バックライト化   # common too; bare バックライト must never be here, the Light has one
-    - バイバート
-    - bivert
-    - Type-C化
-    - USB充電化
-    - オリジナルカスタム
-    - 魔改造
-    - リペイント
-    - 全塗装
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - 外装を交換
+      - シェルを交換
+      - 外装新品
+      - 新品シェル
+      - 新品外装
+      - 社外シェル
+      - 社外品シェル
+      - 社外外装
+      - 互換シェル
+      - 液晶交換
+      - 液晶を交換
+      - 偏光板交換
+      - 偏光板を交換
+      - バックライト加工
+      - バックライト改造
+      - バックライト化   # common too; bare バックライト must never be here, the Light has one
+      - バイバート
+      - bivert
+      - Type-C化
+      - USB充電化
+      - オリジナルカスタム
+      - 魔改造
+      - リペイント
+      - 全塗装
   bundle:
     - ソフト付き
     - ソフトセット
@@ -349,7 +358,7 @@ fake_signs:
 
 # A reshelled or modded unit has real Nintendo electronics: modded, not fake.
 # Not a sign: a Pocket without a power lamp. The first Japanese Pockets had none (until July 1997).
-reshell_signs:
+alteration_signs:
   - {sign: "an original Game Boy or Pocket with a lit screen: neither was ever sold with one, so it has a screen mod. A Pocket can be modded to look like a Light: check the label (MGB-001 or MGB-101) and the batteries (Pocket AAA, Light AA)", where: photo, cites: [golisto, gameboy-resource, nintendo-table]}
   - {sign: "picture larger than the original window, colour palettes or an on-screen menu", where: photo, cites: [gameboy-resource]}
   - {sign: "Phillips screws instead of three-wing screws", where: photo, cites: [golisto]}

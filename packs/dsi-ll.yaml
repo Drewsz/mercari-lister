@@ -1,7 +1,9 @@
 # Nintendo DSi LL (UTL-001). The smaller DSi, DS Lite, DS and the 3DS family are other consoles.
-format: 1
+format: 2
 id: dsi-ll
 name: Nintendo DSi LL
+product: "Nintendo DSi LL game console"   # told to the judge
+can_be_tested: true
 models:
   - id: utl-001
     model_number: UTL-001
@@ -57,7 +59,7 @@ other_names: [
     "JAN-001"
   ]
 words:
-  skip: [
+  skip: [ソフトのみ,
       "DSi LL用", "DSi LL専用", "DSi LL対応", "DSiLL用", "DSiLL専用", "DSiLL対応", "DSi LL 用",
       "DSi LL 専用", "DSi LL 対応", "DSiLL 対応", "DSi対応", "DSi 対応", "空箱", "充電器のみ", "アダプターのみ",
       "アダプタのみ", "タッチペンのみ", "バッテリーのみ", "液晶のみ", "基板のみ", "外装のみ", "シェルのみ", "パネルのみ", "スタンドのみ",
@@ -72,12 +74,13 @@ words:
       "通電のみ確認", "通電確認のみ", "現状渡し", "動作確認しておりません", "動作確認していません", "動作確認できません", "動作確認できていません",
       "電源入りません", "電源が入りません", "故障品", "部品用"
     ]
-  mods_hardware: [
-      "社外シェル", "互換シェル", "外装新品", "ハウジング交換", "全塗装", "自家塗装", "再塗装"
-    ]
-  mods_firmware: [
-      "CFW", "hiyaCFW", "Unlaunch", "TWiLight", "カスタムファームウェア", "改造済", "改造品"
-    ]
+  mods:
+    hardware: [外装交換, シェル交換, IPS, バックライト化,
+        "社外シェル", "互換シェル", "外装新品", "ハウジング交換", "全塗装", "自家塗装", "再塗装"
+      ]
+    firmware: [
+        "CFW", "hiyaCFW", "Unlaunch", "TWiLight", "カスタムファームウェア", "改造済", "改造品"
+      ]
   bundle: [
       "2本セット", "3本セット", "4本セット", "5本セット", "6本セット", "7本セット", "8本セット", "9本セット", "10本セット",
       "2台セット", "3台セット", "4台セット", "5台セット", "ソフト付き", "ソフト付属", "カセット付き", "ソフトセット", "同梱版",
@@ -143,7 +146,7 @@ faults:
   - {sign: "fine scratches and fingerprints on the mirror-finish lid", where: photo, severity: minor, cites: [gw-launch]}
 # No source found that reports counterfeit DSi LL consoles. Odd looks point to a reshell.
 fake_signs: []
-reshell_signs:
+alteration_signs:
   - {sign: "seller says 外装交換, シェル交換, 社外シェル or 外装新品", where: text, cites: [zedlabz]}
   - {sign: "body colour never sold in Japan. Sold: dark brown, wine red, natural white, blue, yellow, green; Mario 25 has a red lid on a black base; Love Plus+ units have their own design", where: photo, cites: [wiki-dsi, inside-mario]}
   - {sign: "lid is matt where the genuine one has a mirror finish", where: photo, cites: [gw-launch]}

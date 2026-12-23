@@ -5,16 +5,20 @@ from pathlib import Path
 import pytest
 
 from contracts.errors import RequestBudgetExhausted
-from contracts.models import AIUsage, Shipping
+from contracts.models import AIUsage, Priority, Shipping
 from contracts.privacy import hash_seller_id
 from contracts.ratelimit import MercariRateLimiter
 from contracts.rules import (
+    Demand,
     cost_micro_usd,
     fell_enough,
     is_below_usual,
     is_late,
+    late_after,
+    no_poll_limit,
     percent_below,
     poll_interval,
+    poll_plan,
     total_price_jpy,
 )
 from fakes import FakeClock, fake_config, invented_fixtures
@@ -51,12 +55,19 @@ def test_pace(tmp_path: Path) -> None:
     def at(hour_utc: int, minute: int = 0) -> datetime:
         return datetime(2026, 12, 20, hour_utc, minute, tzinfo=UTC)
 
-    assert poll_interval(at(16, 59), pace) == timedelta(minutes=5)  # 01:59 JST
-    assert poll_interval(at(17), pace) == timedelta(minutes=10)  # 02:00 JST
-    assert poll_interval(at(20, 59), pace) == timedelta(minutes=10)  # 05:59 JST
-    assert poll_interval(at(21), pace) == timedelta(minutes=5)  # 06:00 JST
-    assert not is_late(at(1), at(1, 30), pace)
-    assert is_late(at(1), at(1, 31), pace)
+    watch = poll_plan([Demand("w1", Priority.NORMAL, 1)], pace).paces[0]
+    for time, minutes in [
+        (at(16, 59), 15),  # 01:59 JST
+        (at(17), 30),  # 02:00 JST
+        (at(20, 59), 30),  # 05:59 JST
+        (at(21), 15),  # 06:00 JST
+    ]:
+        assert poll_interval(time, pace, watch) == timedelta(minutes=minutes)
+    quarter = timedelta(minutes=15)
+    assert late_after(quarter, pace) == timedelta(minutes=30)
+    assert no_poll_limit(quarter) == timedelta(minutes=35)
+    assert not is_late(at(1), at(1, 30), late_after(quarter, pace))
+    assert is_late(at(1), at(1, 31), late_after(quarter, pace))
 
 
 def test_seller_hash() -> None:

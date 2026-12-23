@@ -1,8 +1,10 @@
 # Game Boy Color. Web sources were read through a summarising tool, not word by word.
 # Words without a source are general knowledge of Japanese listings: unverified until F1's samples.
-format: 1
+format: 2
 id: gbc
 name: Game Boy Color
+product: "Game Boy Color game console"   # told to the judge
+can_be_tested: true
 models:
   - id: cgb-001
     model_number: CGB-001   # the only console model; CGB-002/003/005 are cartridge, cable, adapter
@@ -109,6 +111,7 @@ other_names:
 
 words:
   skip:
+    - ソフトのみ
     # games
     - カラー専用
     - カラー対応
@@ -180,31 +183,36 @@ words:
     - 電源入りません
     - 電源がつきません
     - 電源が入らず
-  mods_hardware:
-    - 外装を交換
-    - シェルを交換
-    - 外装換装
-    - シェル換装
-    - 外装新品
-    - 新品外装
-    - 新品シェル
-    - 互換シェル
-    - 社外シェル
-    - 社外品シェル
-    - 社外外装
-    - リシェル
-    - ハウジング交換
-    - 液晶交換済
-    - バックライト搭載
-    - バックライト付
-    - バックライト内蔵
-    - バックライト液晶
-    - 有機EL
-    - AMOLED
-    - 改造
-    - カスタム品
-    - Type-C充電
-    - USB-C充電
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - 外装を交換
+      - シェルを交換
+      - 外装換装
+      - シェル換装
+      - 外装新品
+      - 新品外装
+      - 新品シェル
+      - 互換シェル
+      - 社外シェル
+      - 社外品シェル
+      - 社外外装
+      - リシェル
+      - ハウジング交換
+      - 液晶交換済
+      - バックライト搭載
+      - バックライト付
+      - バックライト内蔵
+      - バックライト液晶
+      - 有機EL
+      - AMOLED
+      - 改造
+      - カスタム品
+      - Type-C充電
+      - USB-C充電
   bundle:
     - ソフト付
     - ソフト付き      # reaches past the exception カラー専用ソフト付, so the bundle mark stays
@@ -329,7 +337,7 @@ faults:
 # No source found on counterfeit CGB-001 consoles. Clones are other products (other_names).
 fake_signs: []
 
-reshell_signs:
+alteration_signs:
   - {sign: "embossed lettering on the shell is thinner and less sharp than on an original", where: photo, cites: [vintagegamers]}
   - {sign: "infrared window on the top edge is missing", where: photo, cites: [vintagegamers, ja-wiki]}
   - {sign: "shell looks more transparent than an original clear one, or the battery cover fits badly", where: photo, cites: [vintagegamers]}

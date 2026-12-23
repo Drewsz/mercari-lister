@@ -1,6 +1,8 @@
-format: 1
+format: 2
 id: gamecube
 name: Nintendo GameCube
+product: "Nintendo GameCube game console"   # told to the judge
+can_be_tested: true
 models:
   - id: dol-001
     model_number: DOL-001
@@ -80,11 +82,12 @@ searches:
 # ゲームキューブ itself is not a model name here, so bare "Wii" would drop consoles sold with Wii items.
 other_names: [Wii本体, SH-GB10, Panasonic Q用, パナソニック Q用]
 words:
-  skip: [空箱, 外箱のみ, ゲームボーイプレーヤーのみ, ゲームボーイプレイヤーのみ, メモリーカードのみ]
+  skip: [ソフトのみ, 空箱, 外箱のみ, ゲームボーイプレーヤーのみ, ゲームボーイプレイヤーのみ, メモリーカードのみ]
   skip_anywhere: [本体なし, 本体無し, 本体は付属しません, 本体は付属していません, 本体は付きません, 本体は含まれません, 本体は含みません, 本体は別売]
   junk: [読み込み不良, 読込不良, 読み込み不可, 読込不可, 読み込みません, 読み込まない, 読み込みできません, ディスクが回らない, ディスクが回りません, 電源が入りません, 起動しません, 通電のみ, 通電確認のみ]
-  mods_hardware: [GCLoader, GC Loader, GCローダー, CubeODE, ODE, FlippyDrive, PicoBoot, PicoLoader, XenoGC, Qoob, 改造済, 改造品, ドライブレス, リージョンフリー, 全塗装]
-  mods_firmware: [Swiss, SDカード起動]
+  mods:
+    hardware: [外装交換, シェル交換, IPS, バックライト化, GCLoader, GC Loader, GCローダー, CubeODE, ODE, FlippyDrive, PicoBoot, PicoLoader, XenoGC, Qoob, 改造済, 改造品, ドライブレス, リージョンフリー, 全塗装]
+    firmware: [Swiss, SDカード起動]
   bundle: [ソフト付, ソフトセット, ゲームボーイプレーヤー付, ゲームボーイプレイヤー付, エンジョイプラスパック]
   exceptions:
     - 欠品は箱のみ
@@ -120,10 +123,15 @@ faults:
   - {sign: "no power, no picture or no sound (電源が入らない, 映像が映らない, 音が出ない)", where: both, severity: major, cites: [oikura]}
   - {sign: "scratches and stains (傷, 汚れ)", where: both, severity: minor, cites: [oikura]}
 fake_signs: []   # no counterfeit console found; a third-party controller or cable does not make it fake
-reshell_signs:
+alteration_signs:
   - {sign: "clear or translucent console body; no Japanese colour we know of is translucent, while clear controllers are genuine", where: photo, cites: [nintendo-color, retrorgb]}
-  - {sign: "disc drive replaced by an SD card board (GC Loader), so it cannot play discs: list it under mods, reshell stays no", where: both, cites: [stolarek]}
-  - {sign: "a different or swapped round plate on the lid is NOT a reshell: it comes off on DOL-001 and is fixed on DOL-101", where: photo, cites: [jawiki]}
+  - {sign: "disc drive replaced by an SD card board (GC Loader), so it cannot play discs: list it under alterations", where: both, cites: [stolarek]}
+  - {sign: "a different or swapped round plate on the lid is NOT an alteration: it comes off on DOL-001 and is fixed on DOL-101", where: photo, cites: [jawiki]}
+model_signs:   # which model it is; none of these is a fault or an alteration
+  - {sign: "two video sockets side by side on the back mean DOL-001, one means DOL-101", where: photo, cites: [jawiki, nintendo-spec]}
+  - {sign: "the label under the console gives the model number", where: photo, cites: [jawiki]}
+  - {sign: "a missing second serial port underneath proves nothing: some DOL-001 may lack it", where: photo, cites: [consolemods]}
+  - {sign: "without a photo of the back or the label, and without a number in the text, the model cannot be told", where: both, cites: [jawiki]}
 complete:
   required: [console, controller, AC adapter]
   optional: [AV cable, box, manual, memory card, lid plate, port covers under the console]

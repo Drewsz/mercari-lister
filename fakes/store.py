@@ -1,9 +1,10 @@
 """Fake store in plain dictionaries, with the documented behaviour of every method."""
 
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from contracts.errors import NotFound
+from contracts.errors import NotFound, StaleWatch
 from contracts.interfaces import Clock
 from contracts.models import (
     Alert,
@@ -16,30 +17,35 @@ from contracts.models import (
     JudgeResult,
     ListingDetail,
     ListingRecord,
-    ModelSettings,
     PriceKind,
     PurgeReport,
     ReadStage,
+    RereadEntry,
     SoldSample,
     StoredListing,
     UsualPrice,
-    WatchEntry,
+    Watch,
+    WatchSpec,
+    WatchState,
 )
+
+Key = tuple[str, str]  # listing id, watch id
 
 
 class FakeStore:
     def __init__(self, clock: Clock, retention_days: int = 30) -> None:
         self._clock = clock
         self._retention = timedelta(days=retention_days)
-        self._records: dict[str, ListingRecord] = {}
-        self._content: dict[str, tuple[ListingDetail, FilterResult]] = {}
-        self._results: dict[tuple[str, ReadStage], JudgeResult] = {}
-        self._watches: dict[str, WatchEntry] = {}
+        self._records: dict[Key, ListingRecord] = {}
+        self._content: dict[Key, tuple[ListingDetail, FilterResult]] = {}
+        self._results: dict[tuple[Key, ReadStage], JudgeResult] = {}
+        self._rereads: dict[Key, RereadEntry] = {}
+        self._watches: dict[str, Watch] = {}
+        self._revision = 1
         self._sold: dict[tuple[str, str], SoldSample] = {}
         self._usual: dict[tuple[str, PriceKind], UsualPrice] = {}
         self._alerts: dict[int, Alert] = {}
         self._feedback: dict[tuple[int, bool], Feedback] = {}
-        self._models: dict[str, ModelSettings] = {}
         self._global = GlobalSettings()
         self._state: dict[str, str] = {}
 
@@ -51,10 +57,11 @@ class FakeStore:
         first_photo_hash: str | None,
         total_jpy: int,
     ) -> ListingRecord:
-        old = self._records.get(detail.listing_id)
+        key = (detail.listing_id, filter_result.watch_id)
+        old = self._records.get(key)
         record = ListingRecord(
             listing_id=detail.listing_id,
-            pack_id=filter_result.pack_id,
+            watch_id=filter_result.watch_id,
             seller_hash=detail.seller_hash,
             title=detail.title,
             first_photo_hash=first_photo_hash,
@@ -64,50 +71,69 @@ class FakeStore:
             alerted_total_jpy=old.alerted_total_jpy if old else None,
             alerted_at=old.alerted_at if old else None,
         )
-        self._records[detail.listing_id] = record
-        self._content[detail.listing_id] = (detail, filter_result)
+        self._records[key] = record
+        self._content[key] = (detail, filter_result)
         return record
 
-    def get_record(self, listing_id: str) -> ListingRecord | None:
-        return self._records.get(listing_id)
+    def get_record(self, listing_id: str, watch_id: str) -> ListingRecord | None:
+        return self._records.get((listing_id, watch_id))
 
     def records_by_seller(self, seller_hash: str) -> list[ListingRecord]:
         found = [r for r in self._records.values() if r.seller_hash == seller_hash]
         return sorted(found, key=lambda r: r.first_seen_at, reverse=True)
 
     def save_result(self, result: JudgeResult) -> None:
-        if result.listing_id not in self._records:
+        key = (result.listing_id, result.watch_id)
+        if key not in self._records:
             raise NotFound(result.listing_id)
-        self._results[(result.listing_id, result.stage)] = result
+        self._results[(key, result.stage)] = result
 
-    def get_stored(self, listing_id: str) -> StoredListing | None:
-        content = self._content.get(listing_id)
+    def get_stored(self, listing_id: str, watch_id: str) -> StoredListing | None:
+        key = (listing_id, watch_id)
+        content = self._content.get(key)
         if content is None:
             return None
-        results = [self._results.get((listing_id, stage)) for stage in ReadStage]
+        results = [r for (k, _), r in self._results.items() if k == key]
         return StoredListing(
             detail=content[0],
             filter_result=content[1],
-            results=tuple(r for r in results if r is not None),
+            results=tuple(sorted(results, key=lambda r: r.judged_at)),
         )
 
-    # re-read list
-    def put_watch(self, entry: WatchEntry, limit: int) -> None:
-        if entry.listing_id not in self._records:
-            raise NotFound(entry.listing_id)
-        self._watches[entry.listing_id] = entry
-        for old in sorted(self._watches.values(), key=lambda w: w.added_at)[: -limit or None]:
-            del self._watches[old.listing_id]
+    def forget_unalerted(self, watch_id: str) -> int:
+        alerted = {(a.listing_id, a.watch_id) for a in self._alerts.values()}
+        keys = [k for k in self._records if k[1] == watch_id]
+        gone = [k for k in keys if k not in alerted and k not in self._rereads]
+        for key in gone:
+            del self._records[key]
+            self._content.pop(key, None)
+            for stage in ReadStage:
+                self._results.pop((key, stage), None)
+        return len(gone)
 
-    def due_watches(self, now: datetime) -> list[WatchEntry]:
-        due = [w for w in self._watches.values() if w.next_read_at <= now]
+    # re-read list
+    def put_reread(self, entry: RereadEntry, limit: int) -> None:
+        key = (entry.listing_id, entry.watch_id)
+        if key not in self._records:
+            raise NotFound(entry.listing_id)
+        self._rereads[key] = entry
+        while len(self._rereads) > limit:
+            most = Counter(k[1] for k in self._rereads).most_common(1)[0][0]
+            self.remove_reread(self.reread_entries(most)[0].listing_id, most)
+
+    def due_rereads(self, now: datetime) -> list[RereadEntry]:
+        due = [w for w in self._rereads.values() if w.next_read_at <= now]
         return sorted(due, key=lambda w: w.next_read_at)
 
-    def remove_watch(self, listing_id: str) -> None:
-        self._watches.pop(listing_id, None)
+    def reread_entries(self, watch_id: str) -> list[RereadEntry]:
+        mine = [w for w in self._rereads.values() if w.watch_id == watch_id]
+        return sorted(mine, key=lambda w: w.added_at)
 
-    def watch_count(self) -> int:
-        return len(self._watches)
+    def remove_reread(self, listing_id: str, watch_id: str) -> None:
+        self._rereads.pop((listing_id, watch_id), None)
+
+    def reread_count(self) -> int:
+        return len(self._rereads)
 
     # prices
     def add_sold(self, samples: Sequence[SoldSample]) -> int:
@@ -120,9 +146,9 @@ class FakeStore:
         found = [
             s
             for s in self._sold.values()
-            if s.model_id == model_id and s.kind is kind and s.sold_at >= since
+            if s.model_id == model_id and s.kind is kind and s.seen_sold_at >= since
         ]
-        return sorted(found, key=lambda s: s.sold_at, reverse=True)
+        return sorted(found, key=lambda s: s.seen_sold_at, reverse=True)
 
     def save_usual(self, price: UsualPrice) -> None:
         self._usual[(price.model_id, price.kind)] = price
@@ -132,9 +158,11 @@ class FakeStore:
 
     # alerts
     def create_alert(self, draft: AlertDraft) -> Alert:
-        if draft.listing_id not in self._records:
+        if (draft.listing_id, draft.watch_id) not in self._records:
             raise NotFound(draft.listing_id)
         for old in self._alerts.values():
+            if old.state is AlertState.CANCELLED:
+                continue
             if old.listing_id == draft.listing_id and (
                 old.state is not AlertState.SENT
                 or old.decision.total_jpy <= draft.decision.total_jpy
@@ -160,11 +188,15 @@ class FakeStore:
     def mark_pending(self, alert_id: int) -> None:
         self._move(alert_id, AlertState.SENDING, AlertState.PENDING)
 
+    def cancel_alert(self, alert_id: int) -> None:
+        self._move(alert_id, AlertState.PENDING, AlertState.CANCELLED)
+
     def mark_sent(self, alert_id: int, message_id: int, at: datetime) -> None:
         alert = self._move(
             alert_id, AlertState.SENDING, AlertState.SENT, message_id=message_id, sent_at=at
         )
-        self._records[alert.listing_id] = self._records[alert.listing_id].model_copy(
+        key = (alert.listing_id, alert.watch_id)
+        self._records[key] = self._records[key].model_copy(
             update={"alerted_total_jpy": alert.decision.total_jpy, "alerted_at": at}
         )
 
@@ -193,9 +225,16 @@ class FakeStore:
             raise NotFound(f"alert {alert_id}")
         mute = kind is FeedbackKind.MUTE
         self._feedback[(alert_id, mute)] = Feedback(alert_id=alert_id, kind=kind, at=at)
-        if mute:
-            settings = self.model_settings(alert.model_id)
-            self.save_model_settings(settings.model_copy(update={"muted": True}))
+        watch = self._watches.get(alert.watch_id)
+        if not mute or watch is None:
+            return
+        spec = watch.spec
+        if spec.pack_id is None:
+            self.set_watch_state(watch.watch_id, WatchState.PAUSED)
+        elif alert.model_id not in spec.muted_models:
+            muted = (*spec.muted_models, alert.model_id)
+            new = spec.model_copy(update={"muted_models": muted})
+            self.update_watch(watch.watch_id, new, watch.revision)
 
     def feedback_for(self, alert_id: int) -> list[Feedback]:
         return [f for (i, _), f in self._feedback.items() if i == alert_id]
@@ -207,39 +246,91 @@ class FakeStore:
     def save_global_settings(self, settings: GlobalSettings) -> None:
         self._global = settings
 
-    def model_settings(self, model_id: str) -> ModelSettings:
-        return self._models.get(model_id, ModelSettings(model_id=model_id))
-
-    def save_model_settings(self, settings: ModelSettings) -> None:
-        self._models[settings.model_id] = settings
-
     def get_state(self, key: str) -> str | None:
         return self._state.get(key)
 
     def set_state(self, key: str, value: str) -> None:
         self._state[key] = value
 
+    # the owner's watches
+    def _put(self, watch: Watch) -> Watch:
+        self._watches[watch.watch_id] = watch
+        self._revision += 1
+        return watch
+
+    def _watch(self, watch_id: str) -> Watch:
+        if watch_id not in self._watches:
+            raise NotFound(f"watch {watch_id}")
+        return self._watches[watch_id]
+
+    def watches(self) -> list[Watch]:
+        return list(self._watches.values())
+
+    def add_watch(self, spec: WatchSpec) -> Watch:
+        now = self._clock.now()
+        return self._put(
+            Watch(
+                watch_id=f"w{len(self._watches) + 1}",
+                state=WatchState.ACTIVE,
+                spec=spec,
+                revision=1,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+
+    def update_watch(self, watch_id: str, spec: WatchSpec, expected_revision: int) -> Watch:
+        old = self._watch(watch_id)
+        if old.revision != expected_revision:
+            raise StaleWatch(watch_id)
+        if spec == old.spec:
+            return old
+        if (spec.phrases, spec.pack_id) != (old.spec.phrases, old.spec.pack_id):
+            self._drop_rereads(watch_id)
+            for sold in [k for k in self._sold if k[1] == watch_id]:
+                del self._sold[sold]
+            for kind in PriceKind:
+                self._usual.pop((watch_id, kind), None)
+        change = {"spec": spec, "revision": old.revision + 1, "updated_at": self._clock.now()}
+        return self._put(old.model_copy(update=change))
+
+    def _drop_rereads(self, watch_id: str) -> None:
+        for key in [k for k in self._rereads if k[1] == watch_id]:
+            del self._rereads[key]
+
+    def set_watch_state(self, watch_id: str, state: WatchState) -> Watch:
+        old = self._watch(watch_id)
+        if old.state is state:
+            return old
+        if state is WatchState.DELETED:
+            self._drop_rereads(watch_id)
+        return self._put(old.model_copy(update={"state": state, "updated_at": self._clock.now()}))
+
+    def watches_revision(self) -> int:
+        return self._revision
+
     # retention
     def purge(self, now: datetime) -> PurgeReport:
         cutoff = now - self._retention
-        old = {i for i in self._content if self._records[i].first_seen_at < cutoff}
-        for listing_id in old:
-            del self._content[listing_id]
-            self._watches.pop(listing_id, None)
+        old = {k for k, r in self._records.items() if r.first_seen_at < cutoff}
+        stripped = len(old & self._content.keys())
+        for key in old:
+            self._content.pop(key, None)
+            self._rereads.pop(key, None)
             for stage in ReadStage:
-                self._results.pop((listing_id, stage), None)
+                self._results.pop((key, stage), None)
         for alert in list(self._alerts.values()):
-            if alert.listing_id in old:
+            if (alert.listing_id, alert.watch_id) in old:
                 self._alerts[alert.alert_id] = alert.model_copy(
                     update={
                         "photo_url": None,
                         "decision": alert.decision.model_copy(update={"risks": ()}),
                     }
                 )
-        stale = [k for k, s in self._sold.items() if s.sold_at < now - timedelta(days=90)]
-        for key in stale:
-            del self._sold[key]
-        return PurgeReport(listings_stripped=len(old), sold_samples_deleted=len(stale))
+        stale = [k for k, s in self._sold.items() if s.seen_sold_at < now - timedelta(days=90)]
+        for sold in stale:
+            del self._sold[sold]
+        return PurgeReport(listings_stripped=stripped, sold_samples_deleted=len(stale))
 
     def close(self) -> None:
         return None

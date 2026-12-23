@@ -9,12 +9,12 @@
 {"case_id": "junk-umd", "title": "PSP-2000 本体 ジャンク", "description": "UMDを読み込みません", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "junk": true}}
 {"case_id": "swollen-untested", "title": "PSP-1000 バッテリー膨張 動作未確認", "description": "蓋が浮いています", "price_jpy": 8000, "expect": {"model_id": "psp-1000", "junk": true}}
 {"case_id": "scan-lines-normal", "title": "PSP-3000 本体", "description": "画面に走査線が見えますが仕様です。動作良好", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}}
-{"case_id": "cfw", "title": "PSP-3000 CFW導入済み 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["firmware"]}}
+{"case_id": "cfw", "title": "PSP-3000 CFW導入済み 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mods": ["firmware"]}}
 {"case_id": "no-cfw", "title": "PSP-3000 本体", "description": "CFW未導入、未改造です", "price_jpy": 8000, "expect": {"model_id": "psp-3000"}, "note": "negated mod words"}
-{"case_id": "reshell", "title": "PSP-3000 外装交換済み クリアブルー", "description": "新品の社外シェルに交換", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware"]}}
-{"case_id": "shell-only-swapped", "title": "PSP-2000 本体 シェルのみ交換済み", "description": "動作良好です", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "mod_kinds": ["hardware"]}, "note": "not a shell sold alone"}
-{"case_id": "ips", "title": "PSP-3000 IPS液晶換装", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware"]}}
-{"case_id": "ips-and-cfw", "title": "PSP-3000 IPS液晶 CFW 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mod_kinds": ["hardware", "firmware"]}}
+{"case_id": "reshell", "title": "PSP-3000 外装交換済み クリアブルー", "description": "新品の社外シェルに交換", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mods": ["hardware"]}}
+{"case_id": "shell-only-swapped", "title": "PSP-2000 本体 シェルのみ交換済み", "description": "動作良好です", "price_jpy": 8000, "expect": {"model_id": "psp-2000", "mods": ["hardware"]}, "note": "not a shell sold alone"}
+{"case_id": "ips", "title": "PSP-3000 IPS液晶換装", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mods": ["hardware"]}}
+{"case_id": "ips-and-cfw", "title": "PSP-3000 IPS液晶 CFW 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "mods": ["hardware", "firmware"]}}
 {"case_id": "with-games", "title": "PSP-3000 本体 ソフト付き 5本セット", "price_jpy": 8000, "expect": {"model_id": "psp-3000", "bundle": true}}
 {"case_id": "hunters-model", "title": "PSP-3000MHB モンハン ハンターズモデル 本体", "price_jpy": 8000, "expect": {"model_id": "psp-3000-mhp3"}}
 {"case_id": "dissidia", "title": "PSP-3000 ディシディア Chaos & Cosmos 本体のみ", "price_jpy": 8000, "expect": {"model_id": "psp-3000-dissidia"}}
@@ -50,3 +50,6 @@
 {"case_id": "clone", "title": "PSP風 携帯ゲーム機 内蔵ゲーム1000本", "price_jpy": 3000, "expect": {"drop_reason": "fake_word"}}
 {"case_id": "too-cheap", "title": "PSP-3000 本体", "price_jpy": 300, "expect": {"drop_reason": "price_range"}}
 {"case_id": "sold", "title": "PSP-3000 本体 レッド", "price_jpy": 8000, "status": "sold", "expect": {"drop_reason": "not_on_sale"}}
+{"case_id": "minus-sign-in-number", "title": "PSP−3000 本体", "price_jpy": 6000, "expect": {"model_id": "psp-3000"}}
+{"case_id": "price-is-no-number", "title": "PSP 本体 3000円引き", "price_jpy": 6000, "expect": {}}
+{"case_id": "circled-number", "title": "PSP-3000① 本体", "price_jpy": 6000, "expect": {"model_id": "psp-3000"}}

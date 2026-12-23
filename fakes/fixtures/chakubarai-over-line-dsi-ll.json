@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "chakubarai-over-line-dsi-ll",
   "origin": "invented",
-  "pack_id": "dsi-ll",
+  "group": "dsi-ll",
   "note": "Looks like a deal at 3,900, but not at 4,900 with shipping: usual is 6,000 in the fakes.",
   "listing": {
     "listing_id": "m90000000017",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/chakubarai-over-line-dsi-ll/1.jpg",
     "seller_hash": "7c923889dd5195c62f26d9c5858979eb",
     "listed_at": "2026-12-20T05:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "動作確認済みです。ヒンジも問題ありません。送料は着払いです。",
     "photo_urls": [
@@ -23,9 +22,10 @@
       "https://photos.example.invalid/chakubarai-over-line-dsi-ll/2.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -42,34 +42,33 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "dsi-ll",
+    "filter": {
       "drop_reason": null,
       "model_id": "utl-001",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "utl-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "minor",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
       "instructions_in_listing": false,
       "reasons": [
         "both screens shown lit"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

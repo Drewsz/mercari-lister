@@ -1,0 +1,76 @@
+{
+  "format": 2,
+  "fixture_id": "fake-headphones",
+  "origin": "invented",
+  "group": "headphones",
+  "note": "Photos show a copy; the text does not say so.",
+  "listing": {
+    "listing_id": "m90000000022",
+    "url": "https://listings.example.invalid/item/m90000000022",
+    "title": "WH-1000XM4 新品 未使用",
+    "price_jpy": 6000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "new",
+    "thumbnail_url": "https://photos.example.invalid/fake-headphones/1.jpg",
+    "seller_hash": "00000000000000000000000000000016",
+    "listed_at": "2026-12-20T01:00:00Z",
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "海外で購入しました。",
+    "photo_urls": [
+      "https://photos.example.invalid/fake-headphones/1.jpg",
+      "https://photos.example.invalid/fake-headphones/2.jpg"
+    ],
+    "seller_rating": {
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/fake-headphones/1.jpg",
+      "file": null,
+      "scene": "Box with a misspelt label"
+    },
+    {
+      "url": "https://photos.example.invalid/fake-headphones/2.jpg",
+      "file": null,
+      "scene": "Logo printed instead of engraved"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "fake",
+    "filter": {
+      "drop_reason": null,
+      "model_id": "wh-1000xm4",
+      "junk": false,
+      "bundle": false,
+      "mods": []
+    },
+    "verdict": {
+      "model_id": "wh-1000xm4",
+      "item_kind": "product",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "fake",
+      "fake_signs": [
+        "misspelt box label"
+      ],
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "fake verdict"
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
+    }
+  }
+}

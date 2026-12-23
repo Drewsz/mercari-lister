@@ -11,7 +11,7 @@ Conventions, true everywhere:
 
 from datetime import UTC, date
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -19,13 +19,27 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     model_validator,
 )
+
+
+def _has_letters(text: str) -> str:
+    if not any(c.isalnum() for c in text) or "\n" in text:
+        raise ValueError("needs at least one letter or digit, on one line")
+    return text
+
 
 UtcDatetime = Annotated[AwareDatetime, AfterValidator(lambda d: d.astimezone(UTC))]
 Yen = Annotated[int, Field(strict=True, ge=0)]
 MicroUsd = Annotated[int, Field(strict=True, ge=0)]
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+# Short text typed by the owner; must contain at least one letter or digit.
+OwnerText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+    AfterValidator(lambda t: _has_letters(t)),
+]
 SellerHash = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 
 
@@ -37,6 +51,9 @@ class Model(BaseModel):
 
 
 class ListingStatus(StrEnum):
+    """The source gives SOLD for both sold and still in trade: the site's sold filter mixes them.
+    So nothing may depend on TRADING, and an opened listing in trade counts as sold."""
+
     ON_SALE = "on_sale"
     TRADING = "trading"  # bought, not completed
     SOLD = "sold"
@@ -61,27 +78,40 @@ class ItemCondition(StrEnum):
 
 
 class SellerRating(Model):
-    """Counts only. No names, no avatars, no profile text."""
+    """What the item page shows. No names, no avatars, no profile text."""
 
-    good: int = Field(ge=0)
-    bad: int = Field(ge=0)
+    stars: float = Field(ge=0, le=5)
+    reviews: int = Field(ge=0)
+
+
+class SaleFormat(StrEnum):
+    """Only FIXED_PRICE is supported. The source leaves the others out of search results; should
+    one get through, the filter drops it, because its price is not what a buyer would pay."""
+
+    FIXED_PRICE = "fixed_price"
+    AUCTION = "auction"  # shows the current bid (現在)
+    SHOP = "shop"  # a business seller's product
+    UNKNOWN = "unknown"
 
 
 class ListingSummary(Model):
-    """What a search result page shows. Fields the page lacks are None or UNKNOWN."""
+    """What a search result shows. Only id, url, title, price, sale format, status and thumbnail
+    can be counted on: the rest is usually None or UNKNOWN until the item page is opened. No page
+    shows when a listing was sold."""
 
     listing_id: str = Field(pattern=r"^[A-Za-z0-9]{1,40}$")
     url: str  # set by the source; no other package builds Mercari URLs
     title: str  # UNTRUSTED
     price_jpy: Yen  # as shown, without any 着払い addition
     status: ListingStatus
+    sale_format: SaleFormat  # no default on purpose: the source must say
     shipping: Shipping = Shipping.UNKNOWN
     condition: ItemCondition = ItemCondition.UNKNOWN
     thumbnail_url: str | None = None
     seller_hash: SellerHash | None = None  # contracts.privacy.hash_seller_id, applied in the source
+    # Rough: the page only says "4 minutes ago", "3 days ago". None from about a month on.
     listed_at: UtcDatetime | None = None
-    sold_at: UtcDatetime | None = None
-    observed_at: UtcDatetime  # when we read the page
+    observed_at: UtcDatetime  # when we read it
 
 
 class ListingDetail(ListingSummary):
@@ -133,24 +163,22 @@ class SearchPage(Model):
 class DropReason(StrEnum):
     NOT_ON_SALE = "not_on_sale"
     PRICE_RANGE = "price_range"
-    SKIP_WORD = "skip_word"  # box only, parts, accessory, compatible product...
+    SKIP_WORD = "skip_word"  # box only, parts, accessory, compatible product, owner's words...
     FAKE_WORD = "fake_word"
-    WRONG_MODEL = "wrong_model"  # clearly another console or generation
-
-
-class ModKind(StrEnum):
-    HARDWARE = "hardware"  # new shell, screen swap, backlight
-    FIRMWARE = "firmware"  # custom firmware; never call this a reshell
+    NOT_FIXED_PRICE = "not_fixed_price"  # auction, shop, or not known
+    WRONG_MODEL = "wrong_model"  # clearly another product or model
+    CONDITION = "condition"  # a Mercari grade the watch does not accept
+    SELLER_RATING = "seller_rating"  # below the watch's minimum
 
 
 class FilterResult(Model):
     """`drop_reason is None` means the listing goes on. Marks never drop a listing."""
 
-    pack_id: Slug
+    watch_id: Slug
     drop_reason: DropReason | None = None
     model_id: Slug | None = None  # best guess from text; None = cannot tell
     junk: bool = False  # ジャンク, 動作未確認, 現状品
-    mod_kinds: tuple[ModKind, ...] = ()  # 外装交換, IPS, バックライト化; CFW
+    mods: tuple[Slug, ...] = ()  # kinds of modification the pack knows and the text names
     bundle: bool = False  # まとめ, with games
     matched_words: tuple[str, ...] = ()  # words behind the drop or the marks, for the log
 
@@ -160,19 +188,20 @@ class FilterResult(Model):
 
     @property
     def modded(self) -> bool:
-        return bool(self.mod_kinds)
+        return bool(self.mods)
 
 
 # --- Judge ------------------------------------------------------------------------------------
 
 
 class ItemKind(StrEnum):
-    CONSOLE = "console"  # includes bundles that contain the console
-    BOX_ONLY = "box_only"
-    PARTS = "parts"
-    ACCESSORY = "accessory"
-    SOFTWARE = "software"
-    OTHER = "other"  # another console, a compatible product, something else
+    """What a buyer would receive."""
+
+    PRODUCT = "product"  # the wanted product, alone or with extras
+    PACKAGING = "packaging"  # box, manual
+    PART = "part"  # a spare part, or a unit taken apart
+    ACCESSORY = "accessory"  # something for the product
+    OTHER = "other"  # another product, model line or size
     UNCLEAR = "unclear"
 
 
@@ -181,12 +210,13 @@ class Works(StrEnum):
     NO = "no"
     UNTESTED = "untested"
     UNCLEAR = "unclear"
+    NOT_APPLICABLE = "not_applicable"  # nothing to switch on: a coat, a book
 
 
 class Damage(StrEnum):
     NONE = "none"
     MINOR = "minor"  # normal wear
-    MAJOR = "major"  # cracks, corrosion, dead pixels, broken hinge...
+    MAJOR = "major"  # breaks, corrosion, a function lost...
     UNCLEAR = "unclear"
 
 
@@ -197,7 +227,10 @@ class Authenticity(StrEnum):
     UNCLEAR = "unclear"
 
 
-class Reshell(StrEnum):
+class Altered(StrEnum):
+    """Changed by someone other than the maker: replaced parts, refinishing, changed software.
+    An import or a limited edition is not altered."""
+
     NO = "no"
     SUSPECTED = "suspected"
     YES = "yes"
@@ -215,26 +248,36 @@ class Confidence(StrEnum):
     LOW = "low"
 
 
-class JudgeVerdict(Model):
-    """The fixed JSON Claude returns. Every field is required, so its JSON schema can be used as
-    is for structured output: `contracts.verdict.VERDICT_JSON_SCHEMA`."""
+class MustHaves(StrEnum):
+    """Whether the listing meets every WatchRules.must_have line."""
 
-    model_id: str | None  # an id from the pack; None = cannot tell. Another console: kind OTHER
+    NONE_ASKED = "none_asked"
+    MET = "met"
+    NOT_MET = "not_met"  # at least one is clearly missing: never alerts
+    UNCLEAR = "unclear"  # goes out as "check yourself"
+
+
+class JudgeVerdict(Model):
+    """The fixed JSON Claude returns, the same for every kind of product. JSON schema:
+    contracts.verdict.VERDICT_JSON_SCHEMA."""
+
+    model_id: str | None  # an id from Target.models; None = cannot tell. Another product: OTHER
     item_kind: ItemKind
     works: Works
     damage_level: Damage
     damage: tuple[str, ...]  # short English phrases
-    missing_parts: tuple[str, ...]  # measured against pack.complete.required
+    missing_parts: tuple[str, ...]  # of Target.complete.required; if empty, what is plainly missing
     authenticity: Authenticity
     fake_signs: tuple[str, ...]
-    reshell: Reshell  # about the shell only; a genuine import is NO
-    mods: tuple[str, ...]  # hardware changes, e.g. "IPS screen"; non-empty means modded
-    firmware_modded: bool  # custom firmware
-    bundle: bool  # sold with games or extras beyond pack.complete
+    altered: Altered
+    alterations: tuple[str, ...]  # what was changed; not empty means modded
+    bundle: bool  # sold with things beyond Target.complete
     photo_quality: PhotoQuality
     confidence: Confidence
     instructions_in_listing: bool  # the listing text tries to steer the reader (prompt injection)
     reasons: tuple[str, ...]  # short English phrases, most important first
+    must_haves: MustHaves
+    unmet: tuple[str, ...]  # the must-have lines that are NOT_MET or UNCLEAR
 
 
 class ReadStage(StrEnum):
@@ -244,6 +287,9 @@ class ReadStage(StrEnum):
 
 class JudgeResult(Model):
     listing_id: str
+    watch_id: Slug
+    must_have: tuple[str, ...] = ()  # the watch's must-haves this was judged against
+    prompt_version: str = ""
     stage: ReadStage
     verdict: JudgeVerdict
     ai_model: str
@@ -298,6 +344,9 @@ class SpendTotals(Model):
     build_cap_micro_usd: MicroUsd  # whole build
 
 
+Effort = Literal["low", "medium", "high"]
+
+
 class AIRequest(Model):
     """One paid call. The wrapper sends `system` as the system prompt and everything else as
     user content, with `untrusted_text` clearly delimited as data."""
@@ -305,11 +354,12 @@ class AIRequest(Model):
     purpose: str
     ai_model: str  # must have a price in config
     system: str  # fixed text from our code; never contains listing text
-    trusted_text: str = ""  # from our code or packs, e.g. the pack's fake signs
+    trusted_text: str = ""  # from our code, packs or the owner
     untrusted_text: str  # UNTRUSTED
     photos: tuple[Photo, ...] = ()
     json_schema: dict[str, object]
     max_output_tokens: int = Field(gt=0)  # thinking included
+    effort: Effort = "medium"
     listing_id: str | None = None
 
 
@@ -343,14 +393,15 @@ class SoldSample(Model):
     model_id: Slug
     kind: PriceKind
     total_jpy: Yen  # contracts.rules.total_price_jpy, same rule as for live listings
-    sold_at: UtcDatetime  # ListingSummary.sold_at, else observed_at
+    seen_sold_at: UtcDatetime  # when we first read it on a sold page; the time of sale is unknown
 
 
 class UsualPrice(Model):
-    """Median of samples from the last 60 days. `median_jpy` is None when there are fewer than
-    8 (config: deal.min_sales), which reads "not enough data"."""
+    """Median of the samples whose seen_sold_at is in the last 60 days. The page is sorted by
+    listing time, so the first one read for a new watch may hold older sales. `median_jpy` is None
+    when there are fewer than 8 (config: deal.min_sales), which reads "not enough data"."""
 
-    model_id: Slug
+    model_id: Slug  # prices belong to models, so watches on the same pack share them
     kind: PriceKind
     median_jpy: Yen | None  # even count: mean of the middle two, rounded down
     sample_count: int = Field(ge=0)
@@ -372,14 +423,14 @@ class Classification(Model):
     rejected: bool  # fake, box only, parts, accessory, other: never alerts under any heading
     reject_reason: str | None = None
     junk: bool = False
-    mod_kinds: tuple[ModKind, ...] = ()
+    mods: tuple[str, ...] = ()  # kinds from the filter, then the verdict's alterations
     unclear: bool = False  # may be true together with junk or modded
     bundle: bool = False
     model_id: Slug | None = None  # verdict's model, else the filter's guess
 
     @property
     def modded(self) -> bool:
-        return bool(self.mod_kinds)
+        return bool(self.mods)
 
     @property
     def heading(self) -> Heading | None:
@@ -397,8 +448,8 @@ class Outcome(StrEnum):
     ALERT = "alert"
     REJECTED = "rejected"
     UNKNOWN_MODEL = "unknown_model"  # neither the verdict nor the filter names a model
-    SWITCHED_OFF = "switched_off"  # /junk off or /modded off
-    MUTED = "muted"
+    SWITCHED_OFF = "switched_off"  # the watch or a global switch excludes it: see excluded_by
+    MUTED = "muted"  # the model is muted in the watch
     NOT_ENOUGH_DATA = "not_enough_data"  # under 8 sales and no max price that applies
     TOO_EXPENSIVE = "too_expensive"  # the only outcome that goes on the re-read list
 
@@ -424,6 +475,7 @@ class DealDecision(Model):
     reasons: tuple[DealReason, ...] = ()  # non-empty exactly when outcome is ALERT
     percent_below: int | None = None  # 30 = 30% below usual; negative = above; None = no usual
     risks: tuple[str, ...] = ()  # short English lines for the alert
+    excluded_by: str | None = None  # contracts.rules.excluded_by, exactly when SWITCHED_OFF
 
     @model_validator(mode="after")
     def _reasons_match(self) -> Self:
@@ -438,11 +490,12 @@ class DealDecision(Model):
 
 
 class ListingRecord(Model):
-    """What the store remembers about an opened listing. Kept after the 30-day purge, so it holds
-    no description and no photos."""
+    """What the store remembers about a listing opened for one watch. Two watches that both open
+    a listing have a record each. Kept after the 30-day purge, so it holds no description and no
+    photos."""
 
     listing_id: str
-    pack_id: Slug
+    watch_id: Slug
     seller_hash: SellerHash
     title: str  # UNTRUSTED
     first_photo_hash: str | None  # made by Deduper.photo_hash; opaque to everyone else
@@ -455,24 +508,28 @@ class ListingRecord(Model):
 
 class DedupStatus(StrEnum):
     NEW = "new"  # go on
-    SEEN = "seen"  # this listing id was already opened
-    RELIST = "relist"  # same item, already alerted, price not 10% lower: stop
-    RELIST_CHEAPER = "relist_cheaper"  # same item, already alerted, 10% or more lower: go on
+    SEEN = "seen"  # already opened for this watch
+    RELIST = "relist"  # same seller and title, already alerted, not 10% cheaper: stop
+    RELIST_CHEAPER = "relist_cheaper"  # the same, but 10% or more cheaper: go on
+    # Same seller and first photo, other title, already alerted: go on, and mark the alert. Some
+    # sellers photograph every unit from the same spot, so the photo alone proves nothing.
+    POSSIBLE_RELIST = "possible_relist"
 
 
 class DedupResult(Model):
     status: DedupStatus
-    matched_listing_id: str | None = None  # the earlier listing, for RELIST*
+    matched_listing_id: str | None = None  # the earlier listing, for the relist ones
 
     @property
     def proceed(self) -> bool:
-        return self.status in (DedupStatus.NEW, DedupStatus.RELIST_CHEAPER)
+        return self.status not in (DedupStatus.SEEN, DedupStatus.RELIST)
 
 
-class WatchEntry(Model):
-    """A listing that passed the check but cost too much."""
+class RereadEntry(Model):
+    """A listing that passed the check but cost too much, looked at again every 6 h."""
 
     listing_id: str
+    watch_id: Slug
     model_id: Slug
     last_total_jpy: Yen
     added_at: UtcDatetime
@@ -500,21 +557,25 @@ class AlertState(StrEnum):
     PENDING = "pending"  # not attempted, or certainly not delivered: send it
     SENDING = "sending"  # attempt under way. Found at start-up: do not resend, show in /status
     SENT = "sent"
+    CANCELLED = "cancelled"  # was PENDING when its watch was paused or deleted
 
 
 class AlertDraft(Model):
     listing_id: str
+    watch_id: Slug
+    watch_name: str  # as it was when the alert was made
     trigger: AlertTrigger
     title: str  # UNTRUSTED: escape before formatting
     url: str
     photo_url: str | None
     model_id: Slug
-    model_name: str  # from the pack
+    model_name: str  # ProductModel.name
     decision: DealDecision
     price_jpy: Yen
     shipping: Shipping
     judged: bool  # False = text filters only; the alert must say so
-    event_at: UtcDatetime  # listed_at, else first_seen_at; for PRICE_DROP the re-read time
+    possible_relist: bool = False  # DedupStatus.POSSIBLE_RELIST; the alert must say so
+    event_at: UtcDatetime  # listed_at (rough), else first_seen_at; for PRICE_DROP the re-read time
     created_at: UtcDatetime
 
     @model_validator(mode="after")
@@ -535,7 +596,7 @@ class Alert(AlertDraft):
 class FeedbackKind(StrEnum):
     GOOD = "good"
     BAD = "bad"
-    MUTE = "mute"  # mutes the alert's model
+    MUTE = "mute"  # watch with a pack: mutes the model in it. Without: pauses the watch
 
 
 class Feedback(Model):
@@ -549,10 +610,11 @@ class Feedback(Model):
 class NoticeKind(StrEnum):
     STARTED = "started"
     BLOCKED = "blocked"
-    NO_POLL = "no_poll"  # no successful poll for 15 min
+    NO_POLL = "no_poll"  # contracts.rules.no_poll_limit has passed
     RECOVERED = "recovered"
     TEXT_ONLY = "text_only"  # AI off: cap reached or no key
     WOKE_UP = "woke_up"  # catching up after sleep
+    TOO_BROAD = "too_broad"  # a watch finds more than its share of openings; once a day each
     ERROR = "error"
 
 
@@ -564,24 +626,123 @@ class Notice(Model):
 # --- Settings and health ----------------------------------------------------------------------
 
 
-class ModelSettings(Model):
-    """Defaults apply to a model without a row."""
-
-    model_id: Slug
-    muted: bool = False
-    max_normal_jpy: Yen | None = None
-    max_junk_jpy: Yen | None = None
-
-
 class GlobalSettings(Model):
     junk_on: bool = True
     modded_on: bool = True
     paused: bool = False
     blocked_reason: str | None = None  # set on SourceBlocked, cleared by /pause off
+    # Alerts go out without a sound from start up to end (JST hours). Equal or None = never.
+    quiet_start_hour_jst: int | None = Field(default=None, ge=0, le=23)
+    quiet_end_hour_jst: int | None = Field(default=None, ge=0, le=23)
+    # None = config. Slower is free to choose; anything faster than config is raised to it.
+    poll_minutes: int | None = Field(default=None, ge=1, le=1440)
+
+
+class Priority(StrEnum):
+    """Who slows down last, and who gets more, when the shared limits are short."""
+
+    HIGH = "high"
+    NORMAL = "normal"
+    LOW = "low"
+
+
+class ModelLimit(Model):
+    """A max price for one model of the watch's pack; wins over the watch's own."""
+
+    model_id: Slug
+    max_total_jpy: Yen | None = None
+    max_junk_total_jpy: Yen | None = None
+
+
+class WatchRules(Model):
+    """What the owner accepts, beyond what the product is. Every Target carries it."""
+
+    percent_of_usual: int | None = Field(default=None, ge=1, le=100)  # None = config (70)
+    # At or below this total, alert whatever the usual price. NOT a ceiling: the ceiling is
+    # WatchSpec.price_max_jpy.
+    max_total_jpy: Yen | None = None
+    max_junk_total_jpy: Yen | None = None
+    model_limits: tuple[ModelLimit, ...] = ()
+    models: tuple[Slug, ...] = ()  # with a pack: only these models; empty = all
+    muted_models: tuple[Slug, ...] = ()  # with a pack: no alerts for these
+    conditions: tuple[ItemCondition, ...] = ()  # accepted grades; empty = all. UNKNOWN passes
+    min_seller_stars: float | None = Field(default=None, ge=1, le=5)  # no reviews: fails
+    allow_junk: bool = True  # each works together with the global switch: both must be on
+    allow_modded: bool = True
+    allow_bundles: bool = True
+    allow_check_yourself: bool = True  # False also silences the watch while the AI is off
+    # Free text from the owner: trusted. Checked by the judge only.
+    must_have: Annotated[tuple[OwnerText, ...], Field(max_length=5)] = ()
+
+
+class WatchSpec(WatchRules):
+    """Everything the owner can edit on a watch."""
+
+    name: OwnerText
+    pack_id: Slug | None = None  # expert knowledge to use; None = none
+    # 1 to 3 phrases, each one search. Without a pack they also say what the product is: a title
+    # fits if it has all the words of one phrase. With a pack they may be empty, and then the
+    # pack's own searches are used; the pack decides what a listing is either way.
+    phrases: Annotated[tuple[OwnerText, ...], Field(max_length=3)] = ()
+    exclude: Annotated[tuple[OwnerText, ...], Field(max_length=20)] = ()  # drop if in the TITLE
+    price_min_jpy: Yen | None = None  # item price without shipping; outside = dropped
+    price_max_jpy: Yen | None = None
+    priority: Priority = Priority.NORMAL
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        lo, hi = self.price_min_jpy, self.price_max_jpy
+        if lo is not None and hi is not None and lo >= hi:
+            raise ValueError("the lowest price must be below the highest")
+        if len(set(self.phrases)) != len(self.phrases):
+            raise ValueError("the same search words twice")
+        if self.pack_id is None:
+            if not self.phrases:
+                raise ValueError("search words are needed when no pack is used")
+            if self.models or self.muted_models or self.model_limits:
+                raise ValueError("models can only be chosen with a pack")
+        return self
+
+
+class WatchState(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
+    DELETED = "deleted"  # hidden and never polled; can be brought back
+
+
+class Watch(Model):
+    """Something the owner is looking for: the core of the app. All work follows from the active
+    watches; with none, nothing is requested from Mercari."""
+
+    watch_id: Slug  # w1, w2...; never reused
+    state: WatchState
+    spec: WatchSpec
+    revision: int = Field(ge=1)  # goes up by one with each change of `spec`
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class WatchPace(Model):
+    watch_id: Slug
+    searches: int = Field(ge=0)
+    day_minutes: int = Field(ge=1)
+    night_minutes: int = Field(ge=1)
+
+
+class PollPlan(Model):
+    """How the active watches share the search pages of a day: contracts.rules.poll_plan."""
+
+    paces: tuple[WatchPace, ...]
+    pages_per_day: int = Field(ge=0)
+    slowed: tuple[Slug, ...]  # watches polled slower than the owner's pace for lack of room
+
+    def pace_of(self, watch_id: str) -> WatchPace | None:
+        return next((p for p in self.paces if p.watch_id == watch_id), None)
 
 
 class RunState(StrEnum):
     RUNNING = "running"
+    IDLE = "idle"  # no active watch, so no traffic
     PAUSED = "paused"
     BLOCKED = "blocked"
 
@@ -593,16 +754,19 @@ class HealthStatus(Model):
     started_at: UtcDatetime
     state: RunState
     last_successful_poll_at: UtcDatetime | None
-    last_gap_from: UtcDatetime | None = None  # latest sleep or outage over 15 min
+    last_gap_from: UtcDatetime | None = None  # latest sleep or outage
     last_gap_to: UtcDatetime | None = None
     requests_today: int = Field(ge=0)
     requests_cap: int = Field(ge=0)
     text_only_reason: str | None  # None = the judge is on
     spend: SpendTotals
-    watch_count: int = Field(ge=0)
+    reread_count: int = Field(ge=0)
     late_alerts_24h: int = Field(ge=0)
     undelivered_alerts: int = Field(ge=0)  # PENDING
     unknown_delivery_alerts: int = Field(ge=0)  # stuck in SENDING
+    active_watches: int = Field(ge=0)
+    poll_plan: PollPlan
+    unopened_today: dict[str, int]  # watch id -> listings left closed: over its share
 
 
 class PurgeReport(Model):

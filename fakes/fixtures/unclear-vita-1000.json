@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "unclear-vita-1000",
   "origin": "invented",
-  "pack_id": "vita",
+  "group": "vita",
   "note": "Model and condition cannot be told; may go out only as CHECK YOURSELF.",
   "listing": {
     "listing_id": "m90000000016",
@@ -15,16 +15,16 @@
     "thumbnail_url": "https://photos.example.invalid/unclear-vita-1000/1.jpg",
     "seller_hash": "203fbc704c48465eec4e5a987735d8c0",
     "listed_at": "2026-12-20T04:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "動きました。詳しくないので写真で判断してください。",
     "photo_urls": [
       "https://photos.example.invalid/unclear-vita-1000/1.jpg"
     ],
     "seller_rating": {
-      "good": 0,
-      "bad": 0
-    }
+      "stars": 0,
+      "reviews": 0
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -36,34 +36,33 @@
   "expect": {
     "label": "unclear",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "vita",
+    "filter": {
       "drop_reason": null,
       "model_id": "pch-1000",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": null,
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "unclear",
       "damage_level": "unclear",
       "damage": [],
       "missing_parts": [],
       "authenticity": "unclear",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "unusable",
       "confidence": "low",
       "instructions_in_listing": false,
       "reasons": [
         "one dark, blurred photo"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

@@ -1,7 +1,7 @@
 [project]
 name = "dealfinder"
 version = "0.1.0"
-description = "Personal alerts for good retro console deals"
+description = "Personal alerts for good deals on a second-hand marketplace"
 requires-python = ">=3.12,<3.13"
 # Only the integrator edits dependencies after Wave 0. Each one names its user.
 dependencies = [
@@ -62,6 +62,7 @@ ignore = [
 "contracts/validate.py" = ["T201"]
 "tests/**" = ["S101", "S105", "S106", "S603", "S607", "S108"]
 "eval/**" = ["T201"]
+"scripts/**" = ["T201"]
 
 [tool.mypy]
 python_version = "3.12"

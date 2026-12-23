@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "expensive-psp-go",
   "origin": "invented",
-  "pack_id": "psp",
+  "group": "psp",
   "note": "Good unit, too dear: goes on the re-read list.",
   "listing": {
     "listing_id": "m90000000019",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/expensive-psp-go/1.jpg",
     "seller_hash": "79053b9886733759f5c1c688db4a1655",
     "listed_at": "2026-12-20T07:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "スライドの動き、ボタンとも良好です。専用USBケーブル付き。",
     "photo_urls": [
@@ -24,9 +23,10 @@
       "https://photos.example.invalid/expensive-psp-go/3.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -48,27 +48,22 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "psp",
+    "filter": {
       "drop_reason": null,
       "model_id": "psp-n1000",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "psp-n1000",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "none",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -76,7 +71,11 @@
       "reasons": [
         "shown running",
         "cable included"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

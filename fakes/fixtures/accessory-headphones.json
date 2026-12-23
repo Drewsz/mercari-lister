@@ -1,0 +1,44 @@
+{
+  "format": 2,
+  "fixture_id": "accessory-headphones",
+  "origin": "invented",
+  "group": "headphones",
+  "note": "Ear pads only.",
+  "listing": {
+    "listing_id": "m90000000023",
+    "url": "https://listings.example.invalid/item/m90000000023",
+    "title": "WH-1000XM4 イヤーパッド 交換用",
+    "price_jpy": 900,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "new",
+    "thumbnail_url": "https://photos.example.invalid/accessory-headphones/1.jpg",
+    "seller_hash": "00000000000000000000000000000017",
+    "listed_at": "2026-12-20T01:00:00Z",
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "2個セットです。",
+    "photo_urls": [
+      "https://photos.example.invalid/accessory-headphones/1.jpg"
+    ],
+    "seller_rating": {
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/accessory-headphones/1.jpg",
+      "file": null,
+      "scene": "Two ear pads"
+    }
+  ],
+  "expect": {
+    "label": "must_not_pass",
+    "bad_kind": "accessory",
+    "filter": {
+      "drop_reason": "skip_word"
+    },
+    "verdict": null
+  }
+}

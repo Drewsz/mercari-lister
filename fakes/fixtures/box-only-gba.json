@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "box-only-gba",
   "origin": "invented",
-  "pack_id": "gba",
+  "group": "gba",
   "note": "Dropped from the title alone.",
   "listing": {
     "listing_id": "m90000000008",
@@ -15,16 +15,16 @@
     "thumbnail_url": "https://photos.example.invalid/box-only-gba/1.jpg",
     "seller_hash": "f79fdf8ded06a0664c4cc3d83feb4988",
     "listed_at": "2026-12-20T08:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "箱と説明書のみの出品です。本体は付属しません。",
     "photo_urls": [
       "https://photos.example.invalid/box-only-gba/1.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -36,16 +36,8 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "box_only",
-    "filter_result": {
-      "pack_id": "gba",
-      "drop_reason": "skip_word",
-      "model_id": "agb-001",
-      "junk": false,
-      "mod_kinds": [],
-      "bundle": false,
-      "matched_words": [
-        "箱のみ"
-      ]
+    "filter": {
+      "drop_reason": "skip_word"
     },
     "verdict": null
   }

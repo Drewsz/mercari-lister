@@ -1,8 +1,10 @@
 # Game Boy Advance SP. Wording in `words` and `seller_wording` is mostly from general knowledge of
 # Japanese listings, not from a source. Prices of editions are unverified except where noted.
-format: 1
+format: 2
 id: gba-sp
 name: Game Boy Advance SP
+product: "Game Boy Advance SP game console"   # told to the judge
+can_be_tested: true
 models:
   - id: ags-001
     model_number: AGS-001
@@ -167,6 +169,7 @@ other_names: [ゲームボーイアドバンス, GAMEBOY ADVANCE, GBA, AGB-001, 
   ゲームボーイポケット, ゲームボーイライト, ゲームボーイプレーヤー, ニンテンドーDS, DS Lite, PSP]
 words:
   skip:
+    - ソフトのみ
     - "本体なし"
     - "本体無し"
     - "本体は付属しません"
@@ -203,6 +206,7 @@ words:
     - "SP ACアダプター AGS-002"
     - "互換機"
     - "ゲーム内蔵"
+  accessory: [充電器, ACアダプタ, ACアダプター, ケース, ポーチ]
   fake:
     - "SP風"
     - "GBASP風"
@@ -228,31 +232,36 @@ words:
     - "故障品"
     - "不動品"
     - "動作不良"
-  mods_hardware:
-    - "外装新品"
-    - "新品外装"
-    - "新品シェル"
-    - "社外シェル"
-    - "社外外装"
-    - "互換シェル"
-    - "リシェル"
-    - "シェル換装"
-    - "外装換装"
-    - "外装を交換"
-    - "シェルを交換"
-    - "液晶交換"
-    - "液晶を交換"
-    - "液晶に交換"
-    - "液晶換装"
-    - "液晶に換装"
-    - "バックライト改造"
-    - "魔改造"
-    - "改造品"
-    - "改造済み"
-    - "カスタム品"
-    - "カスタム済み"
-    - "Type-C化"
-    - "USB-C化"
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - "外装新品"
+      - "新品外装"
+      - "新品シェル"
+      - "社外シェル"
+      - "社外外装"
+      - "互換シェル"
+      - "リシェル"
+      - "シェル換装"
+      - "外装換装"
+      - "外装を交換"
+      - "シェルを交換"
+      - "液晶交換"
+      - "液晶を交換"
+      - "液晶に交換"
+      - "液晶換装"
+      - "液晶に換装"
+      - "バックライト改造"
+      - "魔改造"
+      - "改造品"
+      - "改造済み"
+      - "カスタム品"
+      - "カスタム済み"
+      - "Type-C化"
+      - "USB-C化"
   bundle:
     - "ソフト付"
     - "ソフトセット"
@@ -345,7 +354,7 @@ fake_signs:
   - {sign: "clone: wide 4:3 screen with stretched picture, GameBox sticker on the lid, USB cable, power socket on the top edge", where: photo, cites: [nlife-clone]}
   - {sign: "starts to a built-in game menu with no cartridge in it", where: both, cites: [toms]}
   - {sign: "sold with hundreds of games on one cartridge as a cheap new handheld (999 in 1)", where: text, cites: [nlife-clone]}
-reshell_signs:
+alteration_signs:
   - {sign: "uneven seams, gaps or poor fit; solid-colour and replica edition shells fit worst", where: photo, cites: [gbwiki]}
   - {sign: "colour or clear plastic that is not in the Japanese colour list, on a flawless shell", where: photo, cites: [wiki-ja, nintendo-jp]}
   - {sign: "bottom label missing, blurry or crooked (weak source; kits do bring replacement stickers)", where: photo, cites: [reshell-guide, ifixit-reshell]}

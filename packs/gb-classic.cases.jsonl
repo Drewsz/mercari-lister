@@ -2,8 +2,8 @@
 {"case_id": "bros-red", "title": "ゲームボーイブロス 本体 レッド", "description": "テトリスで動作確認しました。", "price_jpy": 7000, "expect": {"model_id": "dmg-01"}, "note": "Bros is DMG-01"}
 {"case_id": "pocket-console-only", "title": "ゲームボーイポケット シルバー 本体のみ", "description": "専用ケースはありません。電池カバーあり。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}, "note": "本体のみ is not a skip word"}
 {"case_id": "light-backlight-ok", "title": "ゲームボーイライト ゴールド MGB-101", "description": "バックライト点灯確認済みです。", "price_jpy": 15000, "expect": {"model_id": "mgb-101"}, "note": "its backlight is original, not a mod"}
-{"case_id": "pocket-backlight-mod", "title": "ゲームボーイポケット バックライト化 IPS液晶 本体", "description": "社外シェルに交換しています。", "price_jpy": 12000, "expect": {"model_id": "mgb-001", "mod_kinds": ["hardware"]}, "note": "ライト inside バックライト is not a Light"}
-{"case_id": "dmg-reshell", "title": "初代ゲームボーイ 外装交換済み 美品", "description": "基板は純正、シェルは新品の社外品です。", "price_jpy": 9000, "expect": {"model_id": "dmg-01", "mod_kinds": ["hardware"]}, "note": "modded, not fake"}
+{"case_id": "pocket-backlight-mod", "title": "ゲームボーイポケット バックライト化 IPS液晶 本体", "description": "社外シェルに交換しています。", "price_jpy": 12000, "expect": {"model_id": "mgb-001", "mods": ["hardware"]}, "note": "ライト inside バックライト is not a Light"}
+{"case_id": "dmg-reshell", "title": "初代ゲームボーイ 外装交換済み 美品", "description": "基板は純正、シェルは新品の社外品です。", "price_jpy": 9000, "expect": {"model_id": "dmg-01", "mods": ["hardware"]}, "note": "modded, not fake"}
 {"case_id": "dmg-not-reshelled", "title": "初代ゲームボーイ 本体 グレー", "description": "外装交換していません。当時のままです。", "price_jpy": 7000, "expect": {"model_id": "dmg-01"}}
 {"case_id": "bare-junk-lines", "title": "ゲームボーイ 本体 ジャンク 縦線あり", "description": "音は出ますが液晶に縦線があります。", "price_jpy": 2500, "expect": {"model_id": null, "junk": true}}
 {"case_id": "pocket-not-junk", "title": "ゲームボーイポケット 本体 ブラック", "description": "ジャンクではありません。通しで遊べました。", "price_jpy": 5000, "expect": {"model_id": "mgb-001"}}
@@ -47,3 +47,5 @@
 {"case_id": "sold-light", "title": "ゲームボーイライト 本体 シルバー", "description": "動作品です。", "price_jpy": 14000, "expect": {"drop_reason": "not_on_sale"}, "status": "sold"}
 {"case_id": "games-untested", "title": "初代ゲームボーイ 本体 ソフト付き", "description": "本体は動作品、ソフトは動作未確認です。", "price_jpy": 6000, "expect": {"model_id": "dmg-01", "bundle": true}, "note": "only the games are untested"}
 {"case_id": "pocket-ana", "title": "ゲームボーイポケット 本体 ANA限定", "description": "動作品です。", "price_jpy": 15000, "expect": {"model_id": "mgb-001-ana"}}
+{"case_id": "family-name-in-a-lot", "title": "ゲームボーイ 本体 ゲームボーイカラー 本体 2台セット", "price_jpy": 6000, "expect": {"bundle": true}}
+{"case_id": "family-name-beside-sp", "title": "ゲームボーイ 本体 GBA SP セット", "price_jpy": 6000, "expect": {}}

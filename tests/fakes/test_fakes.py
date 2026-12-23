@@ -21,14 +21,14 @@ from contracts.models import (
     GlobalSettings,
     Heading,
     ListingStatus,
-    ModelSettings,
+    ModelLimit,
     Outcome,
     PriceKind,
     ReadStage,
+    RereadEntry,
     SearchQuery,
     SoldSample,
     SpendScope,
-    WatchEntry,
 )
 from contracts.rules import total_price_jpy
 from fakes import FakeClock, World, invented_fixtures, make_world
@@ -42,10 +42,17 @@ def w(tmp_path: Path) -> World:
 def decide(w: World, name: str) -> DealDecision:
     f = invented_fixtures()[name]
     assert f.expect is not None
-    result = w.listing_filter.check_detail(f.listing, f.pack_id)
-    return w.pricing.decide(
-        DealInput(listing=f.listing, filter_result=result, verdict=f.expect.verdict)
-    )
+    result = w.listing_filter.check_detail(f.listing, w.watch_ids[f.group])
+    verdict = f.expect.verdict
+    if verdict is not None and verdict.model_id == f.group:
+        verdict = verdict.model_copy(update={"model_id": result.watch_id})
+    return w.pricing.decide(DealInput(listing=f.listing, filter_result=result, verdict=verdict))
+
+
+def edit(w: World, group: str, **change: object) -> None:
+    watch = w.targets.watch(w.watch_ids[group])
+    assert watch is not None
+    w.store.update_watch(watch.watch_id, watch.spec.model_copy(update=change), watch.revision)
 
 
 async def alert(w: World, name: str) -> Alert:
@@ -57,12 +64,14 @@ async def alert(w: World, name: str) -> Alert:
     assert model_id is not None
     w.store.save_listing(
         f.listing,
-        w.listing_filter.check_detail(f.listing, f.pack_id),
+        w.listing_filter.check_detail(f.listing, w.watch_ids[f.group]),
         w.deduper.photo_hash(photo),
         decision.total_jpy,
     )
     draft = AlertDraft(
         listing_id=f.listing.listing_id,
+        watch_id=w.watch_ids[f.group],
+        watch_name=w.targets[w.watch_ids[f.group]].name,
         trigger=AlertTrigger.NEW_LISTING,
         title=f.listing.title,
         url=f.listing.url,
@@ -84,9 +93,17 @@ async def alert(w: World, name: str) -> Alert:
 def test_filter_agrees_with_every_fixture(w: World) -> None:
     for f in invented_fixtures().values():
         assert f.expect is not None
-        assert w.listing_filter.check_detail(f.listing, f.pack_id) == f.expect.filter_result, (
-            f.fixture_id
-        )
+        got = w.listing_filter.check_detail(f.listing, w.watch_ids[f.group])
+        want = f.expect.filter
+        assert got.drop_reason == want.drop_reason, f.fixture_id
+        if got.passed:
+            model = got.watch_id if want.model_id == f.group else want.model_id
+            assert (got.model_id, got.junk, got.mods, got.bundle) == (
+                model,
+                want.junk,
+                want.mods,
+                want.bundle,
+            ), f.fixture_id
 
 
 @pytest.mark.parametrize(
@@ -111,6 +128,11 @@ def test_filter_agrees_with_every_fixture(w: World) -> None:
         ("accessory-dmg", Outcome.REJECTED, None),
         ("fake-gb-micro", Outcome.REJECTED, None),
         ("injection-gbc", Outcome.REJECTED, None),
+        ("good-headphones", Outcome.ALERT, Heading.GOOD),
+        ("fake-headphones", Outcome.REJECTED, None),
+        ("accessory-headphones", Outcome.REJECTED, None),
+        ("good-lens", Outcome.ALERT, Heading.GOOD),
+        ("unmet-lens", Outcome.SWITCHED_OFF, Heading.CHECK_YOURSELF),
     ],
 )
 def test_decisions(w: World, name: str, outcome: Outcome, heading: Heading | None) -> None:
@@ -119,7 +141,7 @@ def test_decisions(w: World, name: str, outcome: Outcome, heading: Heading | Non
 
 
 def test_fakes_never_alert_even_under_the_max(w: World) -> None:
-    w.store.save_model_settings(ModelSettings(model_id="oxy-001", max_normal_jpy=99999))
+    edit(w, "gb-micro", max_total_jpy=99999)
     assert decide(w, "fake-gb-micro").outcome is Outcome.REJECTED
 
 
@@ -127,18 +149,18 @@ def test_switches_mute_and_max(w: World) -> None:
     w.store.save_global_settings(GlobalSettings(junk_on=False, modded_on=False))
     assert decide(w, "junk-gbc").outcome is Outcome.SWITCHED_OFF
     assert decide(w, "reshell-gba-ips").outcome is Outcome.SWITCHED_OFF
-    w.store.save_model_settings(ModelSettings(model_id="ags-001", muted=True))
+    edit(w, "gba-sp", muted_models=("ags-001",))
     assert decide(w, "good-gba-sp").outcome is Outcome.MUTED
     w.pricing.set_usual("psp-n1000", None)
     assert decide(w, "expensive-psp-go").outcome is Outcome.NOT_ENOUGH_DATA
-    w.store.save_model_settings(ModelSettings(model_id="psp-n1000", max_normal_jpy=16000))
+    edit(w, "psp", model_limits=(ModelLimit(model_id="psp-n1000", max_total_jpy=16000),))
     assert decide(w, "expensive-psp-go").outcome is Outcome.ALERT
 
 
 def test_import_is_flagged_but_not_modded(w: World) -> None:
     f = invented_fixtures()["good-gba-sp"]
     listing = f.listing.model_copy(update={"title": "GBA SP AGS-101 本体"})
-    result = w.listing_filter.check_detail(listing, "gba-sp")
+    result = w.listing_filter.check_detail(listing, w.watch_ids["gba-sp"])
     assert f.expect is not None
     assert f.expect.verdict is not None
     verdict = f.expect.verdict.model_copy(update={"model_id": "ags-101"})
@@ -153,11 +175,11 @@ def test_editions_have_their_own_price(w: World) -> None:
     f = invented_fixtures()["junk-untested-micro"].listing
     title = "ゲームボーイミクロ ファミコンカラー 本体"
     listing = f.model_copy(update={"title": title, "description": "", "price_jpy": 9000})
-    result = w.listing_filter.check_detail(listing, "gb-micro")
+    result = w.listing_filter.check_detail(listing, w.watch_ids["gb-micro"])
     d = w.pricing.decide(DealInput(listing=listing, filter_result=result, verdict=None))
     assert d.outcome is Outcome.NOT_ENOUGH_DATA  # 9,000 would be a deal for a plain unit
     sold = listing.model_copy(update={"status": ListingStatus.SOLD})
-    found = w.listing_filter.classify_sold(sold, "gb-micro")
+    found = w.listing_filter.classify_sold(sold, w.watch_ids["gb-micro"])
     assert found is not None
     assert found.model_id == "oxy-001-famicom"
 
@@ -170,7 +192,7 @@ def test_usual_price_needs_eight_sales(w: World) -> None:
                 model_id="cgb-001",
                 kind=PriceKind.JUNK,
                 total_jpy=1000 + i,
-                sold_at=w.clock.now(),
+                seen_sold_at=w.clock.now(),
             )
             for i in range(count)
         ]
@@ -183,13 +205,14 @@ def test_usual_price_needs_eight_sales(w: World) -> None:
 
 
 async def test_relist_is_suppressed_until_ten_percent_cheaper(w: World) -> None:
-    relist = invented_fixtures()["relist-gba-sp"].listing
+    other = invented_fixtures()["relist-gba-sp"].listing
+    relist = other.model_copy(update={"title": invented_fixtures()["good-gba-sp"].listing.title})
     photo = await w.source.fetch_photo(relist.photo_urls[0])
     assert photo is not None
     photo_hash = w.deduper.photo_hash(photo)
 
     def status(total: int) -> DedupStatus:
-        return w.deduper.check(relist, photo_hash, total).status
+        return w.deduper.check(relist, w.watch_ids["gba-sp"], photo_hash, total).status
 
     created = await alert(w, "good-gba-sp")
     assert status(5000) is DedupStatus.NEW  # not sent yet
@@ -197,7 +220,10 @@ async def test_relist_is_suppressed_until_ten_percent_cheaper(w: World) -> None:
     w.store.mark_sent(created.alert_id, 1, w.clock.now())
     assert status(total_price_jpy(relist, w.config.deal)) is DedupStatus.RELIST
     assert status(4680) is DedupStatus.RELIST_CHEAPER
-    assert w.deduper.is_seen(created.listing_id)
+    by_photo = w.deduper.check(other, w.watch_ids["gba-sp"], photo_hash, 5000)
+    assert by_photo.status is DedupStatus.POSSIBLE_RELIST
+    assert by_photo.proceed
+    assert w.deduper.is_seen(created.listing_id, w.watch_ids["gba-sp"])
 
 
 async def test_alert_states_and_feedback(w: World) -> None:
@@ -211,7 +237,7 @@ async def test_alert_states_and_feedback(w: World) -> None:
         w.store.add_feedback(created.alert_id, kind, w.clock.now())
     kinds = {f.kind for f in w.store.feedback_for(created.alert_id)}
     assert kinds == {FeedbackKind.BAD, FeedbackKind.MUTE}
-    assert w.store.model_settings("ags-001").muted
+    assert w.targets[created.watch_id].rules.muted_models == ("ags-001",)
 
 
 async def test_purge_and_watch_limit(w: World) -> None:
@@ -219,21 +245,22 @@ async def test_purge_and_watch_limit(w: World) -> None:
     await alert(w, "good-gamecube")
     for i, a in enumerate(w.store.pending_alerts()):
         now = w.clock.now() + timedelta(seconds=i)
-        entry = WatchEntry(
+        entry = RereadEntry(
             listing_id=a.listing_id,
+            watch_id=a.watch_id,
             model_id=a.model_id,
             last_total_jpy=1,
             added_at=now,
             next_read_at=now,
         )
-        w.store.put_watch(entry, limit=1)
-    assert w.store.watch_count() == 1
+        w.store.put_reread(entry, limit=1)
+    assert w.store.reread_count() == 1
     w.clock.jump(timedelta(days=31))
     assert w.store.purge(w.clock.now()).listings_stripped == 2
     assert w.store.purge(w.clock.now()).listings_stripped == 0
-    assert w.store.watch_count() == 0
-    assert w.store.get_stored(created.listing_id) is None
-    assert w.store.get_record(created.listing_id) is not None
+    assert w.store.reread_count() == 0
+    assert w.store.get_stored(created.listing_id, w.watch_ids["gba-sp"]) is None
+    assert w.store.get_record(created.listing_id, w.watch_ids["gba-sp"]) is not None
     kept = w.store.get_alert(created.alert_id)
     assert kept is not None
     assert (kept.photo_url, kept.decision.risks) == (None, ())
@@ -253,6 +280,10 @@ async def test_source(w: World) -> None:
     w.source.fail_with = SourceBlocked("CAPTCHA")
     with pytest.raises(SourceBlocked):
         await w.source.search(SearchQuery(keywords="*"))
+    w.source.fail_with = None
+    with pytest.raises(SourceBlocked):
+        await w.source.search(SearchQuery(keywords="*"))
+    w.source.clear_block()
     assert w.limiter.requests_today().count == 4
 
 
@@ -283,11 +314,12 @@ async def test_paid_ai_and_ledger(w: World) -> None:
 async def test_judge(w: World) -> None:
     f = invented_fixtures()["injection-gbc"]
     assert f.expect is not None
-    result = await w.judge.judge(f.listing, f.expect.filter_result, [], ReadStage.FIRST)
+    found = w.listing_filter.check_detail(f.listing, w.watch_ids[f.group])
+    result = await w.judge.judge(f.listing, found, [], ReadStage.FIRST)
     assert result.verdict.instructions_in_listing
     w.judge.fail_with[ReadStage.SECOND] = AIUnavailable("no key")
     with pytest.raises(AIUnavailable):
-        await w.judge.judge(f.listing, f.expect.filter_result, [], ReadStage.SECOND)
+        await w.judge.judge(f.listing, found, [], ReadStage.SECOND)
 
 
 async def test_manual_clock() -> None:

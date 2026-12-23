@@ -1,0 +1,74 @@
+{
+  "format": 2,
+  "fixture_id": "good-headphones",
+  "origin": "invented",
+  "group": "headphones",
+  "note": "A pack that is not about consoles.",
+  "listing": {
+    "listing_id": "m90000000021",
+    "url": "https://listings.example.invalid/item/m90000000021",
+    "title": "SONY WH-1000XM4 ブラック 動作確認済み",
+    "price_jpy": 12000,
+    "status": "on_sale",
+    "shipping": "seller_pays",
+    "condition": "good",
+    "thumbnail_url": "https://photos.example.invalid/good-headphones/1.jpg",
+    "seller_hash": "00000000000000000000000000000015",
+    "listed_at": "2026-12-20T01:00:00Z",
+    "observed_at": "2026-12-20T12:00:00Z",
+    "description": "ノイズキャンセリングも問題なく使えます。イヤーパッドに少し使用感があります。",
+    "photo_urls": [
+      "https://photos.example.invalid/good-headphones/1.jpg",
+      "https://photos.example.invalid/good-headphones/2.jpg"
+    ],
+    "seller_rating": {
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
+  },
+  "photos": [
+    {
+      "url": "https://photos.example.invalid/good-headphones/1.jpg",
+      "file": null,
+      "scene": "Headphones, light wear on the pads"
+    },
+    {
+      "url": "https://photos.example.invalid/good-headphones/2.jpg",
+      "file": null,
+      "scene": "Case and cable"
+    }
+  ],
+  "expect": {
+    "label": "good",
+    "bad_kind": null,
+    "filter": {
+      "drop_reason": null,
+      "model_id": "wh-1000xm4",
+      "junk": false,
+      "bundle": false,
+      "mods": []
+    },
+    "verdict": {
+      "model_id": "wh-1000xm4",
+      "item_kind": "product",
+      "works": "yes",
+      "damage_level": "minor",
+      "damage": [],
+      "missing_parts": [],
+      "authenticity": "genuine",
+      "fake_signs": [],
+      "bundle": false,
+      "photo_quality": "good",
+      "confidence": "high",
+      "instructions_in_listing": false,
+      "reasons": [
+        "fake verdict"
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
+    }
+  }
+}

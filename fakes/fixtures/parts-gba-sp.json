@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "parts-gba-sp",
   "origin": "invented",
-  "pack_id": "gba-sp",
+  "group": "gba-sp",
   "note": "",
   "listing": {
     "listing_id": "m90000000010",
@@ -15,16 +15,16 @@
     "thumbnail_url": "https://photos.example.invalid/parts-gba-sp/1.jpg",
     "seller_hash": "37299bded0a49549b3c5952598d79e1f",
     "listed_at": "2026-12-20T10:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "分解した部品のセットです。基板はありません。部品取りにどうぞ。",
     "photo_urls": [
       "https://photos.example.invalid/parts-gba-sp/1.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -36,16 +36,8 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "parts",
-    "filter_result": {
-      "pack_id": "gba-sp",
-      "drop_reason": "skip_word",
-      "model_id": "ags-001",
-      "junk": true,
-      "mod_kinds": [],
-      "bundle": false,
-      "matched_words": [
-        "部品取り"
-      ]
+    "filter": {
+      "drop_reason": "skip_word"
     },
     "verdict": null
   }

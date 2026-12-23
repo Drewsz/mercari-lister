@@ -14,10 +14,10 @@
 {"case_id": "junk-hidden", "title": "ゲームボーイアドバンス 本体 ブラック", "description": "電池がないため動作未確認です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "junk": true}, "note": "junk only in the text"}
 {"case_id": "not-junk", "title": "ゲームボーイアドバンス 本体 動作品", "description": "ジャンクではありません。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
 {"case_id": "game-untested", "title": "ゲームボーイアドバンス 本体 動作品 ソフト付き", "description": "本体は動作確認済み。ソフトは動作未確認です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "bundle": true}, "note": "only the game is untested"}
-{"case_id": "ips", "title": "ゲームボーイアドバンス IPS液晶 本体 クリア", "description": "輝度調整できます。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}}
-{"case_id": "ips-kit-fitted", "title": "ゲームボーイアドバンス 本体 IPS液晶キット取付済み", "description": "明るい画面です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}, "note": "a console, unlike ips-kit"}
-{"case_id": "reshelled", "title": "GBA 本体 外装交換済み 紫", "description": "新品シェルに交換しました。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}}
-{"case_id": "shell-only-changed", "title": "ゲームボーイアドバンス 本体 外装のみ交換", "description": "液晶は純正です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mod_kinds": ["hardware"]}, "note": "外装のみ is not the item here"}
+{"case_id": "ips", "title": "ゲームボーイアドバンス IPS液晶 本体 クリア", "description": "輝度調整できます。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mods": ["hardware"]}}
+{"case_id": "ips-kit-fitted", "title": "ゲームボーイアドバンス 本体 IPS液晶キット取付済み", "description": "明るい画面です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mods": ["hardware"]}, "note": "a console, unlike ips-kit"}
+{"case_id": "reshelled", "title": "GBA 本体 外装交換済み 紫", "description": "新品シェルに交換しました。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mods": ["hardware"]}}
+{"case_id": "shell-only-changed", "title": "ゲームボーイアドバンス 本体 外装のみ交換", "description": "液晶は純正です。", "price_jpy": 4500, "expect": {"model_id": "agb-001", "mods": ["hardware"]}, "note": "外装のみ is not the item here"}
 {"case_id": "not-modded", "title": "ゲームボーイアドバンス 本体 純正", "description": "IPS化はしていません。液晶も外装も純正です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}}
 {"case_id": "cover-aftermarket-text", "title": "ゲームボーイアドバンス 本体 バイオレット 動作品", "description": "電池カバーのみ互換品です。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "互換品 is one part"}
 {"case_id": "cover-aftermarket-title", "title": "ゲームボーイアドバンス 本体 電池カバーのみ互換品", "description": "動作します。", "price_jpy": 4500, "expect": {"model_id": "agb-001"}, "note": "same, in the title"}

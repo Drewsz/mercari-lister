@@ -12,12 +12,12 @@
 {"case_id": "compatible-charger", "title": "ゲームボーイアドバンスSP 本体 充電器付き", "description": "充電器は互換品です。", "price_jpy": 7000, "expect": {"model_id": "ags-001"}, "note": "互換品 is about the charger"}
 {"case_id": "battery-alone", "title": "ゲームボーイアドバンスSP バッテリー 新品 交換用", "description": "互換バッテリーです。", "price_jpy": 1000, "expect": {"drop_reason": "skip_word"}, "note": "battery without a console"}
 {"case_id": "battery-replaced", "title": "ゲームボーイアドバンスSP バッテリー交換済み 本体", "description": "新品の互換バッテリーに交換しました。", "price_jpy": 9000, "expect": {"model_id": "ags-001"}, "note": "maintenance, not a mod"}
-{"case_id": "reshelled", "title": "ゲームボーイアドバンスSP 外装交換 クリアパープル", "description": "新品の社外シェルに交換しています。", "price_jpy": 9000, "expect": {"model_id": "ags-001", "mod_kinds": ["hardware"]}, "note": "reshell, not a fake"}
-{"case_id": "ips-screen", "title": "GBA SP IPS液晶 カスタム 本体", "description": "IPSに換装しています。", "price_jpy": 16000, "expect": {"model_id": "ags-001", "mod_kinds": ["hardware"]}, "note": "screen mod"}
+{"case_id": "reshelled", "title": "ゲームボーイアドバンスSP 外装交換 クリアパープル", "description": "新品の社外シェルに交換しています。", "price_jpy": 9000, "expect": {"model_id": "ags-001", "mods": ["hardware"]}, "note": "reshell, not a fake"}
+{"case_id": "ips-screen", "title": "GBA SP IPS液晶 カスタム 本体", "description": "IPSに換装しています。", "price_jpy": 16000, "expect": {"model_id": "ags-001", "mods": ["hardware"]}, "note": "screen mod"}
 {"case_id": "not-modded", "title": "ゲームボーイアドバンスSP 未改造 純正 本体", "description": "外装交換なし、IPSではありません。", "price_jpy": 8000, "expect": {"model_id": "ags-001"}, "note": "negated mod words"}
 {"case_id": "shell-kit", "title": "ゲームボーイアドバンスSP 交換用シェル 外装 ブルー", "description": "組み立てには工具が必要です。", "price_jpy": 2200, "expect": {"drop_reason": "skip_word"}, "note": "shell kit"}
 {"case_id": "import-101", "title": "GBA SP AGS-101 北米版 グラファイト 本体", "description": "純正のバックライトモデルです。", "price_jpy": 20000, "expect": {"model_id": "ags-101"}, "note": "genuine import, not a mod"}
-{"case_id": "backlight-swap", "title": "ゲームボーイアドバンスSP バックライト化 AGS-001", "description": "明るい液晶に交換しました。", "price_jpy": 13000, "expect": {"model_id": "ags-001", "mod_kinds": ["hardware"]}, "note": "modded AGS-001"}
+{"case_id": "backlight-swap", "title": "ゲームボーイアドバンスSP バックライト化 AGS-001", "description": "明るい液晶に交換しました。", "price_jpy": 13000, "expect": {"model_id": "ags-001", "mods": ["hardware"]}, "note": "modded AGS-001"}
 {"case_id": "pearl-blue-backlight-wording", "title": "ゲームボーイアドバンスSP パールブルー 本体", "description": "バックライト点灯します。動作良好です。", "price_jpy": 8000, "expect": {"model_id": "ags-001"}, "note": "loose wording, neither a mod nor an AGS-101"}
 {"case_id": "ique-101", "title": "iQue ゲームボーイアドバンスSP AGS-101 中国版", "description": "バックライト搭載の正規品です。", "price_jpy": 18000, "expect": {"model_id": "ags-101"}, "note": "licensed Chinese unit, not a fake"}
 {"case_id": "plain-advance", "title": "ゲームボーイアドバンス 本体 AGB-001 ミルキーブルー", "description": "単3電池で動きます。", "price_jpy": 5000, "expect": {"drop_reason": "wrong_model"}, "note": "the older Advance"}
@@ -34,7 +34,7 @@
 {"case_id": "dedicated-charger-included", "title": "GBA SP 本体 専用充電器付き", "description": "動作良好。", "price_jpy": 7500, "expect": {"model_id": "ags-001"}, "note": "専用充電器付き is not an accessory sale"}
 {"case_id": "sp-dedicated-charger-included", "title": "ゲームボーイアドバンスSP専用充電器付き 本体 ブラック", "description": "動作良好。", "price_jpy": 7500, "expect": {"model_id": "ags-001"}, "note": "SP専用 cancelled when it is included"}
 {"case_id": "both-numbers", "title": "ゲームボーイアドバンスSP 本体 AGS-001 充電器 AGS-002 セット", "description": "動作良好。", "price_jpy": 8500, "expect": {"model_id": "ags-001"}, "note": "AGS-002 beside a real console"}
-{"case_id": "swapped-101-screen", "title": "ゲームボーイアドバンスSP AGS-101液晶に交換済み 本体", "description": "明るくて見やすいです。", "price_jpy": 15000, "expect": {"model_id": "ags-001", "mod_kinds": ["hardware"]}, "note": "an AGS-001 with an AGS-101 screen is a mod, not an import"}
+{"case_id": "swapped-101-screen", "title": "ゲームボーイアドバンスSP AGS-101液晶に交換済み 本体", "description": "明るくて見やすいです。", "price_jpy": 15000, "expect": {"model_id": "ags-001", "mods": ["hardware"]}, "note": "an AGS-001 with an AGS-101 screen is a mod, not an import"}
 {"case_id": "games-untested", "title": "ゲームボーイアドバンスSP 本体 ソフト付き", "description": "本体は動作確認済み。ソフトは動作未確認です。", "price_jpy": 9000, "expect": {"model_id": "ags-001", "bundle": true}, "note": "only the games are untested"}
 {"case_id": "charges-but-dead", "title": "GBA SP 本体 ブラック", "description": "充電はできますが起動しません。", "price_jpy": 2500, "expect": {"model_id": "ags-001", "junk": true}, "note": "a charge light is not proof that it works"}
 {"case_id": "micro-famicom", "title": "ゲームボーイミクロ ファミコンカラー 本体", "description": "動作品です。", "price_jpy": 25000, "expect": {"drop_reason": "wrong_model"}, "note": "the Micro, with an edition name the SP shares"}
@@ -43,3 +43,8 @@
 {"case_id": "model-only-in-description", "title": "折りたたみ ゲーム機 任天堂 シルバー", "description": "型番はAGS-001です。動作します。", "price_jpy": 6000, "expect": {"model_id": "ags-001"}, "note": "model found in the description"}
 {"case_id": "rockman-is-the-game", "title": "GBA SP ロックマンエグゼ4 本体 セット", "description": "動作品です。", "price_jpy": 9000, "expect": {"model_id": "ags-001"}, "note": "a game named after the console is not the Rockman Blue edition"}
 {"case_id": "custom-robo", "title": "ゲームボーイアドバンスSP 本体 カスタムロボ ソフト付き", "description": "動作品です。", "price_jpy": 9000, "expect": {"model_id": "ags-001", "bundle": true}, "note": "カスタム inside a game title is not a mod"}
+{"case_id": "charger-without-unit", "title": "GBA SP 充電器 純正", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "case-without-unit", "title": "アドバンスSP ケース 任天堂", "price_jpy": 1200, "expect": {"drop_reason": "skip_word"}}
+{"case_id": "unit-and-charger", "title": "GBA SP 本体 充電器", "price_jpy": 6000, "expect": {"model_id": "ags-001"}}
+{"case_id": "unit-with-charger", "title": "GBA SP シルバー 充電器付き", "price_jpy": 6000, "expect": {"model_id": "ags-001"}}
+{"case_id": "unit-and-box-only", "title": "GBA SP 本体と箱のみ", "price_jpy": 6000, "expect": {"model_id": "ags-001"}}

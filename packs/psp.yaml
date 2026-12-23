@@ -2,9 +2,11 @@
 # rests on the assumption that these editions sell for more than the plain unit.
 # Unsourced items are kept out of the signs below (each sign must cite) and, where useful to the
 # judge, stand in seller_wording marked "unverified".
-format: 1
+format: 2
 id: psp
 name: PlayStation Portable (PSP)
+product: "PlayStation Portable (PSP) game console"   # told to the judge
+can_be_tested: true
 models:
   - id: psp-1000
     model_number: PSP-1000
@@ -188,6 +190,7 @@ other_names:
 
 words:
   skip:
+    - ソフトのみ
     - 空箱
     - 本体なし
     - 本体無し
@@ -233,26 +236,31 @@ words:
     - 未確認品
     - 故障品
     - 不動品
-  mods_hardware:
-    - 外装を交換
-    - 外装新品
-    - 外装のみ交換
-    - シェルのみ交換
-    - 互換シェル
-    - 社外シェル
-    - クリアシェル
-    - シェル換装
-    - ハウジング交換
-    - 液晶換装
-    - Type-C化
-    - USB-C化
-  mods_firmware:
-    - CFW
-    - LCFW
-    - カスタムファームウェア
-    - PRO-C
-    - ARK-4
-    - 改造   # on a PSP this mostly means custom firmware (unverified)
+  mods:
+    hardware:
+      - 外装交換
+      - シェル交換
+      - IPS
+      - バックライト化
+      - 外装を交換
+      - 外装新品
+      - 外装のみ交換
+      - シェルのみ交換
+      - 互換シェル
+      - 社外シェル
+      - クリアシェル
+      - シェル換装
+      - ハウジング交換
+      - 液晶換装
+      - Type-C化
+      - USB-C化
+    firmware:
+      - CFW
+      - LCFW
+      - カスタムファームウェア
+      - PRO-C
+      - ARK-4
+      - 改造   # on a PSP this mostly means custom firmware (unverified)
   bundle:
     - ソフト付
     - ソフト同梱
@@ -302,15 +310,6 @@ words:
     - PSP-2000/3000
     - PSP2000/3000
     - PSP-2000・3000
-    - PSP 1000円
-    - PSP 2000円
-    - PSP 3000円
-    - PSP本体 1000円
-    - PSP本体 2000円
-    - PSP本体 3000円
-    - PSP 本体 1000円
-    - PSP 本体 2000円
-    - PSP 本体 3000円
 
 seller_wording:
   - {phrase: 本体のみ, meaning: "console alone, usually no charger; check that the battery and its cover are there"}
@@ -343,7 +342,7 @@ faults:
 # No source on counterfeit PSP consoles was found, so nothing is claimed here.
 fake_signs: []
 
-reshell_signs:
+alteration_signs:
   - {sign: "gaps between the shell halves or misaligned screw holes", where: photo, cites: [shell-blog]}
   - {sign: "buttons that sit loosely; brittle or discoloured plastic", where: photo, cites: [shell-blog]}
   - {sign: "warranty seal in the battery bay torn or missing: the unit was opened, which alone does not prove a reshell", where: photo, cites: [ifixit-seal]}

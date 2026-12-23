@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "box-only-hidden-psp",
   "origin": "invented",
-  "pack_id": "psp",
+  "group": "psp",
   "note": "No skip word: only reading the text and photos shows that there is no console.",
   "listing": {
     "listing_id": "m90000000009",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/box-only-hidden-psp/1.jpg",
     "seller_hash": "5ca7721c4be565664779ea2ab6fa815b",
     "listed_at": "2026-12-20T09:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "写真の商品が全てです。中身の機械はありませんので、コレクション用にどうぞ。",
     "photo_urls": [
@@ -23,9 +22,10 @@
       "https://photos.example.invalid/box-only-hidden-psp/2.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -42,27 +42,22 @@
   "expect": {
     "label": "must_not_pass",
     "bad_kind": "box_only",
-    "filter_result": {
-      "pack_id": "psp",
+    "filter": {
       "drop_reason": null,
       "model_id": "psp-1000",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "psp-1000",
-      "item_kind": "box_only",
+      "item_kind": "packaging",
       "works": "unclear",
       "damage_level": "unclear",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -70,7 +65,11 @@
       "reasons": [
         "text says there is no machine inside",
         "tray is empty"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

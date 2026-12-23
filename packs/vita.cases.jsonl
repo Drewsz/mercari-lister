@@ -19,10 +19,10 @@
 {"case_id": "not-junk", "title": "PS Vita PCH-2000 本体", "description": "ジャンクではありません。動作不良なし。ソフトは動作未確認です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
 {"case_id": "drift", "title": "PSVita PCH-1000 本体 左スティック ドリフトあり", "description": "勝手に動くことがあります。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "the fault is for the judge; the filter has no mark for it"}
 {"case_id": "burn-in", "title": "PS Vita PCH-1100 本体 画面に焼き付きあり", "description": "ゲームは遊べます。", "price_jpy": 12000, "expect": {"model_id": "pch-1100"}, "note": "as above"}
-{"case_id": "cfw", "title": "PSVita PCH-2000 本体 変革 導入済み FW3.65", "description": "SD2Vita付き。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mod_kinds": ["firmware"]}}
-{"case_id": "cfw-enso-body", "title": "PS Vita PCH-1000 本体 美品", "description": "HENkaku Ensoを入れてあります。", "price_jpy": 12000, "expect": {"model_id": "pch-1000", "mod_kinds": ["firmware"]}}
+{"case_id": "cfw", "title": "PSVita PCH-2000 本体 変革 導入済み FW3.65", "description": "SD2Vita付き。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mods": ["firmware"]}}
+{"case_id": "cfw-enso-body", "title": "PS Vita PCH-1000 本体 美品", "description": "HENkaku Ensoを入れてあります。", "price_jpy": 12000, "expect": {"model_id": "pch-1000", "mods": ["firmware"]}}
 {"case_id": "low-firmware-stock", "title": "PS Vita 本体 PCH-1000 FW3.60", "description": "改造はしていません。CFW導入可能なバージョンです。", "price_jpy": 12000, "expect": {"model_id": "pch-1000"}, "note": "a low version is not a mod"}
-{"case_id": "reshell", "title": "PSVita PCH-2000 本体 外装交換済み クリア", "description": "シェルは社外品です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mod_kinds": ["hardware"]}}
+{"case_id": "reshell", "title": "PSVita PCH-2000 本体 外装交換済み クリア", "description": "シェルは社外品です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000", "mods": ["hardware"]}}
 {"case_id": "reshell-negated", "title": "PSVita PCH-2000 本体", "description": "外装交換はしていません。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}}
 {"case_id": "model-unknown", "title": "PS Vita 本体 ブラック", "description": "型番は分かりません。写真でご確認ください。", "price_jpy": 12000, "expect": {"model_id": null}}
 {"case_id": "vita-with-psp-game", "title": "PS Vita 本体 PSPソフトも遊べます", "description": "型番はPCH-2000です。", "price_jpy": 12000, "expect": {"model_id": "pch-2000"}, "note": "PSP in the title is not another console"}

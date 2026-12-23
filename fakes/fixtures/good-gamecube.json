@@ -1,8 +1,8 @@
 {
-  "format": 1,
+  "format": 2,
   "fixture_id": "good-gamecube",
   "origin": "invented",
-  "pack_id": "gamecube",
+  "group": "gamecube",
   "note": "",
   "listing": {
     "listing_id": "m90000000005",
@@ -15,7 +15,6 @@
     "thumbnail_url": "https://photos.example.invalid/good-gamecube/1.jpg",
     "seller_hash": "cb308addd132762fb91f60bb8c826c7f",
     "listed_at": "2026-12-20T05:00:00Z",
-    "sold_at": null,
     "observed_at": "2026-12-20T12:00:00Z",
     "description": "ディスクの読み込み、メモリーカード、コントローラー全て動作確認しました。ACアダプターとAVケーブル付きです。",
     "photo_urls": [
@@ -25,9 +24,10 @@
       "https://photos.example.invalid/good-gamecube/4.jpg"
     ],
     "seller_rating": {
-      "good": 120,
-      "bad": 1
-    }
+      "stars": 5.0,
+      "reviews": 121
+    },
+    "sale_format": "fixed_price"
   },
   "photos": [
     {
@@ -54,27 +54,22 @@
   "expect": {
     "label": "good",
     "bad_kind": null,
-    "filter_result": {
-      "pack_id": "gamecube",
+    "filter": {
       "drop_reason": null,
       "model_id": "dol-001",
       "junk": false,
-      "mod_kinds": [],
       "bundle": false,
-      "matched_words": []
+      "mods": []
     },
     "verdict": {
       "model_id": "dol-001",
-      "item_kind": "console",
+      "item_kind": "product",
       "works": "yes",
       "damage_level": "minor",
       "damage": [],
       "missing_parts": [],
       "authenticity": "genuine",
       "fake_signs": [],
-      "reshell": "no",
-      "mods": [],
-      "firmware_modded": false,
       "bundle": false,
       "photo_quality": "good",
       "confidence": "high",
@@ -82,7 +77,11 @@
       "reasons": [
         "shown reading a disc",
         "all cables present"
-      ]
+      ],
+      "altered": "no",
+      "alterations": [],
+      "must_haves": "none_asked",
+      "unmet": []
     }
   }
 }

@@ -19,15 +19,18 @@ log_dir = "logs"
 packs_dir = "packs"
 retention_days = 30
 
-[pace]
-day_poll_minutes = 5
-night_poll_minutes = 10              # 02:00-06:00 JST
+[pace]                               # "request" = one page or photo opened by us
+day_poll_minutes = 15                # the fastest pace; Telegram can only slow it down
+night_poll_minutes = 30              # 02:00-06:00 JST
 night_start_hour_jst = 2
 night_end_hour_jst = 6
 seconds_per_request = 5.0            # cannot be set lower
 max_requests_per_day = 7000          # hard stop, photos included
-late_after_minutes = 30
-no_poll_warning_minutes = 15
+max_active_searches = 40             # over all active watches
+search_pages_per_day = 3000          # above it watches are polled less often, low priority first
+openings_per_day = 400               # new listings opened, shared among watches
+second_reads_per_day = 40            # expensive AI reads, shared among watches
+late_margin_minutes = 15             # an alert is late when older than one poll plus this
 catch_up_max_pages = 5               # per search, after sleep or an outage
 reread_hours = 6
 reread_max_listings = 200
@@ -48,11 +51,13 @@ max_parallel_calls = 2
 model = "claude-haiku-5-5"
 max_photos = 4
 max_output_tokens = 4000             # includes thinking
+effort = "medium"                    # low, medium or high
 
 [ai.second_read]
 model = "claude-sonnet-5-6"
 max_photos = 10
 max_output_tokens = 8000
+effort = "medium"
 
 [ai.prices."claude-haiku-5-5"]       # US dollars per million tokens, prompts up to 100K tokens
 input_usd_per_mtok = "0.10"

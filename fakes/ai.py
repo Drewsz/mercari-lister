@@ -12,6 +12,7 @@ from contracts.models import (
     AIRequest,
     AIResponse,
     AIUsage,
+    Altered,
     Authenticity,
     Confidence,
     Damage,
@@ -20,35 +21,38 @@ from contracts.models import (
     JudgeResult,
     JudgeVerdict,
     ListingDetail,
+    MustHaves,
     Photo,
     PhotoQuality,
     ReadStage,
-    Reshell,
     SpendEntry,
     SpendScope,
     SpendState,
     SpendTotals,
+    WatchSpec,
     Works,
 )
 from contracts.rules import cost_micro_usd, jst_day
+from contracts.watches import spec_from_words
 
 GOOD_VERDICT = JudgeVerdict(
     model_id=None,
-    item_kind=ItemKind.CONSOLE,
+    item_kind=ItemKind.PRODUCT,
     works=Works.YES,
     damage_level=Damage.MINOR,
     damage=(),
     missing_parts=(),
     authenticity=Authenticity.GENUINE,
     fake_signs=(),
-    reshell=Reshell.NO,
-    mods=(),
-    firmware_modded=False,
+    altered=Altered.NO,
+    alterations=(),
     bundle=False,
     photo_quality=PhotoQuality.GOOD,
     confidence=Confidence.HIGH,
     instructions_in_listing=False,
     reasons=("fake verdict",),
+    must_haves=MustHaves.NONE_ASKED,
+    unmet=(),
 )
 
 
@@ -162,7 +166,9 @@ class FakeJudge:
     def __init__(self, fixtures: Iterable[ListingFixture], clock: Clock) -> None:
         self._clock = clock
         self._canned = {
-            f.listing.listing_id: f.expect.verdict for f in fixtures if f.expect is not None
+            f.listing.listing_id: (f.group, f.expect.verdict)
+            for f in fixtures
+            if f.expect is not None
         }
         self.verdicts: dict[tuple[str, ReadStage], JudgeVerdict] = {}
         self.fail_with: dict[ReadStage, AIError] = {}
@@ -178,16 +184,36 @@ class FakeJudge:
         self.calls.append((listing.listing_id, stage, len(photos)))
         if stage in self.fail_with:
             raise self.fail_with[stage]
-        verdict = (
-            self.verdicts.get((listing.listing_id, stage))
-            or self._canned.get(listing.listing_id)
-            or GOOD_VERDICT.model_copy(update={"model_id": filter_result.model_id})
-        )
+        group, verdict = self._canned.get(listing.listing_id, ("", None))
+        verdict = self.verdicts.get((listing.listing_id, stage)) or verdict
+        if verdict is None:
+            verdict = GOOD_VERDICT.model_copy(update={"model_id": filter_result.model_id})
+        elif verdict.model_id == group:  # a watch without a pack is its own model
+            verdict = verdict.model_copy(update={"model_id": filter_result.watch_id})
         return JudgeResult(
             listing_id=listing.listing_id,
+            watch_id=filter_result.watch_id,
             stage=stage,
             verdict=verdict,
             ai_model="fake",
             judged_at=self._clock.now(),
             cost_micro_usd=0,
         )
+
+
+class FakeWatchParser:
+    """Gives the queued answers in order; with none queued, takes the text as search words (or
+    leaves `current` as it is)."""
+
+    def __init__(self) -> None:
+        self.answers: deque[WatchSpec | AIError] = deque()
+        self.texts: list[str] = []
+
+    async def propose(self, text: str, current: WatchSpec | None) -> WatchSpec:
+        self.texts.append(text)
+        if not self.answers:
+            return current or spec_from_words(text)
+        answer = self.answers.popleft()
+        if isinstance(answer, AIError):
+            raise answer
+        return answer
