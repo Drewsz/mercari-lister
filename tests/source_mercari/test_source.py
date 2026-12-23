@@ -30,6 +30,7 @@ from dealfinder.source_mercari.browser import (
     looks_refused,
 )
 from dealfinder.source_mercari.mask import hide_text
+from dealfinder.source_mercari.parse import parse_item
 from dealfinder.source_mercari.record import OutOfTime, Recorder, _clear_block
 from dealfinder.source_mercari.review import Review, mark, pending, release
 from dealfinder.source_mercari.source import MercariSource
@@ -412,3 +413,12 @@ async def test_a_block_survives_a_tab_that_does_not_close(
     with pytest.raises(SourceBlocked):
         await source.search(QUERY)
     assert "429" in str(limiter.blocked_reason())
+
+
+def test_an_open_auction_has_a_bid_button_instead_of_a_checkout_button() -> None:
+    page = pages.item().replace("checkout-button-container", "bid-button-container")
+    page = page.replace("購入手続きへ", "入札する").replace(">¥1,200<", ">現在 ¥1,200<")
+    item = parse_item(page, "m900", lambda _: "hash")
+    assert item is not None
+    assert item.auction
+    assert not item.sold

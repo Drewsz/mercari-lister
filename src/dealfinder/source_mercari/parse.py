@@ -150,7 +150,9 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
     if product.get("productID") != listing_id:
         raise SourceChanged("item page: shows another listing")
     price_text = _text(info, "price", "item page")
-    button = _text(info, "checkout-button-container", "item page")
+    open_auction = info.css_first('[data-testid="bid-button-container"]') is not None
+    container = "bid-button-container" if open_auction else "checkout-button-container"
+    button = _text(info, container, "item page")
     auction = any(word in price_text or word in button for word in _AUCTION)
     price = _yen(price_text, "item page")
     offer = product.get("offers")
