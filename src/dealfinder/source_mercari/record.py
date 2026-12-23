@@ -5,6 +5,9 @@
     python -m dealfinder.source_mercari.record general PACK --count 25  the first ones, unguided
     python -m dealfinder.source_mercari.record top-up PACK --ids FILE   chosen by title
 
+Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 1 or 2 stopped by an
+unexpected page or a refusal, do not go on without a person.
+
 It can be stopped and started again: whatever is saved is not fetched again. Any unexpected page
 ends the run; it is kept under unreadable/. A block is shared through the limiter: nothing that uses
 the same limiter reaches Mercari until a PERSON, having read why, runs
@@ -22,6 +25,8 @@ import secrets
 import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
+from itertools import chain, zip_longest
 from pathlib import Path
 
 from pydantic import SecretBytes
@@ -41,7 +46,7 @@ from contracts.fixtures import (
 )
 from contracts.interfaces import Clock, ListingSource
 from contracts.matching import filter_listing, plain_target
-from contracts.models import ListingDetail, ListingStatus, SearchPage, SearchQuery
+from contracts.models import ListingDetail, ListingStatus, ListingSummary, SearchPage, SearchQuery
 from contracts.packs import Pack, load_packs
 from contracts.ratelimit import MercariRateLimiter
 from contracts.retention import expire, write
@@ -55,6 +60,10 @@ MAX_PHOTOS = 10  # as many as the judge ever reads
 _SUFFIX = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
+class OutOfTime(Exception):
+    """--until has passed. The listing at hand was finished; no new one was opened."""
+
+
 class Recorder:
     def __init__(
         self,
@@ -62,11 +71,13 @@ class Recorder:
         root: Path,
         photos: int = MAX_PHOTOS,
         unread_html: Callable[[], str] = str,
+        out_of_time: Callable[[], bool] = lambda: False,
     ) -> None:
         self._source = source
         self._root = root
         self._photos = photos
         self._unread_html = unread_html
+        self._out_of_time = out_of_time
 
     async def pages(self, pack: Pack, count: int) -> None:
         """The first search pages, and one sold page per base model for the usual prices."""
@@ -82,6 +93,8 @@ class Recorder:
     async def listings(self, pack: Pack, ids: Sequence[str], kind: str) -> None:
         for listing_id in ids:
             if not self._known(listing_id):
+                if self._out_of_time():
+                    raise OutOfTime
                 with self._keep_unreadable(listing_id):
                     await self._listing(pack, listing_id, kind)
 
@@ -173,13 +186,23 @@ def _salt(path: Path) -> SecretBytes:
     return SecretBytes(path.read_bytes())
 
 
-def candidates(root: Path, pack: Pack) -> dict[str, str]:
-    """Listing id to title, from the saved search pages, best first page first."""
+def candidates(root: Path, pack: Pack, kind: str = "search") -> dict[str, str]:
+    """Listing id to title from the saved pages of this kind ("search" or "sold"), newest first. A
+    pack's searches take turns, so that the first ones are not all from one search."""
+    pages: dict[str, list[ListingSummary]] = {}  # by search
+    for path in sorted((root / pack.id).glob(f"{kind}-*.page.json")):
+        page = SearchPage.model_validate_json(path.read_bytes())
+        pages.setdefault(page.query.keywords, []).extend(page.listings)
+    turns = chain.from_iterable(zip_longest(*pages.values()))
     found: dict[str, str] = {}
-    for path in sorted((root / pack.id).glob("search-*.page.json")):
-        for listing in SearchPage.model_validate_json(path.read_bytes()).listings:
+    for listing in turns:
+        if listing is not None:
             found.setdefault(listing.listing_id, listing.title)
     return found
+
+
+def _in_another_pack(root: Path, pack: Pack, listing_id: str) -> bool:
+    return any(p.parent.name != pack.id for p in root.glob(f"*/{listing_id}.json"))
 
 
 class _MeasuredBrowser(Browser):
@@ -245,13 +268,19 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
     salt = _salt(root / "salt")  # one for all packs
     browser = _MeasuredBrowser(clock, root / "requests.jsonl")
     source = MercariSource(browser, limiter, clock, salt)
-    recorder = Recorder(source, root, args.photos, lambda: browser.last_html)
+    recorder = Recorder(
+        source,
+        root,
+        args.photos,
+        lambda: browser.last_html,
+        lambda: args.until is not None and clock.now() >= args.until,
+    )
     if args.step == "pages":
         work = recorder.pages(pack, args.pages)
     else:
-        known = list(candidates(root, pack))
+        known = [i for i in candidates(root, pack) if not _in_another_pack(root, pack, i)]
         ids = known[: args.count] if args.step == "general" else args.ids.read_text().split()
-        if unknown := set(ids) - set(known):
+        if unknown := set(ids) - set(known) - set(candidates(root, pack, "sold")):
             raise ValueError(f"not on a saved search page: {sorted(unknown)}")
         work = recorder.listings(pack, ids, args.step)
     try:
@@ -259,9 +288,12 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
     except SourceBlocked as e:
         log.error("STOPPED, Mercari refused: %s. Do not run again; tell the owner.", e)
         return 2
+    except OutOfTime:
+        log.info("out of time; %s", limiter.requests_today())
+        return 3
     except RequestBudgetExhausted as e:
         log.warning("%s. Run again tomorrow.", e)
-        return 1
+        return 3
     except (SourceUnavailable, SourceChanged) as e:
         log.error("stopped at an unexpected page: %s. Look at unreadable/ before going on.", e)
         return 1
@@ -280,17 +312,25 @@ def main() -> int:
     parser.add_argument("--count", type=int, default=25)
     parser.add_argument("--ids", type=Path, help="top-up: a file with listing ids")
     parser.add_argument("--photos", type=int, default=MAX_PHOTOS, help="at most, per listing")
+    parser.add_argument(
+        "--until",
+        type=datetime.fromisoformat,
+        help="open no listing after this, e.g. ...T07:00+09:00",
+    )
     parser.add_argument("--config", type=Path, default=Path("contracts/config.example.toml"))
     parser.add_argument("--packs", type=Path, default=Path("packs"))
     parser.add_argument("--out", type=Path, default=Path("data/recording"))
     args = parser.parse_args()
+    if args.until is not None and args.until.tzinfo is None:
+        parser.error("--until needs a time zone, e.g. +09:00")
     if args.step == "clear-block":
         return _clear_block(_limiter(args.config, SystemClock()))
     log.info("30-day rule: %s", expire(args.out.resolve().parent.parent, SystemClock().now()))
     pack = load_packs(args.packs)[args.pack]
     if args.step == "titles":
-        for listing_id, title in candidates(args.out, pack).items():
-            sys.stdout.write(f"{listing_id}\t{title}\n")
+        for kind in ("search", "sold"):
+            for listing_id, title in candidates(args.out, pack, kind).items():
+                sys.stdout.write(f"{listing_id}\t{kind}\t{title}\n")
         return 0
     return asyncio.run(_record(args, pack))
 

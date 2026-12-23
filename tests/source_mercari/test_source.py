@@ -30,7 +30,7 @@ from dealfinder.source_mercari.browser import (
     looks_refused,
 )
 from dealfinder.source_mercari.mask import hide_text
-from dealfinder.source_mercari.record import Recorder, _clear_block
+from dealfinder.source_mercari.record import OutOfTime, Recorder, _clear_block
 from dealfinder.source_mercari.review import Review, mark, pending, release
 from dealfinder.source_mercari.source import MercariSource
 from fakes.clock import FakeClock
@@ -272,6 +272,15 @@ def test_mask_hides_people_and_leaves_products_alone() -> None:
         hidden = hide_text(f"本体 {secret} です")
         assert hidden.startswith("本体 [hidden]"), secret
         assert not set("1234１２３４た") & set(hidden), secret
+
+
+async def test_recorder_opens_nothing_when_out_of_time(tmp_path: Path) -> None:
+    loader = FakeLoader(pages.item())
+    source, _ = make(loader)
+    recorder = Recorder(source, tmp_path, out_of_time=lambda: True)
+    with pytest.raises(OutOfTime):
+        await recorder.listings(load_pack(ROOT / "packs" / "gba-sp.yaml"), ["m900"], "general")
+    assert loader.opened == []
 
 
 async def test_a_block_stops_every_process_until_the_owner_clears_it(tmp_path: Path) -> None:
