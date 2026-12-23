@@ -477,3 +477,36 @@ async def test_a_photo_is_judged_by_its_content_not_by_the_stated_type(
     assert photo.media_type == "image/jpeg"
     with pytest.raises(SourceChanged, match="x, 0 bytes"):
         await source.fetch_photo(pages.PHOTOS[0])
+
+
+async def test_recorder_skips_a_listing_with_an_unusable_photo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = load_pack(ROOT / "packs" / "gba-sp.yaml")
+    page = (
+        pages.item()
+        .replace("console", "ゲームボーイアドバンスSP 本体")
+        .replace("着払い", "送料込み")
+    )
+    loader = FakeLoader(page)
+    source, limiter = make(loader)
+    good = LoadedPhoto(200, "image/png", draw("x"))
+    bad = LoadedPhoto(200, "image/avif", b"avif")
+    answers = [good, bad, good, good, good, bad, bad]
+
+    async def open_page(url: str, *_: object) -> LoadedPage:
+        return LoadedPage(200, page.replace("m900", url.rsplit("/", 1)[1]))
+
+    async def open_photo(url: str) -> LoadedPhoto:
+        return answers.pop(0)
+
+    monkeypatch.setattr(loader, "open_page", open_page)
+    monkeypatch.setattr(loader, "open_photo", open_photo)
+    recorder = Recorder(source, tmp_path, unread_html=lambda: page, night="1")
+    with pytest.raises(TooManyUnreadable):  # m1 skipped, m2 read, m3 and m4 skipped
+        await recorder.listings(pack, ["m1", "m2", "m3", "m4", "m5"], "general")
+    saved = {p.stem for p in (tmp_path / pack.id).iterdir()}
+    assert saved == {"m2", "m2-1", "m2-2"}
+    assert (tmp_path / "unreadable" / "m1.html").exists()
+    assert answers == []
+    assert limiter.blocked_reason() is None

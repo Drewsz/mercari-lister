@@ -6,14 +6,14 @@
     python -m dealfinder.source_mercari.record top-up PACK --ids FILE   chosen by title
 
 Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 5 stopped by pages that only
-our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, a page
-that is not clearly ordinary) or 2 (refusal), do not go on without a person.
+our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, a page that is not
+clearly ordinary) or 2 (refusal), do not go on without a person.
 
 It can be stopped and started again: whatever is saved is not fetched again. An item page that is
 clearly an ordinary one but cannot be read is kept under unreadable/ and skipped, until 3 in one
-night or 2 in a row. One that is not clearly ordinary ends the night at once; one
-with refusal wording is also a block. To open a skipped listing
-again after a parser fix, move its page to unreadable/fixed/. A block is shared through the limiter:
+night or 2 in a row. So is a listing with a photo we cannot use. One that is not clearly ordinary
+ends the night at once; one with refusal wording is also a block. To open a skipped listing again
+after a parser fix, move its page to unreadable/fixed/. A block is shared through the limiter:
 nothing that uses the same limiter reaches Mercari until a PERSON, having read why, runs
 
     python -m dealfinder.source_mercari.record clear-block
@@ -147,15 +147,21 @@ class Recorder:
         except SourceChanged as e:
             self._skip(listing_id, str(e))
             return
-        self._count_skipped(None)
         if detail is None:
             write(folder / f"{listing_id}.gone", b"")
+            self._count_skipped(None)
             return
         dropped = filter_listing(plain_target(pack), detail).drop_reason
         photos: list[FixturePhoto] = []
         # Only listings that pass the filters get their photos fetched, as in the app.
         for number, url in enumerate(() if dropped else detail.photo_urls[: self._photos], 1):
-            name = await self._photo(folder, f"{listing_id}-{number}", url)
+            try:
+                name = await self._photo(folder, f"{listing_id}-{number}", url)
+            except SourceChanged as e:  # a web page instead of a photo is a SourceBlocked
+                for saved in folder.glob(f"{listing_id}-*"):
+                    saved.unlink()
+                self._leave_out(listing_id, str(e))
+                return
             if name:
                 photos.append(FixturePhoto(url=url, file=name))
         fixture = ListingFixture(
@@ -169,6 +175,7 @@ class Recorder:
             photos=tuple(photos),
         )
         write(folder / f"{listing_id}.json", fixture.model_dump_json(indent=1).encode())
+        self._count_skipped(None)
         log.info("%s: %d listings", pack.id, len(listing_files(folder)))
 
     def _skip(self, listing_id: str, reason: str) -> None:
@@ -178,9 +185,14 @@ class Recorder:
             raise SourceBlocked("refusal wording on an item page")
         if not _clearly_ordinary(html, listing_id):
             raise SourceChanged(f"not clearly an ordinary page: {reason}")
+        self._leave_out(listing_id, reason)
+
+    def _leave_out(self, listing_id: str, reason: str) -> None:
+        """The saved item page also keeps the listing from being opened again."""
+        html = self._unread_html()
         write(self._root / "unreadable" / f"{listing_id}.html", html.encode())
         self._count_skipped(reason)
-        log.warning("skipped %s, our parser cannot read it: %s", listing_id, reason)
+        log.warning("skipped %s, we cannot read it: %s", listing_id, reason)
 
     def _skipped(self) -> dict[str, int]:
         """Kept in a file, because one night is several runs. (Not .json: that means a listing.)"""
@@ -190,7 +202,7 @@ class Recorder:
         return {k: saved[k] if same else 0 for k in ("total", "in_a_row")}
 
     def _count_skipped(self, reason: str | None) -> None:
-        """None: a page was read."""
+        """None: a listing was read completely."""
         count = self._skipped()
         if reason is None and not count["in_a_row"]:
             return
