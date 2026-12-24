@@ -39,6 +39,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
 from contracts.errors import SourceBlocked, SourceError, SourceUnavailable
+from dealfinder.source_mercari import parse
 
 PHOTO_HOSTS = ("static.mercdn.net", "assets.mercari-shops-static.com")
 BLOCKED_URLS = [f"*://{host}/*" for host in PHOTO_HOSTS]
@@ -46,6 +47,10 @@ MERCARI_DOMAINS = ("mercari.com", "mercari.jp", "mercdn.net", "mercari-shops-sta
 # Asked by every page and always refused to a visitor who is not logged in. The owner allowed
 # exactly this address to be ignored (2026-12-23). Never widen it.
 IGNORED_REFUSAL = ("api.mercari.jp", "/services/affiliate/user/v1/current_user")
+# A deleted listing's own data is refused with 403. The owner allowed that (2026-12-24) only on an
+# item page that itself says the listing was deleted, and not twice in a row. Never widen it.
+ITEM_DATA = ("api.mercari.jp", "/items/get")
+MAX_DELETED_IN_A_ROW = 1
 
 PAGE_TIMEOUT_MS = 45_000
 READY_TIMEOUT_MS = 30_000
@@ -81,6 +86,16 @@ def is_refusal(status: int, url: str) -> bool:
     if status == 403 and (host, parts.path) == IGNORED_REFUSAL:
         return False
     return is_mercari(host)
+
+
+def may_be_deleted(status: int, url: str) -> bool:
+    """A refusal that the page has yet to explain."""
+    parts = urlsplit(url)
+    return status == 403 and (parts.hostname, parts.path) == ITEM_DATA
+
+
+def says_deleted(html: str) -> bool:
+    return parse.is_deleted(html) and _CHALLENGE_FRAME.search(html) is None
 
 
 def looks_refused(visible_text: str) -> bool:
@@ -124,6 +139,8 @@ class Browser:
         self._chromium: Chromium | None = None
         self._context: BrowserContext | None = None
         self.last_html = ""  # memory only; the recorder keeps it when a page cannot be read
+        self._doubts: list[str] = []  # refusals of this page's item data
+        self._deleted = 0  # pages in a row with such a refusal
         self.answers = 0  # from Mercari's servers for the last page, browser cache excluded
 
     async def open_page(
@@ -165,7 +182,25 @@ class Browser:
             return LoadedPage(status, html)
 
         self.last_html, self.answers = "", 0
-        return await self._run(visit)
+        self._doubts.clear()
+        try:
+            loaded = await self._run(visit, item=urlsplit(url).path.startswith("/item/"))
+        except SourceError:
+            if self._doubts:  # whatever went wrong, nothing has explained the refusal
+                await self._stop(self._doubts[0])
+            raise
+        if not self._doubts:
+            self._deleted = 0
+            return loaded
+        self._deleted += 1
+        if not says_deleted(loaded.html) or self._deleted > MAX_DELETED_IN_A_ROW:
+            await self._stop(self._doubts[0])
+        return loaded
+
+    async def _stop(self, reason: str) -> None:
+        self.on_block(reason)
+        await self.close()
+        raise SourceBlocked(reason)
 
     async def open_photo(self, url: str) -> LoadedPhoto:
         async def visit(page: Page) -> LoadedPhoto:
@@ -192,7 +227,9 @@ class Browser:
         host = urlsplit(response["url"]).hostname or ""
         self.answers += is_mercari(host) and not response.get("fromDiskCache")
 
-    async def _run[T](self, visit: Callable[[Page], Coroutine[Any, Any, T]]) -> T:
+    async def _run[T](
+        self, visit: Callable[[Page], Coroutine[Any, Any, T]], *, item: bool = False
+    ) -> T:
         """Run `visit` in a new tab; the first refusal ends it and closes the browser."""
         refused: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
@@ -200,6 +237,9 @@ class Browser:
             if is_refusal(response.status, response.url):
                 parts = urlsplit(response.url)
                 reason = f"HTTP {response.status} from {parts.hostname}{parts.path}"
+                if item and may_be_deleted(response.status, response.url):
+                    self._doubts.append(reason)
+                    return
                 self.on_block(reason)
                 if not refused.done():
                     refused.set_result(reason)

@@ -21,7 +21,8 @@ ON_SALE = "on_sale"
 SOLD = "sold_out|trading"  # the value of the page's own 売り切れ box; it includes trading
 NEWEST = "created_time:desc"
 NO_RESULTS = "出品された商品がありません"
-GONE = ("該当する商品は削除されています", "ページが見つかりません")
+DELETED = "該当する商品は削除されています"
+GONE = (DELETED, "ページが見つかりません")
 
 TILE = '[data-testid="item-cell"]'
 TILE_LINK = '[data-testid="thumbnail-link"]'
@@ -182,6 +183,13 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         stars_and_reviews=_rating(seller.attributes.get("aria-label") or ""),
         age=_age(info),
     )
+
+
+def is_deleted(html: str) -> bool:
+    """The page says so itself and shows no listing."""
+    tree = LexborHTMLParser(html)
+    layout = tree.css_first('[data-testid="item-detail-container"]')
+    return layout is None and DELETED in visible_text(tree)
 
 
 def product(tree: LexborHTMLParser) -> dict[str, object]:

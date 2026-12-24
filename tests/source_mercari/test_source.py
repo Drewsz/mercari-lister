@@ -28,6 +28,8 @@ from dealfinder.source_mercari.browser import (
     LoadedPhoto,
     is_refusal,
     looks_refused,
+    may_be_deleted,
+    says_deleted,
 )
 from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.parse import parse_item
@@ -510,3 +512,14 @@ async def test_recorder_skips_a_listing_with_an_unusable_photo(
     assert (tmp_path / "unreadable" / "m1.html").exists()
     assert answers == []
     assert limiter.blocked_reason() is None
+
+
+def test_only_a_page_that_says_deleted_explains_a_refusal_of_item_data() -> None:
+    data = "https://api.mercari.jp/items/get"
+    assert is_refusal(403, data)
+    assert may_be_deleted(403, data + "?id=m1")
+    assert not may_be_deleted(429, data)
+    assert not may_be_deleted(403, data + "/x")
+    assert says_deleted("<p>該当する商品は削除されています。</p>")
+    assert not says_deleted("<p>Access denied</p>")
+    assert not says_deleted(pages.item("該当する商品は削除されています"))
