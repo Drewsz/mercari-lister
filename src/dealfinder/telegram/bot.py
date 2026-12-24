@@ -11,16 +11,16 @@ from contracts.config import DealConfig, PaceConfig, TelegramConfig
 from contracts.errors import DeliveryUnknown, NotDelivered, NotFound, NotifyError
 from contracts.interfaces import Clock, StatusProvider, Store, WatchParser
 from contracts.models import Alert, FeedbackKind, Notice, NoticeKind, Photo
+from contracts.rules import is_quiet
 from contracts.watches import Targets
-from dealfinder.telegram.dialog import Dialog, Reading, Reply, Rows
+from dealfinder.telegram.dialog import GO_ON, Dialog, Reading, Reply, Rows
 from dealfinder.telegram.text import (
-    MESSAGE_LIMIT,
     alert_text,
     clip,
     duration,
     esc,
+    notice_text,
     split,
-    untrusted,
 )
 from dealfinder.telegram.transport import Api, Rejected
 
@@ -35,6 +35,7 @@ FORWARDED = (
     "I ignore forwarded messages, because someone else wrote them. Please say it in your own words."
 )
 MAX_BUTTON_DATA = 64  # bytes
+LOUD = (NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR)  # he may have to act
 OLD = timedelta(minutes=5)  # an answer to an older message says how old it is
 
 BUTTONS = {"g": FeedbackKind.GOOD, "b": FeedbackKind.BAD, "m": FeedbackKind.MUTE}
@@ -122,6 +123,7 @@ class Bot:
         watch = self._targets.watch(alert.watch_id)
         mute = "Mute model" if watch and watch.spec.pack_id else "Pause watch"
         rows = [
+            [("Open listing", alert.url)],
             [("Good", f"v1:g:{alert.alert_id}"), ("Bad", f"v1:b:{alert.alert_id}")],
             [(mute, f"v1:m:{alert.alert_id}"), ("Open watch", f"w:o:{alert.watch_id}")],
         ]
@@ -140,13 +142,16 @@ class Bot:
         return await self._send_text(text, more)
 
     async def send_notice(self, notice: Notice) -> None:
-        if notice.kind is NoticeKind.TOO_BROAD:  # it holds names of watches
-            text = "\n".join(untrusted(line, 2000) for line in notice.text.splitlines())
-            await self._send_text(
-                split([text])[0], _markup([[("My watches", "w:l"), ("Status", "w:st")]])
-            )
-            return
-        await self._send_text(esc(clip(notice.text, MESSAGE_LIMIT // 2)), {})
+        settings = self._store.global_settings()
+        rows: Rows = []
+        if notice.kind is NoticeKind.BLOCKED or settings.blocked_reason is not None:
+            rows = [[("Go on", GO_ON), ("Status", "w:st")]]
+        elif notice.kind is NoticeKind.DAILY:
+            rows = [[("My watches", "w:l"), ("Status", "w:st")]]
+        silent = notice.kind not in LOUD or is_quiet(self._clock.now(), settings)
+        await self._send_text(
+            notice_text(notice.text), {"disable_notification": silent, **_markup(rows)}
+        )
 
     async def _send_text(
         self, text: str, more: dict[str, object], method: str = "sendMessage"
@@ -167,6 +172,7 @@ class Bot:
                 raise NotDelivered(f"{method}: Telegram asked to wait")
             if now < self._next_send:
                 await self._clock.sleep(self._next_send - now)
+            blocked = self._store.global_settings().blocked_reason is not None  # before sending
             try:
                 result = await self._api.call(
                     method, {"chat_id": self._owner, **params}, photo=photo
@@ -176,9 +182,12 @@ class Bot:
                 raise
             finally:
                 self._next_send = self._clock.monotonic() + SECONDS_BETWEEN_MESSAGES
-        message_id = result.get("message_id") if isinstance(result, dict) else None
+        answer = result if isinstance(result, dict) else {}
+        message_id, date = answer.get("message_id"), answer.get("date")
         if not isinstance(message_id, int):
             raise DeliveryUnknown(f"{method}: accepted, but the answer has no message id")
+        if isinstance(date, int) and blocked and method != "editMessageText":
+            self._dialog.told_of_block(datetime.fromtimestamp(date, UTC))
         return message_id
 
     # --- Buttons and commands -----------------------------------------------------------------
@@ -270,7 +279,9 @@ class Bot:
             return
         await self._toast(press.id)  # stops the waiting sign; the answer is in the chat
         message_id = press.message.message_id if press.message else None
-        for reply in self._dialog.on_press(data, status):
+        date = press.message.date if press.message else 0
+        sent_at = datetime.fromtimestamp(date, UTC) if date else None
+        for reply in self._dialog.on_press(data, status, sent_at):
             await self._show(reply, message_id if reply.edit else None)
 
     async def _show(self, reply: Reply, message_id: int | None = None, note: str = "") -> None:
@@ -358,9 +369,9 @@ def _markup(rows: Rows) -> dict[str, object]:
     """Telegram refuses the whole message for one button with too much data, so leave it out."""
     keyboard = [
         [
-            {"text": label, "callback_data": data}
+            {"text": label, "url" if data.startswith("https://") else "callback_data": data}
             for label, data in row
-            if len(data.encode()) <= MAX_BUTTON_DATA
+            if data.startswith("https://") or len(data.encode()) <= MAX_BUTTON_DATA
         ]
         for row in rows
     ]

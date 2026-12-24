@@ -4,7 +4,7 @@ It checks pause and block before each request, and records a block the moment it
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import date, datetime
 
 from contracts.errors import (
     RequestBudgetExhausted,
@@ -14,7 +14,9 @@ from contracts.errors import (
     SourceUnavailable,
 )
 from contracts.interfaces import Clock, ListingSource, RateLimiter, SettingsStore
+from contracts.models import SearchQuery
 from contracts.rules import jst_day
+from dealfinder.pipeline.budget import Budget
 from dealfinder.pipeline.state import Memory
 
 ASK_SECONDS = 120.0  # real time; a hung browser must not hang the whole app
@@ -39,14 +41,17 @@ class Traffic:
         limiter: RateLimiter,
         store: SettingsStore,
         memory: Memory,
+        budget: Budget,
         clock: Clock,
     ) -> None:
         self.source = source
         self._limiter = limiter
         self._store = store
+        self._budget = budget
         self._clock = clock
         self._exhausted_on: date | None = None
         self._failures = 0
+        self.failing_since: datetime | None = None
         # The store said "blocked" when we last looked, before a restart included.
         self._blocked = memory.saved.block_told
         self.problem = "no search has worked yet"
@@ -65,16 +70,19 @@ class Traffic:
         """Several requests in a row failed: only searches are tried until one works."""
         return self._failures >= OUTAGE_AFTER
 
-    async def ask[A, T](self, call: Callable[[A], Awaitable[T]], argument: A) -> T:
-        """Raises Halted, SourceUnavailable, SourceChanged, or ValueError from the source."""
+    async def ask[A, T](
+        self, call: Callable[[A], Awaitable[T]], argument: A, *, due_search: bool = False
+    ) -> T:
+        """Raises Halted, SourceUnavailable, SourceChanged, or ValueError from the source. Only a
+        due search may use what is kept back for the searches."""
         self.follow_block()
-        if not self.is_open:
+        if not self.is_open or not (due_search or self._budget.spare() > 0):
             raise Halted
         try:
             async with asyncio.timeout(ASK_SECONDS):
                 answer = await call(argument)
         except SourceBlocked as e:
-            self._block(str(e)[:200] or "Mercari refused a request")
+            self._block(f"{str(e)[:120] or 'refused'}, asking for {_what(argument)}")
             raise Halted from e
         except RequestBudgetExhausted as e:
             self._exhausted_on = jst_day(self._clock.now())
@@ -83,16 +91,17 @@ class Traffic:
             raise Halted from e
         except (SourceUnavailable, TimeoutError) as e:
             self._failures += 1
+            self.failing_since = self.failing_since or self._clock.now()
             self.problem = "Mercari could not be reached"
             raise SourceUnavailable("no answer") from e
         except SourceChanged:
-            self._failures = 0
+            self._failures, self.failing_since = 0, None
             self.problem = "Mercari's pages could not be read"
             raise
         except Exception:
             self.problem = "an unexpected error"
             raise
-        self._failures = 0
+        self._failures, self.failing_since = 0, None
         return answer
 
     def follow_block(self) -> None:
@@ -112,3 +121,10 @@ class Traffic:
         self._blocked = True  # only once it is saved, so that a failed save cannot lift the block
         self.problem = "Mercari blocked the app"
         _log.error("Mercari blocked the app; all requests stopped")
+
+
+def _what(argument: object) -> str:
+    if isinstance(argument, SearchQuery):
+        return "a search page"
+    text = str(argument)
+    return "a photo" if "://" in text else f"the page of listing {text[:20]}"

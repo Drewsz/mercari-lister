@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -20,16 +21,18 @@ from contracts.models import (
     Photo,
     ReadStage,
     WatchSpec,
+    Works,
 )
 from contracts.rules import jst_day
+from dealfinder.pipeline.budget import Budget
 from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.sending import Sender
-from dealfinder.pipeline.shares import Shares
+from dealfinder.pipeline.state import Glances
 from dealfinder.pipeline.traffic import Traffic, reason
 
 TELL_FAILING = timedelta(minutes=10)  # shorter gaps are the network, and it comes back
 TELL_FAILURES = 3
-JUDGE_SECONDS = 240.0  # real time, the wrapper's own back-off included
+JUDGE_SECONDS = 90.0  # real time, the wrapper's own back-off included
 Photos = dict[str, Photo | None]  # by URL; None = could not be had
 _GIVE_UP_AFTER = 2  # photos in a row; the source takes a third unusable answer for a block
 _log = logging.getLogger(__name__)
@@ -39,6 +42,11 @@ _log = logging.getLogger(__name__)
 class Reading:
     decision: DealDecision
     judged: bool
+    works: Works | None  # as the last read says
+
+
+class NoAnswer(Exception):
+    """Claude could not be reached for the first read: try again later."""
 
 
 class Reader:
@@ -50,7 +58,8 @@ class Reader:
         traffic: Traffic,
         sender: Sender,
         schedule: Schedule,
-        shares: Shares,
+        budget: Budget,
+        glances: Glances,
         ai: AIConfig,
         clock: Clock,
     ) -> None:
@@ -60,7 +69,8 @@ class Reader:
         self._traffic = traffic
         self._sender = sender
         self._schedule = schedule
-        self._shares = shares
+        self._budget = budget
+        self._glances = glances
         self._limits = {
             ReadStage.FIRST: ai.first_read.max_photos,
             ReadStage.SECOND: ai.second_read.max_photos,
@@ -76,7 +86,12 @@ class Reader:
             return "no Claude key"
         if jst_day(self._clock.now()) in self._capped.values():
             return "the daily AI cap is reached"
-        return "Claude is unavailable" if self._failing_since else None
+        return "Claude is unavailable" if self._is_failing() else None
+
+    def _is_failing(self) -> bool:
+        since = self._failing_since
+        long = since is not None and self._clock.now() - since >= TELL_FAILING
+        return long and self._failures >= TELL_FAILURES
 
     async def read(
         self,
@@ -84,9 +99,15 @@ class Reader:
         found: FilterResult,
         results: Sequence[JudgeResult],
         photos: Photos,
+        *,
+        may_alert: bool,
+        last_try: bool,
     ) -> Reading:
         """Reads that are already in `results` are not paid for again, unless the owner's
-        must-haves have changed since. Raises Changed if he edits the watch meanwhile."""
+        must-haves have changed since. Raises Changed if he edits the watch meanwhile, and
+        NoAnswer if the first read has to wait, unless this is the `last_try`: then the text has to
+        do. `may_alert`: by its price. Else one photo is enough for the first read, and if that
+        alerts all the same it is read again with all of them."""
         watch_id = found.watch_id
         stamp = self._schedule.stamp(watch_id)
         must_have = self._schedule.targets[watch_id].rules.must_have
@@ -94,23 +115,64 @@ class Reader:
         steered = any(r.verdict.instructions_in_listing for r in results)
         results = [r for r in results if r.must_have == must_have]
         done = {r.stage: r.verdict for r in results}
+        key = (listing.listing_id, watch_id)
+        if may_alert and key in self._glances:
+            done.pop(ReadStage.FIRST, None)
         verdict = done.get(ReadStage.SECOND) or done.get(ReadStage.FIRST)
         if verdict is None:
-            verdict = await self._ask(listing, found, photos, ReadStage.FIRST, stamp, steered)
+            verdict = await self._first(
+                listing, found, photos, stamp, steered, full=may_alert, last_try=last_try
+            )
         elif steered:
             verdict = verdict.model_copy(update={"instructions_in_listing": True})
         decision = self._decide(listing, found, verdict)
+        if decision.outcome is Outcome.ALERT and verdict is not None and key in self._glances:
+            steered = steered or verdict.instructions_in_listing
+            verdict = await self._first(
+                listing, found, photos, stamp, steered, full=True, last_try=last_try
+            )
+            decision = self._decide(listing, found, verdict)
         if (
             decision.outcome is Outcome.ALERT
             and verdict is not None
             and ReadStage.SECOND not in done
         ):
             second = None
-            if self._shares.take_second_read(watch_id):
+            if self._budget.take_second_read(watch_id):
                 steered = steered or verdict.instructions_in_listing
-                second = await self._ask(listing, found, photos, ReadStage.SECOND, stamp, steered)
-            decision = self._decide(listing, found, second or verdict, unconfirmed=second is None)
-        return Reading(decision, judged=verdict is not None)
+                with suppress(NoAnswer):
+                    second = await self._ask(
+                        listing, found, photos, ReadStage.SECOND, stamp, steered
+                    )
+            verdict = second or verdict
+            decision = self._decide(listing, found, verdict, unconfirmed=second is None)
+        return Reading(decision, verdict is not None, verdict.works if verdict else None)
+
+    async def _first(
+        self,
+        listing: ListingDetail,
+        found: FilterResult,
+        photos: Photos,
+        stamp: WatchSpec,
+        steered: bool,
+        *,
+        full: bool,
+        last_try: bool,
+    ) -> JudgeVerdict | None:
+        key, stage = (listing.listing_id, found.watch_id), ReadStage.FIRST
+        glance = not full and len(listing.photo_urls) > 1
+        if glance:
+            self._glances.add(key)  # first, so that a crash cannot make it pass for a full read
+        limit = 1 if glance else None
+        try:
+            verdict = await self._ask(listing, found, photos, stage, stamp, steered, limit)
+        except NoAnswer:
+            if not last_try:
+                raise
+            return None
+        if verdict is not None and not glance:
+            self._glances.discard(key)
+        return verdict
 
     async def fetch(
         self, urls: Sequence[str], photos: Photos, watch_id: str, stamp: WatchSpec
@@ -155,11 +217,13 @@ class Reader:
         stage: ReadStage,
         stamp: WatchSpec,
         steered: bool,
+        limit: int | None = None,
     ) -> JudgeVerdict | None:
-        """None = no answer. Once the day's cap stops a stage, its photos are not fetched either."""
+        """None = no usable answer, and there will be none. Once the day's cap stops a stage, its
+        photos are not fetched either."""
         if self._judge is None or self._capped.get(stage) == jst_day(self._clock.now()):
             return None
-        urls = listing.photo_urls[: self._limits[stage]]
+        urls = listing.photo_urls[: limit or self._limits[stage]]
         await self.fetch(urls, photos, found.watch_id, stamp)
         self._schedule.check(found.watch_id, stamp)
         images = [p for url in urls if (p := photos.get(url))]
@@ -176,13 +240,12 @@ class Reader:
             self._schedule.check(found.watch_id, stamp)
             return None
         except (AIUnavailable, TimeoutError):
-            now = self._clock.now()
-            self._failing_since = self._failing_since or now
+            self._failing_since = self._failing_since or self._clock.now()
             self._failures += 1
-            if self._failures >= TELL_FAILURES and now - self._failing_since >= TELL_FAILING:
+            if self._is_failing():
                 self._sender.text_only("Claude is unavailable")
             self._schedule.check(found.watch_id, stamp)
-            return None
+            raise NoAnswer from None
         except KeyError:  # the watch was deleted
             self._schedule.check(found.watch_id, stamp)
             raise

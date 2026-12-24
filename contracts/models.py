@@ -471,9 +471,12 @@ class DealDecision(Model):
     classification: Classification
     total_jpy: Yen
     usual: UsualPrice | None  # the one compared with; None if the model is unknown
+    # What the unit is taken to be worth. Differs from usual.median_jpy only for junk that is
+    # valued from working units (rules.JUNK_PERCENT): then it is an estimate.
+    worth_jpy: Yen | None = None
     owner_max_jpy: Yen | None
     reasons: tuple[DealReason, ...] = ()  # non-empty exactly when outcome is ALERT
-    percent_below: int | None = None  # 30 = 30% below usual; negative = above; None = no usual
+    percent_below: int | None = None  # 30 = 30% below worth_jpy; negative = above
     risks: tuple[str, ...] = ()  # short English lines for the alert
     excluded_by: str | None = None  # contracts.rules.excluded_by, exactly when SWITCHED_OFF
 
@@ -577,6 +580,10 @@ class AlertDraft(Model):
     possible_relist: bool = False  # DedupStatus.POSSIBLE_RELIST; the alert must say so
     event_at: UtcDatetime  # listed_at (rough), else first_seen_at; for PRICE_DROP the re-read time
     created_at: UtcDatetime
+    # What a buyer asks first. None: nobody read it, or an alert from before these were kept.
+    works: Works | None = None
+    condition: ItemCondition = ItemCondition.UNKNOWN  # Mercari's own grade
+    listed_at: UtcDatetime | None = None
 
     @model_validator(mode="after")
     def _only_alerts(self) -> Self:
@@ -614,7 +621,7 @@ class NoticeKind(StrEnum):
     RECOVERED = "recovered"
     TEXT_ONLY = "text_only"  # AI off: cap reached or no key
     WOKE_UP = "woke_up"  # catching up after sleep
-    TOO_BROAD = "too_broad"  # a watch finds more than its share of openings; one a day for all
+    DAILY = "daily"  # one a morning: what the last day brought
     ERROR = "error"
 
 
@@ -747,6 +754,42 @@ class RunState(StrEnum):
     BLOCKED = "blocked"
 
 
+class WatchDay(Model):
+    """What became of the listings opened for one watch since 00:00 JST."""
+
+    watch_id: Slug
+    name: str
+    opened: int = Field(default=0, ge=0)
+    not_wanted: int = Field(default=0, ge=0)  # another product, a part, a fake, switched off
+    too_dear: int = Field(default=0, ge=0)
+    no_price: int = Field(default=0, ge=0)  # model or usual price not known
+    alerts: int = Field(default=0, ge=0)
+    waiting: int = Field(default=0, ge=0)  # in the queue now
+
+
+class NearMiss(Model):
+    watch_id: Slug
+    model_name: str  # ours, never the seller's title
+    total_jpy: Yen
+    alert_at_jpy: Yen  # it would have alerted at this total
+    url: str
+
+
+class Stop(Model):
+    """A time without searches."""
+
+    start: UtcDatetime
+    end: UtcDatetime | None  # None = it still lasts
+    reason: str  # plain English, no seller text
+
+
+class DayReport(Model):
+    day: date  # JST
+    watches: tuple[WatchDay, ...] = ()
+    nearest: tuple[NearMiss, ...] = ()  # at most 3, the closest first, one per listing
+    stops: tuple[Stop, ...] = ()
+
+
 class HealthStatus(Model):
     """The content of /status."""
 
@@ -766,7 +809,8 @@ class HealthStatus(Model):
     unknown_delivery_alerts: int = Field(ge=0)  # stuck in SENDING
     active_watches: int = Field(ge=0)
     poll_plan: PollPlan
-    unopened_today: dict[str, int]  # watch id -> listings left closed: over its share
+    today: DayReport
+    blocked_reason: str | None = None
 
 
 class PurgeReport(Model):

@@ -44,24 +44,27 @@ async def test_first_start_with_packs(day: Day) -> None:
     (alert,) = day.chat.alerts_for(good)
     url = day.market.listings[good].photo_urls[0]
     assert alert.photo == draw(url)
-    assert alert.text.startswith("<b>GOOD</b>\n<b>Game Boy Advance SP</b> (ags-001)\n")
-    for part in ("<b>¥5,000</b> total, shipping included", "Usual price: ¥", "% below usual"):
+    assert "Game Boy Advance SP" in (first := alert.text.split("\n")[0])
+    assert "¥5,000" in first
+    assert "under usual" in first
+    assert alert.marks == "<b>GOOD</b>"
+    for part in ("Works", "Shipping included", "Usual price: ¥"):
         assert part in alert.text
     assert SP_WATCH in alert.text
-    assert f'<a href="{day.market.listings[good].url}">Open listing</a>' in alert.text
+    assert alert.links == {"Open listing": day.market.listings[good].url}
     assert list(alert.buttons) == ["Good", "Bad", "Mute model", "Open watch"]
     await day.press(alert, "Good")
     assert day.chat.toasts[-1] == "Marked as good."
 
     headings = {
         junk: "<b>JUNK</b>",
-        modded: "<b>MODDED (hardware + new screen)</b>",
+        modded: "<b>MODDED</b>",
         bundle: "<b>GOOD | BUNDLE</b>",
         unsure: "<b>CHECK YOURSELF</b>",
     }
     for listing_id, heading in headings.items():
         (alert,) = day.chat.alerts_for(listing_id)
-        assert alert.text.split("\n")[0] == heading
+        assert alert.marks == heading
     assert "Usual junk price" in day.chat.alerts_for(junk)[0].text
 
     # The same seller again: another title, the same picture.
@@ -102,7 +105,7 @@ async def test_owner_adds_changes_and_pauses_a_watch(day: Day) -> None:
     assert "Saved. This is now in force" in card.text
     await day.wait(minutes=20)
     (alert,) = day.chat.alerts
-    assert first in alert.text
+    assert day.chat.alerts_for(first) == [alert]
     assert "Within your max of ¥15,000" in alert.text
     assert "not enough data" in alert.text
     assert "Pause watch" in alert.buttons
@@ -118,7 +121,8 @@ async def test_owner_adds_changes_and_pauses_a_watch(day: Day) -> None:
     over = day.offer(f"{title} 黒 箱付き", 13_000, sees=black)
     fits = day.offer(f"{title} 黒 美品", 11_000, sees=black)
     await day.wait(minutes=20)
-    assert [fits in a.text for a in day.chat.alerts] == [False, True]
+    assert day.chat.alerts_for(fits) == day.chat.alerts[1:]
+    assert len(day.chat.alerts) == 2
     assert "Within your max of ¥12,000" in day.chat.alerts[-1].text
     assert day.claude.reads(worn) == 0
     assert day.market.asked("item", over) == 0

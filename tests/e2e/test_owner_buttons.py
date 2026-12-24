@@ -26,7 +26,7 @@ async def test_quiet_mute_undo_and_delete(day: Day) -> None:
     await day.press(muted, "Undo")
     await day.wait(minutes=20)
     assert [a.silent for a in day.chat.alerts] == [True, False], "found again, with a sound"
-    assert second in day.chat.alerts[-1].text
+    assert day.chat.alerts_for(second) == day.chat.alerts[-1:]
 
     question = await day.says(f"/delete {watch_id}")
     assert "Deleted." in (await day.press(question, "Delete")).text
@@ -50,7 +50,7 @@ async def test_start_without_a_claude_key(day: Day) -> None:
     first = day.offer("SONY WH-1000XM4", 14_000)
     await day.wait(minutes=20)
     alert = day.chat.alerts_for(first)[0]
-    assert alert.text.startswith("<b>CHECK YOURSELF</b>")
+    assert alert.marks == "<b>CHECK YOURSELF</b>"
     assert "Photos not checked" in alert.text
     assert alert.photo
 
@@ -58,7 +58,7 @@ async def test_start_without_a_claude_key(day: Day) -> None:
     await day.start()
     second = day.offer("SONY WH-1000XM4 箱付き", 14_000)
     await day.wait(minutes=20)
-    assert day.chat.alerts_for(second)[0].text.startswith("<b>GOOD</b>")
+    assert day.chat.alerts_for(second)[0].marks == "<b>GOOD</b>"
     assert len(day.chat.alerts) == 2
 
 

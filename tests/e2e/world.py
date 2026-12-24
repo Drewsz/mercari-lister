@@ -288,6 +288,12 @@ class Message:
     buttons: dict[str, str]  # label -> data
     photo: bytes | None = None
     silent: bool = False
+    links: dict[str, str] = field(default_factory=dict)  # label -> address
+
+    @property
+    def marks(self) -> str:
+        """The line of an alert that says what kind of deal it is."""
+        return self.text.split("\n")[2]
 
     @property
     def is_alert(self) -> bool:
@@ -318,7 +324,7 @@ class Chat:
         return [m for m in self.messages if m.is_alert]
 
     def alerts_for(self, listing_id: str) -> list[Message]:
-        return [m for m in self.alerts if listing_id in m.text]
+        return [m for m in self.alerts if any(listing_id in url for url in m.links.values())]
 
     def saying(self, words: str) -> list[Message]:
         return [m for m in self.messages if words in m.text]
@@ -412,6 +418,7 @@ class Line(httpx.AsyncBaseTransport):
             _labels(params),
             photo,
             params.get("disable_notification", False),
+            _labels(params, "url"),
         )
         if method == "editMessageText":
             old = next(m for m in chat.messages if m.message_id == params["message_id"])
@@ -435,10 +442,10 @@ class Line(httpx.AsyncBaseTransport):
         return list(chat.updates)
 
 
-def _labels(params: Mapping[str, object]) -> dict[str, str]:
+def _labels(params: Mapping[str, object], kind: str = "callback_data") -> dict[str, str]:
     markup = params.get("reply_markup")
     rows = markup["inline_keyboard"] if isinstance(markup, dict) else []
-    return {b["text"]: b["callback_data"] for row in rows for b in row}
+    return {b["text"]: b[kind] for row in rows for b in row if kind in b}
 
 
 # --- The Mac with the app on it ---------------------------------------------------------------
@@ -470,7 +477,12 @@ class Day:
         """`no_key`: why ops could not get the Claude key."""
         lines: list[Line] = []
 
-        def source(limiter: RateLimiter, clock: Clock, seller_salt: SecretBytes) -> ListingSource:
+        def source(
+            limiter: RateLimiter,
+            clock: Clock,
+            seller_salt: SecretBytes,
+            unread_dir: Path | None = None,
+        ) -> ListingSource:
             return Stall(self.market, limiter, clock)
 
         def paid_ai(

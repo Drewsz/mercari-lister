@@ -146,6 +146,7 @@ def test_junk_without_junk_sales_is_compared_with_working_ones(w: World) -> None
     w.pricing.set_usual(MODEL, None, PriceKind.JUNK)
     d = decide(w, 4_900, works="no")  # 70% of 70%
     assert d.outcome is Outcome.ALERT
-    assert d.percent_below == 51
+    assert d.percent_below == 30
+    assert d.worth_jpy == 7_000
     assert d.risks[0].startswith("too few junk sales")
     assert decide(w, 4_901, works="no").outcome is Outcome.TOO_EXPENSIVE

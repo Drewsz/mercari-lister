@@ -1,11 +1,13 @@
 """Fake Telegram bot, and a fake pipeline for the bot's /status."""
 
 import asyncio
+from datetime import date
 
 from contracts.errors import NotifyError
 from contracts.interfaces import Clock, StatusProvider
 from contracts.models import (
     Alert,
+    DayReport,
     HealthStatus,
     Notice,
     Photo,
@@ -70,7 +72,7 @@ class FakePipeline:
                 pages_per_day=88,
                 slowed=(),
             ),
-            unopened_today={},
+            today=DayReport(day=date(2026, 7, 27)),
         )
 
     def status(self) -> HealthStatus:

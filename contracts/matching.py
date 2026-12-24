@@ -208,6 +208,28 @@ def match_text(target: Target, title: str, description: str = "") -> TextMatch:
     )
 
 
+_EXTRAS = tuple(
+    normalise(w)
+    for w in (
+        "ソフト", "カセット", "攻略", "ケース", "フィルム", "アダプタ", "充電器", "バッテリー",
+        "メモリー", "説明書", "カバー", "ポーチ", "ぬいぐるみ", "カード", "フィギュア", "サントラ",
+        "CD", "DVD", "コントローラ", "リモコン", "ケーブル", "キーホルダー", "ガイド",
+    )
+)  # fmt: skip
+
+
+def looks_like_extra(target: Target, title: str) -> bool:
+    """A title that names something sold beside the product and does not say that the unit itself
+    is there. It is only opened later, never dropped: some sellers write the title badly. Without
+    a pack the watch may be for just such a thing, so nothing looks like an extra."""
+    if target.phrases:
+        return False
+    text = normalise(title)
+    if any(_spans(text, u) for u in UNIT_WORDS):
+        return False
+    return any(_spans(text, w) for w in _EXTRAS)
+
+
 def _condition_ok(target: Target, condition: ItemCondition) -> bool:
     wanted = target.rules.conditions
     return not wanted or condition is ItemCondition.UNKNOWN or condition in wanted

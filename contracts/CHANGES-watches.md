@@ -131,10 +131,8 @@ pricing, judge, source_mercari, then telegram and pipeline, then ops, then eval.
 - `Candidate` and `Saved.queue` are keyed by (listing, watch). If two watches want one listing,
   open the page once and use it for both. `_check` no longer hands a WRONG_MODEL listing to
   another pack: the other watch finds it itself.
-- Shares: count openings and second reads per watch and JST day in `Saved`; ask `may_spend` before
-  each. Over the share: leave it closed, count it in `unopened_today`, one TOO_BROAD notice per
-  watch and day. No second read left: `unconfirmed=True`. `NEW_LISTING_REQUESTS_PER_DAY` becomes
-  `openings_per_day * 5`.
+- Shares: count second reads per watch and JST day; ask `may_spend` before each. None left:
+  `unconfirmed=True`. Openings have no shares since 2026-12-24: README, "Work order".
 - When `store.watches_revision()` changes: drop queued listings of watches that are not active;
   `cancel_alert` their PENDING alerts; for a watch with a new `revision`, `forget_unalerted`, and
   decide its `reread_entries` again from `get_stored`: check the stored detail, then the stored

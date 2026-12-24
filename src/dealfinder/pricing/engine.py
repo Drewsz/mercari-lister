@@ -112,9 +112,10 @@ class Engine:
             classification=unit,
             total_jpy=total,
             usual=usual,
+            worth_jpy=worth,
             owner_max_jpy=owner_max,
             reasons=tuple(reasons),
-            percent_below=percent_below(total, median) if median else None,  # a median of 0: None
+            percent_below=percent_below(total, worth) if worth else None,  # worth nothing: None
             risks=(
                 *(
                     (f"model not stated, compared with the cheapest: {model.name}",)

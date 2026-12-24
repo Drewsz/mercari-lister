@@ -62,13 +62,27 @@ MAX_SCROLLS = 25
 CLOSE_TIMEOUT_S = 5.0
 
 # Guesses, because no real block page has been seen. Only for pages without the expected layout.
-_REFUSAL_TEXT = re.compile(
-    "captcha|access denied|forbidden|too many requests|unusual traffic|security check|are human"
-    "|not a robot|checking your browser|you have been blocked|アクセスが.{0,8}(制限|拒否|集中)"
-    "|アクセスを.{0,8}(制限|拒否)|不正なアクセス|ロボット|通常と異なる|しばらく(して|時間を)|ログインしてください",
-    re.IGNORECASE,
+REFUSAL_WORDS = (
+    "captcha",
+    "access denied",
+    "forbidden",
+    "too many requests",
+    "unusual traffic",
+    "security check",
+    "are human",
+    "not a robot",
+    "checking your browser",
+    "you have been blocked",
+    "アクセスが.{0,8}(制限|拒否|集中)",
+    "アクセスを.{0,8}(制限|拒否)",
+    "不正なアクセス",
+    "ロボット",
+    "通常と異なる",
+    "しばらく(して|時間を)",
+    "ログインしてください",
 )
-_CHALLENGE_FRAME = re.compile(
+_REFUSAL_TEXT = re.compile("|".join(REFUSAL_WORDS), re.IGNORECASE)
+CHALLENGE_FRAME = re.compile(
     "captcha|challenge|turnstile|arkose|datadome|perimeterx|px-cloud", re.IGNORECASE
 )
 
@@ -95,7 +109,7 @@ def may_be_deleted(status: int, url: str) -> bool:
 
 
 def says_deleted(html: str) -> bool:
-    return parse.is_deleted(html) and _CHALLENGE_FRAME.search(html) is None
+    return parse.is_deleted(html) and CHALLENGE_FRAME.search(html) is None
 
 
 def looks_refused(visible_text: str) -> bool:
@@ -303,7 +317,7 @@ def _check_address(actual: str, wanted: str) -> None:
 async def _refuse_captcha(page: Page) -> None:
     """For a page with the expected layout: a challenge laid over it."""
     for frame in await page.query_selector_all("iframe[src]"):
-        if _CHALLENGE_FRAME.search(await frame.get_attribute("src") or "") and (
+        if CHALLENGE_FRAME.search(await frame.get_attribute("src") or "") and (
             await frame.is_visible()
         ):
             raise SourceBlocked("the page shows a CAPTCHA")
@@ -313,7 +327,7 @@ async def _refuse_block_page(page: Page, wanted: str) -> None:
     """For a page without the expected layout: look for every sign of a block, shown or not."""
     _check_address(page.url, wanted)
     for frame in await page.query_selector_all("iframe[src]"):
-        if _CHALLENGE_FRAME.search(await frame.get_attribute("src") or ""):
+        if CHALLENGE_FRAME.search(await frame.get_attribute("src") or ""):
             raise SourceBlocked("a challenge frame instead of the page")
     if await page.query_selector_all('input[type="password"]'):
         raise SourceBlocked("a login form instead of the page")

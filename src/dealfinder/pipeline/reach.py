@@ -7,7 +7,7 @@ from contracts.packs import Target
 from contracts.rules import JUNK_PERCENT, owner_max_jpy
 from contracts.watches import wanted
 
-MARGIN_PERCENT = 70  # a listing this much above the alert line may still fall below it soon
+MARGIN_PERCENT = 70  # out of reach: even at this part of its price it would not alert
 
 
 def price_models(target: Target, model_id: str | None) -> set[str]:
@@ -19,33 +19,31 @@ def price_models(target: Target, model_id: str | None) -> set[str]:
     return {price for i, price in models.items() if wanted(target.rules, i, price)}
 
 
-def cheap_enough(
+def deal_price(
     target: Target,
     model_id: str | None,
-    price_jpy: int | None,
     *,
     junk: bool,
     usual: Callable[[str, PriceKind], int | None],
     max_percent: int,
-) -> bool:
-    """By its title and price alone it would alert. The title has to name the model: most of the
-    cheap ones that do not are games and accessories."""
-    if price_jpy is None or target.model(model_id or "") is None:
-        return False
+) -> int | None:
+    """At this price it would alert by its title alone. The title has to name the model: most of
+    the cheap ones that do not are games and accessories."""
+    if target.model(model_id or "") is None:
+        return None
     percent = target.rules.percent_of_usual or max_percent
+    lines = []
     for model in price_models(target, model_id):
         limit = owner_max_jpy(target.rules, model, junk=junk)
         middle = usual(model, PriceKind.JUNK if junk else PriceKind.NORMAL)
         if junk and middle is None and (normal := usual(model, PriceKind.NORMAL)) is not None:
             middle = normal * JUNK_PERCENT // 100
-        if limit is not None and price_jpy <= limit:
-            return True
-        if middle is not None and price_jpy * 100 <= middle * percent:
-            return True
-    return False
+        lines += [limit] if limit is not None else []
+        lines += [middle * percent // 100] if middle is not None else []
+    return max(lines, default=None)
 
 
-def highest_price(
+def alert_price(
     target: Target,
     model_id: str | None,
     *,
@@ -54,9 +52,10 @@ def highest_price(
     expected: Callable[[str], bool],
     max_percent: int,
 ) -> int | None:
-    """A listing dearer than this is out of reach. None = nothing is, because no price that could
-    make it alert is known yet. `junk`: marked as such, which no verdict clears; one without the
-    mark may still turn out to be junk. `expected`: the usual price may still come today."""
+    """A listing dearer than this cannot alert, whichever wanted model it turns out to be. None =
+    no price that could make it alert is known yet. `junk`: marked as such, which no verdict
+    clears; one without the mark may still turn out to be junk. `expected`: the usual price may
+    still come today."""
     percent = target.rules.percent_of_usual or max_percent
     lines = []  # the prices at or below which it would alert, times 100
     for model in price_models(target, model_id):
@@ -71,4 +70,4 @@ def highest_price(
         if not found and expected(model):
             return None
         lines += found
-    return max(lines) // MARGIN_PERCENT if lines else None
+    return max(lines) // 100 if lines else None

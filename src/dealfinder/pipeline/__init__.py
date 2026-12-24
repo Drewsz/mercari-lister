@@ -14,14 +14,15 @@ from contracts.interfaces import (
     Store,
 )
 from contracts.watches import Targets
+from dealfinder.pipeline.budget import Budget
+from dealfinder.pipeline.days import Days
 from dealfinder.pipeline.listings import Listings
 from dealfinder.pipeline.pipeline import DealPipeline
 from dealfinder.pipeline.prices import Prices
 from dealfinder.pipeline.reading import Reader
 from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.sending import Sender
-from dealfinder.pipeline.shares import Shares
-from dealfinder.pipeline.state import Memory
+from dealfinder.pipeline.state import Glances, Memory
 from dealfinder.pipeline.traffic import Traffic
 
 __all__ = ["create_pipeline"]
@@ -43,10 +44,14 @@ def create_pipeline(
 ) -> DealPipeline:
     memory = Memory(store)
     schedule = Schedule(targets, store, config.pace)
-    shares = Shares(schedule, memory, config.pace, clock)
-    traffic = Traffic(source, limiter, store, memory, clock)
+    days = Days(memory, targets, clock)
+    budget = Budget(schedule, limiter, memory, days, config, clock)
+    traffic = Traffic(source, limiter, store, memory, budget, clock)
     sender = Sender(notifier, store, traffic, memory, schedule, clock)
-    reader = Reader(judge, pricing, store, traffic, sender, schedule, shares, config.ai, clock)
+    glances = Glances(store)
+    reader = Reader(
+        judge, pricing, store, traffic, sender, schedule, budget, glances, config.ai, clock
+    )
     prices = Prices(
         traffic=traffic,
         listing_filter=listing_filter,
@@ -71,7 +76,8 @@ def create_pipeline(
         reader=reader,
         schedule=schedule,
         prices=prices,
-        shares=shares,
+        days=days,
+        glances=glances,
     )
     return DealPipeline(
         traffic=traffic,
@@ -86,4 +92,6 @@ def create_pipeline(
         reader=reader,
         listings=listings,
         prices=prices,
+        budget=budget,
+        days=days,
     )

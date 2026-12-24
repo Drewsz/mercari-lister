@@ -21,6 +21,7 @@ from contracts.models import ItemCondition, SearchQuery, SellerRating, Shipping
 from contracts.packs import load_cases, load_pack
 from contracts.ratelimit import MercariRateLimiter
 from contracts.retention import delete_all, expire
+from dealfinder.ops.files import single_instance
 from dealfinder.source_mercari.browser import (
     BLOCKED_URLS,
     Browser,
@@ -33,9 +34,17 @@ from dealfinder.source_mercari.browser import (
 )
 from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.parse import parse_item
-from dealfinder.source_mercari.record import OutOfTime, Recorder, TooManyUnreadable, _clear_block
+from dealfinder.source_mercari.record import (
+    AppIsLive,
+    OutOfTime,
+    Recorder,
+    TooManyUnreadable,
+    _clear_block,
+    _refuse_while_app_runs,
+)
 from dealfinder.source_mercari.review import Review, mark, pending, release
 from dealfinder.source_mercari.source import MercariSource
+from dealfinder.source_mercari.unread import Unread
 from fakes.clock import FakeClock
 from fakes.source import FakeRateLimiter, draw
 from tests.source_mercari import pages
@@ -280,7 +289,11 @@ def test_mask_hides_people_and_leaves_products_alone() -> None:
 async def test_recorder_opens_nothing_when_out_of_time(tmp_path: Path) -> None:
     loader = FakeLoader(pages.item())
     source, _ = make(loader)
-    recorder = Recorder(source, tmp_path, out_of_time=lambda: True)
+
+    def no_more() -> None:
+        raise OutOfTime
+
+    recorder = Recorder(source, tmp_path, may_go_on=no_more)
     with pytest.raises(OutOfTime):
         await recorder.listings(load_pack(ROOT / "packs" / "gba-sp.yaml"), ["m900"], "general")
     assert loader.opened == []
@@ -443,7 +456,7 @@ async def test_recorder_skips_only_clearly_ordinary_pages_and_not_many(tmp_path:
     await record("m1", odd)
     await record("m2", pages.item())
     await record("m3", odd)
-    assert (tmp_path / "unreadable" / "m1.html").exists()
+    assert (tmp_path / "unreadable" / "m1.txt").exists()
     with pytest.raises(TooManyUnreadable):
         await record("m4", odd)  # the third, over several runs
     opened = len(loader.opened)
@@ -509,7 +522,7 @@ async def test_recorder_skips_a_listing_with_an_unusable_photo(
         await recorder.listings(pack, ["m1", "m2", "m3", "m4", "m5"], "general")
     saved = {p.stem for p in (tmp_path / pack.id).iterdir()}
     assert saved == {"m2", "m2-1", "m2-2"}
-    assert (tmp_path / "unreadable" / "m1.html").exists()
+    assert (tmp_path / "unreadable" / "m1.txt").exists()
     assert answers == []
     assert limiter.blocked_reason() is None
 
@@ -523,3 +536,70 @@ def test_only_a_page_that_says_deleted_explains_a_refusal_of_item_data() -> None
     assert says_deleted("<p>該当する商品は削除されています。</p>")
     assert not says_deleted("<p>Access denied</p>")
     assert not says_deleted(pages.item("該当する商品は削除されています"))
+
+
+async def test_unusable_photos_neither_count_nor_reset_and_unread_answers_are_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loader = FakeLoader("<main>new</main>")
+    clock = FakeClock()
+    limiter = FakeRateLimiter(clock)
+    unread = Unread(tmp_path / "unread", clock)
+    source = MercariSource(loader, limiter, clock, SecretBytes(b"s" * 32), unread)
+    avif = b"\0\0\0\x20ftypavif" + b"x" * 100_000
+
+    async def open_photo(url: str) -> LoadedPhoto:
+        return LoadedPhoto(200, "image/avif", avif)
+
+    monkeypatch.setattr(loader, "open_photo", open_photo)
+    for _ in range(2):
+        with pytest.raises(SourceChanged):
+            await source.search(QUERY)
+    for _ in range(12):
+        with pytest.raises(SourceChanged, match="AVIF, image/avif, 100012 bytes"):
+            await source.fetch_photo(pages.PHOTOS[0])
+        await clock.sleep(1)
+    kept = list((tmp_path / "unread").iterdir())
+    assert len(kept) == 10
+    assert all(avif[:64].hex(" ") in p.read_text() for p in kept)
+    assert all(p.stat().st_size < 300 for p in kept)
+    assert limiter.blocked_reason() is None
+    with pytest.raises(SourceBlocked):  # the third unknown page, whatever photos came between
+        await source.search(QUERY)
+    assert any("\n  main\n" in p.read_text() for p in (tmp_path / "unread").iterdir())
+
+    await clock.sleep(3 * 86400 + 1)
+    unread.expire()
+    assert not list((tmp_path / "unread").iterdir())
+
+
+def test_recorder_does_not_run_beside_the_app(tmp_path: Path) -> None:
+    lock = tmp_path / "dealfinder.lock"
+    _refuse_while_app_runs(lock)
+    with single_instance(lock), pytest.raises(AppIsLive):
+        _refuse_while_app_runs(lock)
+    _refuse_while_app_runs(lock)
+    with single_instance(lock):  # looking does not keep the app from starting
+        pass
+
+
+def _texts(folder: Path) -> list[str]:
+    return [p.read_text() for p in folder.iterdir()]
+
+
+async def test_a_kept_page_holds_structure_and_no_listing_text(tmp_path: Path) -> None:
+    html = pages.item("secret description").replace("購入手続きへ", "Access denied")
+    clock = FakeClock()
+    unread = Unread(tmp_path, clock)
+    source = MercariSource(
+        FakeLoader(html), FakeRateLimiter(clock), clock, SecretBytes(b"s" * 32), unread
+    )
+    with pytest.raises(SourceChanged):
+        await source.fetch_detail("m900")
+    (text,) = _texts(tmp_path)
+    for said in ("path: /item/m900\n", "status: 200\n", "whether it is sold", "[seller-link]"):
+        assert said in text
+    assert "refusal access denied: yes" in text
+    assert "refusal captcha: no" in text
+    for secret in (pages.SELLER_NAME, pages.SELLER_ID, "secret", "console", "http", "1,200"):
+        assert secret not in text

@@ -4,12 +4,14 @@ are now, so an edit by the owner needs no restart."""
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import pairwise
+from math import ceil
 
 from contracts.config import PaceConfig
 from contracts.interfaces import Store
 from contracts.models import PollPlan, Priority, WatchSpec, WatchState
 from contracts.packs import PackSearch
-from contracts.rules import late_after, no_poll_limit, poll_interval, poll_plan
+from contracts.rules import JST, late_after, no_poll_limit, poll_interval, poll_plan
 from contracts.watches import Targets
 
 
@@ -87,6 +89,24 @@ class Schedule:
             return now
         regular = started + self.interval(watch_id, now)
         return min(regular, retry) if retry else regular
+
+    def pages_due(self, now: datetime, until: datetime, started: Mapping[str, datetime]) -> int:
+        """How many search pages fall due before `until`, at the pace of each hour on the way."""
+        local = now.astimezone(JST).replace(minute=0, second=0, microsecond=0)
+        changes = (self._pace.night_start_hour_jst, self._pace.night_end_hour_jst)
+        hours = [local + timedelta(hours=h) for h in range(1, 25)]
+        times = [now, *(h for h in hours if h.hour in changes and h < until), until]
+        spans = list(pairwise(times))
+        pages = 0
+        for key, (watch_id, _) in self.searches().items():
+            last = started.get(key)
+            for start, end in spans:
+                every = self.interval(watch_id, start)
+                due = start if last is None or last > now else max(start, last + every)
+                if due < end:
+                    count = ceil((end - due) / every)
+                    last, pages = due + (count - 1) * every, pages + count
+        return pages
 
     # A piece of work takes a stamp at its start and checks it after each wait.
     def stamp(self, watch_id: str) -> WatchSpec:

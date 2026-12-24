@@ -24,7 +24,8 @@ from contracts.models import (
 )
 from contracts.privacy import hash_seller_id
 from dealfinder.source_mercari import parse
-from dealfinder.source_mercari.browser import PHOTO_HOSTS, PageLoader, is_refusal
+from dealfinder.source_mercari.browser import PHOTO_HOSTS, LoadedPhoto, PageLoader, is_refusal
+from dealfinder.source_mercari.unread import Unread
 
 _CONDITIONS = {
     "新品、未使用": ItemCondition.NEW,
@@ -49,7 +50,12 @@ class MercariSource:
     is lost on restart, which only means one full read."""
 
     def __init__(
-        self, loader: PageLoader, limiter: RateLimiter, clock: Clock, seller_salt: SecretBytes
+        self,
+        loader: PageLoader,
+        limiter: RateLimiter,
+        clock: Clock,
+        seller_salt: SecretBytes,
+        unread: Unread | None = None,
     ) -> None:
         self._loader = loader
         self._limiter = limiter
@@ -59,9 +65,14 @@ class MercariSource:
         self._blocked: str | None = None  # beside the limiter's, in case that cannot be written
         self._unreadable = 0
         loader.on_block = self._record_block
+        self._unread = unread or Unread(None, clock)
+        self._unread.expire()
+        self._html = ""  # of the last page, as far as it was read
+        self._shown: tuple[str, int | None] = ("", None)  # its address path and status
         self._last: dict[SearchQuery, tuple[ListingSummary, ...]] = {}
 
     async def search(self, query: SearchQuery) -> SearchPage:
+        self._unread.expire()
         with self._count_unreadable():
             return await self._search(query)
 
@@ -152,24 +163,26 @@ class MercariSource:
     async def fetch_photo(self, url: str) -> Photo | None:
         if not _is_photo_url(url):
             raise ValueError("not an address on Mercari's photo servers")
-        with self._count_unreadable():
-            async with self._lock:
-                await self._before_request()
-                with self._blocks_are_final():
-                    photo = await self._loader.open_photo(url)
-                    self._check_status(photo.status, url)
-                    if photo.status == 200 and "html" in photo.media_type:
-                        raise SourceBlocked("a web page instead of a photo")
-            if photo.status in (404, 410):
-                return None
-            media_type = _image_type(photo.content)
-            if media_type is None:
-                said = re.sub(r"[^a-z0-9/+.-]", "", photo.media_type)[:40] or "no type"
-                raise SourceChanged(
-                    f"photo: not an image we can use ({said}, {len(photo.content)} bytes)"
-                )
-            self._unreadable = 0
-            return Photo(url=url, media_type=media_type, content=photo.content)
+        async with self._lock:
+            await self._before_request()
+            with self._blocks_are_final():
+                photo = await self._loader.open_photo(url)
+                self._check_status(photo.status, url)
+                if photo.status == 200 and _is_web_page(photo):
+                    raise SourceBlocked("a web page instead of a photo")
+        if photo.status in (404, 410):
+            return None
+        media_type = _image_type(photo.content)
+        if media_type is None:
+            # Not counted as an unknown page: listings may simply have photos of another kind.
+            said = re.sub(r"[^a-z0-9/+.-]", "", photo.media_type)[:40] or "no type"
+            self._unread.keep_photo(photo.content, said)
+            name = "AVIF, " if _is_avif(photo.content) else ""
+            raise SourceChanged(
+                f"photo: not an image we can use ({name}{said}, {len(photo.content)} bytes)"
+            )
+        self._unreadable = 0
+        return Photo(url=url, media_type=media_type, content=photo.content)
 
     def clear_block(self) -> None:
         self._blocked = None
@@ -182,11 +195,20 @@ class MercariSource:
 
     async def _page(self, url: str, ready: str, needs_scroll: Callable[[str], bool]) -> str | None:
         """The page's HTML; None for 404 or 410."""
+
+        def look(html: str) -> bool:
+            self._html = html
+            return needs_scroll(html)
+
         async with self._lock:
+            self._html = ""
+            self._shown = (urlsplit(url).path, 200)  # a page with another status is not scrolled
             await self._before_request()
             with self._blocks_are_final():
-                page = await self._loader.open_page(url, ready, needs_scroll)
+                page = await self._loader.open_page(url, ready, look)
                 self._check_status(page.status, url)
+                self._html = page.html
+                self._shown = (self._shown[0], page.status)
         return None if page.status in (404, 410) else page.html
 
     async def _before_request(self) -> None:
@@ -218,6 +240,8 @@ class MercariSource:
         try:
             yield
         except SourceChanged as e:
+            path, status = self._shown
+            self._unread.keep_page(self._html, path=path, status=status, reason=str(e))
             self._unreadable += 1
             if self._unreadable < _MAX_UNREADABLE:
                 raise
@@ -245,6 +269,15 @@ def _shipping(text: str) -> Shipping:
     if "送料込み" in text:
         return Shipping.SELLER_PAYS
     return Shipping.BUYER_PAYS if "着払い" in text else Shipping.UNKNOWN
+
+
+def _is_web_page(photo: LoadedPhoto) -> bool:
+    start = photo.content[:1000].lstrip().lower()
+    return "html" in photo.media_type or b"<html" in start or start.startswith(b"<!doctype")
+
+
+def _is_avif(content: bytes) -> bool:
+    return content[4:12] in (b"ftypavif", b"ftypavis")
 
 
 def _image_type(content: bytes) -> str | None:

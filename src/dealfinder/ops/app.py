@@ -106,7 +106,9 @@ async def run_app(
             config.deal,
             clock,
         )
-        source = factories.source(limiter, clock, secrets.seller_salt)
+        source = factories.source(
+            limiter, clock, secrets.seller_salt, config.storage.log_dir / "unread"
+        )
         pipeline = factories.pipeline(
             source=source,
             limiter=limiter,

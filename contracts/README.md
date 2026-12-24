@@ -56,10 +56,9 @@ that alerted does not alert twice. A must-have added later is not covered by a s
 - Searches: `poll_plan`. Every 15 minutes, the fastest pace, while the day's search pages suffice.
   Above that LOW watches slow down first, HIGH ones last. The bot shows the plan before and after a
   change. `max_active_searches` is the end: pause something first.
-- Opened listings and second AI reads: `share_of` and `may_spend`. A watch is sure of its share and
-  may use what others leave over. If any finds more than it may open: one TOO_BROAD notice a day
-  for all watches together, naming them. A listing over the share may still be opened while it is
-  fresh (`late_after`), then stays closed.
+- Second AI reads: `share_of` and `may_spend`. A watch is sure of its share and may use what others
+  leave over.
+- Opened listings: no shares; the watches take turns (Work order).
 - No active watch: no request to Mercari at all.
 
 **What "one request" means.** One page or photo opened by us. That is what 1 per 5 s and 7,000 a
@@ -221,14 +220,29 @@ The pipeline, for each active watch at its own pace (`poll_plan`, `poll_interval
 
 If two watches find the same listing, one opened page may serve both.
 
-Backlog: what a watch's first successful search finds is mostly old. Those listings are opened after
-all new ones, use at most half of the watch's share and only openings the day has left over so far,
-with a quarter kept for the evening, so that they never keep a new deal closed. Those whose title
-names the model and whose price would already alert go first, by turns among the watches; then the
-newest. What is still closed after a day is dropped.
+Work order. One budget, `max_requests_per_day`, and one order:
 
-Price first: the search page already shows the price, and opening a listing costs about five
-requests. A listing is out of reach when its price is above the highest price at which it could
+1. Searches. The search pages still due before 00:00 JST are kept back before anything else is
+   asked, so the app never goes blind before the day ends.
+2. Sold pages of models without a price.
+3. Listings, as the hour allows: what is left after 1, divided by the hours left; what an hour does
+   not use carries over. The watch with the fewest openings today goes next, so a broad watch
+   cannot starve the rest. It opens, in this order: price drops and deals by the look of them (the
+   title names the model and the price would alert), new or already on sale; then other new
+   listings, for 3 hours.
+   A new deal of a watch that is not far above the average goes before all of this and may use up
+   to half of what later hours would have.
+   Photos follow the price: 4 for the first read if the total could alert, else 1. A verdict on one
+   photo never decides an alert; the listing is read again with 4.
+4. Other listings that were on sale before the watch looked, and titles that look like an extra
+   (`matching.looks_like_extra`): only when nothing of 3 waits, again by turns.
+5. Daily prices, then re-reads.
+
+A listing is never dropped for its age while a search still shows it: it waits until it is opened,
+out of reach, or gone from the search page for a day.
+
+Price first: the search page already shows the price, and opening a listing costs a page
+and a photo, or more if it may alert. A listing is out of reach when its price is above the highest price at which it could
 alert (for any wanted model it may be, by its title) divided by 0.7: for a plain watch, above the
 usual price. It is not opened, judged or recorded, so a lower price on a later search page, or an
 edit, makes it new. If only its own page shows that it is out of reach, neither photos nor a read
@@ -237,15 +251,26 @@ are paid for. A price that cannot be worked out yet puts nothing out of reach.
 While a model has no usual price yet, no max applies and today's tries at its sold page are not
 used up, its listings wait in the queue: reading them could not lead to an alert.
 
-Judge errors: a failed first read means `verdict=None` (text only, so "check yourself"); a failed or
-unaffordable second read means the first verdict with `unconfirmed=True`. `BudgetExceeded` and
-`AIUnavailable` also send one TEXT_ONLY notice per JST day.
+Judge errors. `BudgetExceeded` and an unusable answer on the first read mean `verdict=None` (text
+only, so "check yourself"); on the second read, the first verdict with `unconfirmed=True`.
+`AIUnavailable` or a timeout on the first read is not an answer: the listing goes back to the queue
+and is tried again after 5 minutes, up to 3 times, then text only. The TEXT_ONLY notice, and the same
+words in /status, only after 3 failures over 10 minutes; at most once per JST day.
 
 Sending: `mark_sending` (committed) → `send_alert` → `mark_sent`. `NotDelivered` → `mark_pending`,
 try later. `DeliveryUnknown`, or SENDING found at start-up: leave it and show it in /status. So a
 restart never repeats an alert. `late` is set just before sending. `silent` is `rules.is_quiet`.
 Alerts already decided go out while blocked, but not while paused. When a waiting alert is cancelled
 because its watch was paused or deleted, the listing goes back to other active watches that found it.
+
+Price on the search page: when a search shows a listing that was opened before below its stored
+total, it is re-read at once, whether or not it is on the re-read list.
+
+Re-read list: only what is within 1.4 times the price at which it would alert.
+
+Morning report: one DAILY notice at the first step after 08:00 JST, silent, with yesterday's and
+last night's figures (`DayReport`): what was opened and why nothing or little came, the nearest
+misses with their links, stops and their cause. The same figures for today are in /status.
 
 Re-reads: each due entry of an active watch gets `fetch_detail`. Gone, sold or older than 30 days:
 remove. Title, description, condition or photos changed: the stored verdicts are about another text,
@@ -272,7 +297,7 @@ Everything works with buttons and commands. A plain sentence is a shortcut that 
 | `/list` | the watches, each a button |
 | `/watch <id>` | its card, with buttons: price, max, % of usual, words, exclude, condition, junk, modded, bundles, check yourself, must-haves, models, priority, Pause, Delete |
 | `/set <id> <field> <value>` | the same without buttons |
-| `/pause [id]`, `/pause off`, `/resume <id>`, `/delete <id>` | without id: the whole app |
+| `/pause [id]`, `/pause off`, `/resume [id]`, `/delete <id>` | without id: the whole app; `/resume` alone is `/pause off` |
 | `/max <id> <yen or off> [model] [junk]` | the max total |
 | `/junk`, `/modded` `on` or `off` | the global switches |
 | `/settings` | quiet hours, poll pace (never faster than config) |

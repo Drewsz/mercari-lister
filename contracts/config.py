@@ -53,10 +53,9 @@ class PaceConfig(Model):
     night_end_hour_jst: int = Field(default=6, ge=0, le=24)
     seconds_per_request: float = Field(default=5.0, ge=5.0)
     max_requests_per_day: int = Field(default=7000, gt=0, le=17280)
-    # Shares of max_requests_per_day.
+    # Searches come first; what they leave over opens listings (README, "Work order").
     max_active_searches: int = Field(default=40, ge=1)
     search_pages_per_day: int = Field(default=3000, ge=1)  # above it watches slow down
-    openings_per_day: int = Field(default=600, ge=1)  # new listings opened, ~5 requests each
     second_reads_per_day: int = Field(default=40, ge=1)  # the expensive AI read
     late_margin_minutes: int = Field(default=15, ge=1)  # late = older than one poll plus this
     catch_up_max_pages: int = Field(default=5, ge=1)

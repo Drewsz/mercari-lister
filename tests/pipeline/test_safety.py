@@ -1,5 +1,6 @@
 """The few that matter most: a block stops everything, and no alert goes out twice."""
 
+import json
 from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -8,6 +9,7 @@ from typing import Any
 import pytest
 
 from contracts.errors import (
+    AIUnavailable,
     DeliveryUnknown,
     NotDelivered,
     SourceBlocked,
@@ -19,6 +21,7 @@ from contracts.models import (
     Alert,
     AlertState,
     Heading,
+    ItemKind,
     JudgeResult,
     ListingStatus,
     NoticeKind,
@@ -28,6 +31,7 @@ from contracts.models import (
     RunState,
     SearchPage,
     SearchQuery,
+    Shipping,
     UsualPrice,
     WatchSpec,
     WatchState,
@@ -35,6 +39,7 @@ from contracts.models import (
 )
 from dealfinder.pipeline import create_pipeline
 from dealfinder.pipeline.pipeline import DealPipeline
+from dealfinder.pipeline.state import Memory
 from fakes import FakeTelegram, World, make_world
 from fakes.ai import GOOD_VERDICT
 
@@ -116,6 +121,10 @@ async def test_block_stops_all_traffic_also_after_a_restart(w: World) -> None:
     assert len(w.source.calls) == 1
     assert again.status().state is RunState.BLOCKED
     assert [n.kind for n in w.telegram.notices].count(NoticeKind.BLOCKED) == 1
+    kinds = (NoticeKind.BLOCKED, NoticeKind.STARTED)
+    told = [n.text for n in w.telegram.notices if n.kind in kinds and "CAPTCHA" in n.text]
+    assert len(told) == 2  # the block, and the restart that is still blocked
+    assert all("/resume" in text and "/pause" not in text for text in told)
 
     settings = w.store.global_settings()
     w.store.save_global_settings(settings.model_copy(update={"blocked_reason": None}))
@@ -363,18 +372,124 @@ def offer(w: World, number: str, price_jpy: int, **more: object) -> None:
         w.judge.verdicts[(number, stage)] = good
 
 
-async def test_the_first_days_backlog_leaves_room_for_new_deals(w: World, tmp_path: Path) -> None:
-    w, watch_id = lens_world(tmp_path, on_sale=30, price_jpy=8_500)
-    pace = w.config.pace.model_copy(update={"openings_per_day": 20})
+@pytest.mark.parametrize(("cap", "some_open"), [(20, False), (60, True)])
+async def test_searches_run_to_midnight_whatever_waits(
+    w: World, tmp_path: Path, cap: int, some_open: bool
+) -> None:
+    """21:00 JST: twelve polls to come. Openings, photos and prices get only what those leave."""
+    w, watch_id = lens_world(tmp_path, on_sale=60, price_jpy=8_500)
+    watch = w.targets.watch(watch_id)
+    assert watch
+    spec = watch.spec.model_copy(update={"max_total_jpy": 9_600})
+    w.store.update_watch(watch_id, spec, watch.revision)
+    pace = w.config.pace.model_copy(update={"max_requests_per_day": cap})
     w.config = w.config.model_copy(update={"pace": pace})
-    pipeline = start(w)  # 21:00 JST
-    await run_for(w, pipeline, 40)
-    offer(w, "m30000", 5_000)
-    await run_for(w, pipeline, 120)
-    opened = [what for kind, what in w.source.calls if kind == "detail"]
-    assert len(set(opened) - {"m30000"}) == 10
+    polls: list[datetime] = []
+    search = w.source.search
+
+    async def noted(query: SearchQuery) -> SearchPage:
+        if query.status is ListingStatus.ON_SALE:
+            polls.append(w.clock.now())
+        return await search(query)
+
+    w.source.search = noted  # type: ignore[method-assign]
+    await run_for(w, start(w), 179)
+    assert len(polls) >= 12
+    assert max(b - a for a, b in pairwise(polls)) < timedelta(minutes=17)
+    assert bool(w.telegram.alerts) is some_open
+    assert len(w.source.calls) <= cap
+
+
+async def test_a_fall_seen_by_a_search_alerts_at_once(w: World, tmp_path: Path) -> None:
+    """Also when it was too dear for the re-read list. The page is opened again only once."""
+    w, watch_id = lens_world(tmp_path, on_sale=1, price_jpy=9_900)
+    w.source.change("m20000", shipping=Shipping.SELLER_PAYS)
+    pipeline = start(w)
+    await run_for(w, pipeline, 30)
+    assert [k for k, _ in w.source.calls].count("detail") == 1
+    assert w.store.reread_entries(watch_id) == []
+    w.source.change("m20000", price_jpy=5_000)
+    await run_for(w, pipeline, 60)
+    assert sent_ids(w) == ["m20000"]
+    assert [k for k, _ in w.source.calls].count("detail") == 2
+
+
+@pytest.mark.parametrize(("failures", "judged"), [(2, True), (99, False)])
+async def test_a_listing_waits_for_claude(
+    w: World, tmp_path: Path, failures: int, judged: bool
+) -> None:
+    w, _ = lens_world(tmp_path, on_sale=1, price_jpy=5_000)
+    judge, asked = w.judge.judge, 0
+
+    async def fails(*args: Any) -> JudgeResult:
+        nonlocal asked
+        asked += 1
+        if asked <= failures:
+            raise AIUnavailable("overloaded")
+        return await judge(*args)
+
+    w.judge.judge = fails  # type: ignore[assignment]
+    await run_for(w, start(w), 60)
+    ((alert, _),) = w.telegram.alerts
+    assert alert.judged is judged
+    if not judged:
+        assert asked == 4
+
+
+async def test_a_verdict_on_one_photo_decides_no_alert(w: World, tmp_path: Path) -> None:
+    """Too dear to alert: one photo. Once it may alert, it is read again with four, then ten."""
+    w, watch_id = lens_world(tmp_path, on_sale=0, price_jpy=0)
+    urls = tuple(f"https://photos.example.invalid/m30000/{i}.png" for i in range(12))
+    offer(w, "m30000", 8_500, photo_urls=urls)
+    good = w.judge.verdicts["m30000", ReadStage.FIRST]
+    w.judge.verdicts["m30000", ReadStage.FIRST] = good.model_copy(
+        update={"item_kind": ItemKind.OTHER}
+    )
+    judge, shown = w.judge.judge, []
+
+    async def noted(*args: Any) -> JudgeResult:
+        shown.append(len(args[2]))
+        return await judge(*args)
+
+    w.judge.judge = noted  # type: ignore[assignment]
+    pipeline = start(w)
+    await run_for(w, pipeline, 60)
+    assert shown == [1]
+    assert [k for k, _ in w.source.calls].count("photo") == 1
+    assert w.store.reread_entries(watch_id) == []
+
+    w.judge.verdicts["m30000", ReadStage.FIRST] = good
+    w.source.change("m30000", price_jpy=5_000)
+    await run_for(w, start(w), 60)
+    assert shown == [1, 4, 10]
     assert sent_ids(w) == ["m30000"]
-    assert w.store.unalerted(watch_id) == []  # the others are on the re-read list
+
+
+async def test_one_report_each_morning(w: World) -> None:
+    pipeline = start(w)
+    await run_for(w, pipeline, 60)
+    w.clock.jump(timedelta(hours=5))
+    await run_for(w, pipeline, 5 * 60 + 30)  # to 08:30 JST
+    await run_for(w, start(w), 120)
+    (report,) = [n.text for n in w.telegram.notices if n.kind is NoticeKind.DAILY]
+    assert len(report) < 900
+    assert report.startswith("Yesterday: ")
+    assert "the Mac slept" in report
+
+
+async def test_an_update_keeps_the_queue(w: World) -> None:
+    """The state of the version before, with a notice of a kind that is gone."""
+    at = w.clock.now().isoformat()
+    waiting = {"listing_id": "m90000000002", "watch_id": w.targets.active()[0].watch_id}
+    old = {
+        "queue": {"a": waiting | {"at": at, "found_at": at, "closed": True, "backlog": True}},
+        "notices": [{"kind": "too_broad", "text": "x"}, {"kind": "error", "text": "y"}],
+        "opened": {"w1": 3},
+    }
+    w.store.set_state("pipeline", json.dumps(old))
+    saved = Memory(w.store).saved
+    assert list(saved.queue) == ["a"]
+    assert [n.text for n in saved.notices] == ["y"]
 
 
 async def test_too_dear_is_left_closed_until_it_gets_cheaper(w: World, tmp_path: Path) -> None:

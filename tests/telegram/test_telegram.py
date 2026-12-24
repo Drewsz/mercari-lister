@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -19,21 +19,31 @@ from contracts.models import (
     AlertDraft,
     AlertTrigger,
     Classification,
+    DayReport,
     DealDecision,
     DealReason,
     FilterResult,
+    ItemCondition,
+    NearMiss,
+    Notice,
+    NoticeKind,
     Outcome,
     Photo,
     PriceKind,
+    RunState,
     Shipping,
+    Stop,
     UsualPrice,
+    WatchDay,
     WatchSpec,
     WatchState,
+    Works,
 )
+from contracts.rules import JST
 from contracts.watches import spec_from_words
 from dealfinder.telegram.bot import Bot
-from dealfinder.telegram.dialog import Dialog, Reply
-from dealfinder.telegram.text import CAPTION_LIMIT, length
+from dealfinder.telegram.dialog import GO_ON, Dialog, Reply
+from dealfinder.telegram.text import CAPTION_LIMIT, alert_text, length, status_text
 from dealfinder.telegram.transport import Api, RefusedHost
 from fakes import make_world
 from fakes.ai import FakeWatchParser
@@ -161,13 +171,13 @@ def message(w: World, number: int, text: str, user: int, chat: int) -> dict[str,
     }
 
 
-def press(number: int, data: str, user: int, chat: int) -> dict[str, object]:
+def press(number: int, data: str, user: int, chat: int, date: int = 0) -> dict[str, object]:
     return {
         "update_id": number,
         "callback_query": {
             "id": str(number),
             "from": {"id": user},
-            "message": {"message_id": 7, "chat": {"id": chat}, "date": 0},
+            "message": {"message_id": 7, "chat": {"id": chat}, "date": date},
             "data": data,
         },
     }
@@ -232,16 +242,73 @@ async def test_others_are_ignored_in_silence_and_the_owner_is_served(tmp_path: P
     assert w.targets[alert.watch_id].rules.muted_models == ("wh-1000xm4",)
 
 
-async def test_an_old_pause_off_does_not_clear_a_block(tmp_path: Path) -> None:
+async def test_an_old_resume_or_button_does_not_clear_a_block(tmp_path: Path) -> None:
     w = make_world(tmp_path)
-    settings = w.store.global_settings()
-    w.store.save_global_settings(settings.model_copy(update={"blocked_reason": "CAPTCHA"}))
-    old = message(w, 1, "/pause off", OWNER, OWNER)
+
+    def block() -> None:
+        settings = w.store.global_settings()
+        w.store.save_global_settings(settings.model_copy(update={"blocked_reason": "CAPTCHA"}))
+
+    def blocked() -> bool:
+        return w.store.global_settings().blocked_reason is not None
+
+    def now() -> int:
+        return int(w.clock.now().timestamp())
+
+    def telegram(request: httpx.Request) -> httpx.Response:
+        return ok({"message_id": 7, "date": now()})
+
+    old_words = [message(w, i, t, OWNER, OWNER) for i, t in enumerate(("/pause off", "/resume"))]
+    before = now()
     w.clock.jump(timedelta(hours=8))
-    await run_updates(w, [old])
-    assert w.store.global_settings().blocked_reason == "CAPTCHA"
-    await run_updates(w, [message(w, 2, "/pause off", OWNER, OWNER)])
-    assert w.store.global_settings().blocked_reason is None
+    block()
+    await run_updates(w, [*old_words, press(3, GO_ON, OWNER, OWNER, now())])  # not told of it yet
+    assert blocked()
+    await make_bot(w, telegram).send_notice(Notice(kind=NoticeKind.BLOCKED, text="Blocked"))
+    told = now()
+    await run_updates(w, [press(4, GO_ON, OWNER, OWNER, before), press(5, GO_ON, OWNER, OWNER)])
+    assert blocked()
+    w.clock.jump(timedelta(hours=8))
+    await run_updates(w, [press(6, GO_ON, OWNER, OWNER, told)])
+    assert not blocked()
+
+    block()  # the next block: the button of the last one is worth nothing
+    await run_updates(w, [press(7, GO_ON, OWNER, OWNER, told)])
+    assert blocked()
+    for words in ("/resume", "/pause off"):
+        block()
+        await run_updates(w, [message(w, 8, words, OWNER, OWNER)])
+        assert not blocked()
+
+
+async def test_only_urgent_notices_make_a_sound_and_none_offers_pause(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return ok({"message_id": 1})
+
+    bot = make_bot(w, handler)
+    text = "PSP: https://jp.mercari.com/item/m1 @someone https://evil.example /pause off, /resume"
+    hour = w.clock.now().astimezone(JST).hour
+    for quiet in (None, hour):
+        settings = w.store.global_settings().model_copy(
+            update={"quiet_start_hour_jst": quiet, "quiet_end_hour_jst": (hour + 1) % 24}
+        )
+        w.store.save_global_settings(settings)
+        for kind in NoticeKind:
+            await bot.send_notice(Notice(kind=kind, text=text))
+    loud = [
+        k for k, body in zip(NoticeKind, sent, strict=False) if not body["disable_notification"]
+    ]
+    assert set(loud) == {NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR}
+    assert all(body["disable_notification"] for body in sent[len(NoticeKind) :])
+    shown = str(sent[0]["text"])
+    assert "https://jp.mercari.com/item/m1 " in shown
+    assert shown.endswith(" /resume")
+    for bad in ("@someone", "evil.example", "/pause"):
+        assert bad not in shown
 
 
 # --- watches ----------------------------------------------------------------------------------
@@ -283,6 +350,30 @@ async def test_nothing_is_saved_before_confirm_and_too_many_searches_are_refused
     [refused] = dialog.on_press(button(waiting, "Confirm"), w.pipeline)
     assert "No room" in refused.text
     assert len(w.targets.active()) == w.config.pace.max_active_searches
+
+
+async def test_a_sentence_about_a_watch_he_has_offers_to_change_that_first(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    watch = w.store.watches()[0]
+    w.watch_parser.answers += [watch.spec, watch.spec.model_copy(update={"price_max_jpy": 7000})]
+    dialog = make_dialog(w)
+
+    async def read(reply: Reply) -> Reply:
+        assert reply.reading is not None
+        answer = await dialog.read(reply.reading)
+        dialog.reading_over()
+        return answer
+
+    [reply] = dialog.on_text("that thing under 7000", w.clock.now(), [], w.pipeline)
+    twin = await read(reply)
+    label, data = twin.rows[0][0]
+    assert label.startswith("Change ")
+    assert button(twin, "Add a new watch")
+    [reply] = dialog.on_press(data, w.pipeline)
+    change = await read(reply)
+    dialog.on_press(button(change, "Confirm"), w.pipeline)
+    assert [x.watch_id for x in w.store.watches()] == list(w.watch_ids.values())
+    assert w.store.watches()[0].spec.price_max_jpy == 7000
 
 
 async def test_pause_works_while_a_sentence_is_being_read(tmp_path: Path) -> None:
@@ -411,7 +502,7 @@ async def test_errors_are_told_apart_and_the_token_never_leaks(
 
 async def test_alert_text(tmp_path: Path) -> None:
     w = make_world(tmp_path)
-    sent: list[dict[str, str]] = []
+    sent: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
@@ -421,11 +512,85 @@ async def test_alert_text(tmp_path: Path) -> None:
     alert = make_alert(w, title=hostile * 5, risks=(hostile, *["x" * 200] * 30))
     await make_bot(w, handler).send_alert(alert, None)
     text = sent[0]["text"]
-    assert text.splitlines()[0] == (
-        "<b>JUNK | MODDED (battery) | CHECK YOURSELF | BUNDLE | LATE</b>"
-    )
+    assert text.splitlines()[:3] == [  # stored before works, condition and listed_at were kept
+        "<b>Test headphones ¥4,500 · 50% under usual</b>",
+        "at least 3 h old",
+        "<b>JUNK | MODDED | CHECK YOURSELF | BUNDLE | LATE, may be gone</b>",
+    ]
+    assert "+28 more" in text
     assert "Usual junk price, product only: ¥9,000, from 14 sales" in text
-    assert text.endswith('<a href="https://example.invalid/item/m1">Open listing</a>')
+    first = sent[0]["reply_markup"]["inline_keyboard"][0]
+    assert first == [{"text": "Open listing", "url": "https://example.invalid/item/m1"}]
     assert length(text) <= CAPTION_LIMIT
     for bad in ("<b>GOOD", "@someone", "evil.example", "/pause", "\u202e"):
         assert bad not in text
+
+
+async def test_alert_tells_what_decides_and_says_when_the_worth_is_an_estimate(
+    tmp_path: Path,
+) -> None:
+    w = make_world(tmp_path)
+    risks = ("text mentions: shell", "scratch", "dent", "possibly fake", "untested")
+    old = make_alert(w, risks=risks)
+    assert old.decision.usual is not None
+    usual = old.decision.usual.model_copy(update={"kind": PriceKind.NORMAL, "median_jpy": 18000})
+    decision = old.decision.model_copy(update={"usual": usual, "worth_jpy": 9000})
+    alert = old.model_copy(
+        update={
+            "decision": decision,
+            "works": Works.UNTESTED,
+            "condition": ItemCondition.POOR,
+            "listed_at": w.clock.now() - timedelta(minutes=12),
+        }
+    )
+    lines = alert_text(alert, w.clock.now()).splitlines()
+    assert lines[0] == "<b>Test headphones ¥4,500 · 50% under estimate</b>"
+    assert lines[1] == "Untested · Mercari grade: poor · listed 12 min ago"
+    assert lines[3:7] == ["- possibly fake", "- scratch", "- dent", "+1 more"]
+    assert lines[7] == "Worth as junk: about ¥9,000, an estimate from working units"
+    assert "¥18,000, from 14 sales" in lines[8]
+
+
+# --- status -----------------------------------------------------------------------------------
+
+
+async def test_status_says_first_whether_it_works_and_then_what_came_of_the_day(
+    tmp_path: Path,
+) -> None:
+    w = make_world(tmp_path)
+    now = w.clock.now()
+    miss = NearMiss(
+        watch_id="w1",
+        model_name="Thing",
+        total_jpy=4444,
+        alert_at_jpy=4396,
+        url="https://x.invalid/1",
+    )
+    busy = WatchDay(watch_id="w1", name="@Things", opened=9, not_wanted=5, too_dear=3, alerts=1)
+    idle = WatchDay(watch_id="w2", name="Quiet one")
+    stop = Stop(start=now - timedelta(hours=2), end=now - timedelta(hours=1), reason="HTTP 403")
+    day = DayReport(day=now.date(), watches=(idle, busy), nearest=(miss,), stops=(stop,))
+    health = w.pipeline.status().model_copy(
+        update={
+            "state": RunState.RUNNING,
+            "last_successful_poll_at": now - timedelta(minutes=3),
+            "active_watches": 2,
+            "today": day,
+        }
+    )
+    settings = w.store.global_settings()
+    text = status_text(health, settings, [], w.targets)
+    assert text.startswith("<b>Working.</b> Last check 3 min ago, 2 active watches.\n")
+    assert "9 opened, 5 not the product, 3 too dear, 1 alert\n" in text
+    assert "Quiet one" not in text
+    assert "@Things" not in text
+    assert '<a href="https://x.invalid/1">Thing ¥4,444</a>, alerts at ¥4,396' in text
+    assert "(1 h): HTTP" in text
+
+    dead = health.model_copy(update={"last_successful_poll_at": now - timedelta(hours=5)})
+    assert status_text(dead, settings, [], w.targets).startswith("<b>Not working now.</b>")
+    for state in (RunState.BLOCKED, RunState.PAUSED):
+        text = status_text(health.model_copy(update={"state": state}), settings, [], w.targets)
+        assert not text.startswith("<b>Working")
+        assert "/resume" in text
+        assert "/pause" not in text

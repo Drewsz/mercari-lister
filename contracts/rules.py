@@ -182,9 +182,9 @@ def share_of(watch_id: str, demands: Sequence[Demand], per_day: int) -> int:
 
 
 def may_spend(at: datetime, used: int, used_by_all: int, share: int, per_day: int) -> bool:
-    """Whether a watch may open one more listing (openings_per_day) or have one more second read
-    (second_reads_per_day). It is sure of its share; beyond that it may use what others have left
-    over up to this time of the JST day. So one broad watch cannot starve the rest."""
+    """Whether a watch may have one more second read (second_reads_per_day). It is sure of its
+    share; beyond that it may use what others have left over up to this time of the JST day. So
+    one broad watch cannot starve the rest."""
     if used < share:
         return True
     local = at.astimezone(JST)

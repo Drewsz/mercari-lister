@@ -6,6 +6,7 @@ create) their SQLite file.
 """
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import SecretBytes, SecretStr
@@ -49,7 +50,11 @@ class CreateStore(Protocol):
 
 class CreateSource(Protocol):
     def __call__(
-        self, limiter: RateLimiter, clock: Clock, seller_salt: SecretBytes
+        self,
+        limiter: RateLimiter,
+        clock: Clock,
+        seller_salt: SecretBytes,
+        unread_dir: Path | None = None,  # where to describe what could not be read, 3 days
     ) -> ListingSource: ...
 
 

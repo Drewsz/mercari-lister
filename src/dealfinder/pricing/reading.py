@@ -44,7 +44,7 @@ def doubts(target: Target, f: FilterResult, v: JudgeVerdict | None) -> list[str]
             or (v.works is Works.NOT_APPLICABLE and target.can_be_tested is True),
             "unclear if it works",
         ),
-        (v.damage_level is Damage.MAJOR, "major damage"),
+        (v.damage_level is Damage.MAJOR and v.works is not Works.NO, "major damage"),
         (v.damage_level is Damage.UNCLEAR, "condition unclear"),
         (v.altered is Altered.SUSPECTED, "possibly altered"),
         (v.photo_quality is PhotoQuality.UNUSABLE, "photos unusable"),

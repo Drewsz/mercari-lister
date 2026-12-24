@@ -243,6 +243,7 @@ class FakePricing:
         return done(
             outcome,
             usual=usual,
+            worth_jpy=middle,
             owner_max_jpy=limit,
             reasons=tuple(reasons),
             percent_below=percent_below(total, middle) if middle else None,

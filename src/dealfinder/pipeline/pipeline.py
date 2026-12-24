@@ -1,5 +1,5 @@
 """The loop. One task does one small piece of work at a time and then looks again at what matters
-most: alerts waiting to go out, searches, new listings, prices, older listings, re-reads."""
+most: "Work order" in contracts/README.md."""
 
 import logging
 from contextlib import suppress
@@ -10,6 +10,8 @@ from contracts.errors import SourceChanged, SourceError, SourceUnavailable
 from contracts.interfaces import Clock, RateLimiter, SpendLedger, Store
 from contracts.models import HealthStatus, NoticeKind, RunState, SearchQuery, WatchState
 from contracts.rules import JST, catch_up_after, jst_day
+from dealfinder.pipeline.budget import Budget
+from dealfinder.pipeline.days import Days
 from dealfinder.pipeline.listings import Listings
 from dealfinder.pipeline.prices import Prices
 from dealfinder.pipeline.reading import Reader
@@ -23,11 +25,9 @@ TICK_SECONDS = 15.0  # the longest nap, so that edits, /pause and waking up are 
 SLEPT = timedelta(seconds=60)  # wall time that the monotonic clock did not see
 RETRY_SEARCH = timedelta(minutes=3)  # the network may only just be back after waking
 SEARCH_FAILING = timedelta(hours=1)
-STARTED_EVERY = timedelta(hours=1)  # a crash loop must not fill the chat
+STARTED_EVERY = timedelta(hours=1)
 WOKE_EVERY = timedelta(hours=4)  # a sleeping Mac wakes briefly many times a night
 MAX_FAILED_STEPS = 10  # in a row: give up, so that the app is started again
-REQUESTS_PER_OPENING = 5
-PRICE_FLOOR = 200  # requests kept for searches and new listings late in a tight day
 _log = logging.getLogger(__name__)
 
 
@@ -47,6 +47,8 @@ class DealPipeline:
         reader: Reader,
         listings: Listings,
         prices: Prices,
+        budget: Budget,
+        days: Days,
     ) -> None:
         self._traffic = traffic
         self._limiter = limiter
@@ -62,6 +64,8 @@ class DealPipeline:
         self._reader = reader
         self._listings = listings
         self._prices = prices
+        self._budget = budget
+        self._days = days
 
         self._started_at = clock.now()
         self._seen_wall = self._started_at
@@ -115,8 +119,10 @@ class DealPipeline:
             self._was_off = self._was_off or settings.paused or idle
         else:
             self._warn_if_no_poll(now)
+        self._note_stops()
         self._purge_if_due(now)
-        self._listings.tell_too_broad()
+        if (text := self._days.morning()) and not (settings.paused or idle):
+            self._sender.notice(NoticeKind.DAILY, text)
         await self._sender.deliver(alerts=not settings.paused)
         if not self._traffic.is_open or not self._targets.active():
             return False
@@ -126,27 +132,30 @@ class DealPipeline:
             return True  # look again at once: a block has to be told, an edit followed
 
     async def _work(self) -> bool:
-        now = self._clock.now()
-        prices_open = self._requests_left() >= PRICE_FLOOR
+        now, listings = self._clock.now(), self._listings
         due = self._schedule.due(now, self._saved.attempts, self._saved.retries)
-        outage = self._traffic.outage
         if due:
             await self._search(due[0])
-        # Listings wait for the first usual price: without one they could not alert.
-        elif prices_open and not outage and (job := self._prices.next(now, unknown=True)):
-            await self._prices.read(job)
-        elif outage:
+        elif self._traffic.outage or not self._budget.has_room():
             return False
-        elif candidate := self._listings.next(now):
-            await self._listings.open(candidate)
-        elif item := self._listings.next_recheck(now):
-            await self._listings.recheck(item)
-        elif prices_open and (job := self._prices.next(now)):
+        # Listings wait for the first usual price: without one they could not alert.
+        elif job := self._prices.next(now, unknown=True):
             await self._prices.read(job)
-        elif old := self._listings.next_backlog(now):
-            await self._listings.open(old)
-        elif self._can_spare(now) and (entry := self._listings.next_reread(now)):
-            await self._listings.reread(entry)
+        # Both alert if the page confirms what is known: they do not wait for their hour.
+        elif fallen := listings.next_fallen(now):
+            await listings.read_fallen(fallen)
+        elif item := listings.next_recheck(now):
+            await listings.recheck(item)
+        elif self._budget.hour_has_room(urgent=True) and (fresh := listings.next(now, urgent=True)):
+            await listings.open(fresh)
+        elif not self._budget.hour_has_room():
+            return False
+        elif candidate := listings.next(now):
+            await listings.open(candidate)
+        elif job := self._prices.next(now):
+            await self._prices.read(job)
+        elif entry := listings.next_reread(now):
+            await listings.reread(entry)
         else:
             return False
         return True
@@ -163,17 +172,6 @@ class DealPipeline:
         ]
         left = (min(starts, default=now) - now).total_seconds()
         return min(TICK_SECONDS, left) if left > 0 else TICK_SECONDS
-
-    def _can_spare(self, now: datetime) -> bool:
-        """Re-reads get only what searches and new listings may still need before 00:00 JST."""
-        local = now.astimezone(JST)
-        midnight = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-        openings = self._pace.openings_per_day * REQUESTS_PER_OPENING
-        day = self._schedule.plan().pages_per_day + openings
-        return self._requests_left() > day * ((midnight - local) / timedelta(days=1))
-
-    def _requests_left(self) -> int:
-        return self._pace.max_requests_per_day - self._limiter.requests_today().count
 
     # --- the owner's edits ------------------------------------------------------------------
 
@@ -209,6 +207,7 @@ class DealPipeline:
         saved.relook = [k for k in saved.relook if k in kept]
         saved.searches_told = [k for k in saved.searches_told if k in kept]
         saved.recheck = [x for x in saved.recheck if x[1] in self._targets]
+        saved.fallen = [x for x in saved.fallen if x[1] in self._targets]
         self._memory.save()
         for alert in self._sender.stopped():
             self._listings.hand_over(alert)  # first, so that a crash in between loses nothing
@@ -233,6 +232,8 @@ class DealPipeline:
         shown: list[str] = []
         try:
             for number in range(1, pages + 1):
+                if number > 1 and self._budget.spare() <= 0:
+                    break  # the searches still to come today need the rest
                 query = SearchQuery(
                     keywords=search.keywords,
                     price_min_jpy=search.price_min_jpy,
@@ -240,7 +241,9 @@ class DealPipeline:
                     page=number,
                 )
                 try:
-                    page = await self._traffic.ask(self._traffic.source.search, query)
+                    page = await self._traffic.ask(
+                        self._traffic.source.search, query, due_search=True
+                    )
                 except SourceChanged:
                     if number == 1:
                         raise
@@ -310,16 +313,51 @@ class DealPipeline:
     # --- what the owner is told -------------------------------------------------------------
 
     def _say_started(self) -> None:
-        now, told = self._clock.now(), self._saved.started_told_at
-        if told and timedelta(0) <= now - told < STARTED_EVERY:
-            return
-        self._saved.started_told_at = now
+        now, saved, settings = self._clock.now(), self._saved, self._store.global_settings()
+        last, expected = self._last_poll, saved.stop is None and self._targets.active()
+        if last and expected and settings.blocked_reason is not None:
+            self._note_stops(last)  # blocked before the start
+        elif last and expected and now - last > self._schedule.silence_limit(last, now):
+            self._days.stopped(last, now, "the app was not running")
+        lost = len(self._store.unknown_delivery_alerts())
+        blocked, more = settings.blocked_reason, max(0, lost - saved.lost_told)
+        saved.lost_told = lost
         text = "Started."
-        if not self._targets.active():
+        if blocked is not None:
+            text = f"Started, but still stopped: Mercari refused ({blocked}). {_HOW_TO_RESUME}"
+        elif settings.paused:
+            text += " The app is still paused. /resume starts it."
+        elif not self._targets.active():
             text += " No watch is active, so nothing is searched for."
-        if lost := len(self._store.unknown_delivery_alerts()):
-            text += f" {lost} earlier alert(s) may not have arrived; they are not sent again."
+        if more:
+            text += f" {more} earlier alert(s) may not have arrived; they are not sent again."
+        # A crash loop must not fill the chat, and a short absence is not worth a word.
+        told = saved.started_told_at
+        if told and timedelta(0) <= now - told < STARTED_EVERY and text == saved.started_text:
+            return
+        seen = max((t for t in (told, self._last_poll) if t), default=None)
+        bad = blocked is not None or more
+        if not bad and seen and timedelta(0) <= now - seen < STARTED_EVERY:
+            return
+        saved.started_told_at, saved.started_text = now, text
         self._sender.notice(NoticeKind.STARTED, text)
+
+    def _note_stops(self, since: datetime | None = None) -> None:
+        """For the report: what keeps the searches from running now, or since then."""
+        settings, cause = self._store.global_settings(), None
+        if settings.blocked_reason is not None:
+            cause = f"Mercari refused a request: {settings.blocked_reason}"
+        elif settings.paused:
+            cause = "paused by you"
+        elif not self._targets.active():
+            pass
+        elif self._traffic.exhausted:
+            cause = "the day's requests were used up"
+        elif self._traffic.outage:
+            cause, since = "Mercari could not be reached", self._traffic.failing_since
+        elif self._saved.outage_told:
+            cause, since = self._traffic.problem, self._last_poll
+        self._days.follow(cause, since)
 
     def _notice_sleep(self) -> None:
         now, mono = self._clock.now(), self._clock.monotonic()
@@ -331,6 +369,8 @@ class DealPipeline:
         if unseen <= SLEPT and not long:
             return
         self._watch_from = now
+        if self._saved.stop is None and self._targets.active():
+            self._days.stopped(before, now, "the Mac slept")
         told = self._saved.woke_told_at
         works = self._traffic.is_open and self._targets.active()
         if long and works and not (told and now - told < WOKE_EVERY):
@@ -388,7 +428,8 @@ class DealPipeline:
             unknown_delivery_alerts=len(self._store.unknown_delivery_alerts()),
             active_watches=active,
             poll_plan=self._schedule.plan(),
-            unopened_today=self._listings.unopened(),
+            today=self._days.report(),
+            blocked_reason=settings.blocked_reason,
         )
 
 
@@ -404,7 +445,10 @@ def _hour(at: datetime) -> str:
 
 
 def _blocked_text(reason: str) -> str:
-    return (
-        f"Mercari blocked the app: {reason}. All requests have stopped and will not start again "
-        "by themselves. Look at Mercari in your own browser first, then send /pause off."
-    )
+    return f"Mercari blocked the app: {reason}. {_HOW_TO_RESUME}"
+
+
+_HOW_TO_RESUME = (
+    "Nothing more is asked of Mercari until you allow it. Open Mercari in your own browser first; "
+    "if it works there, send /resume."
+)

@@ -60,7 +60,7 @@ count from the next check, without a restart. With no active watch the app sends
 | change one | `/watch <id>` and its buttons, or `/set <id> <field> <value>` |
 | set the highest total price | `/max <id> <yen>`, or `off` instead of the yen |
 | pause, resume or delete one | `/pause <id>`, `/resume <id>`, `/delete <id>` |
-| pause or resume the whole app | `/pause`, `/pause off` |
+| pause or resume the whole app | `/pause`, `/resume` |
 | set quiet hours (alerts still come, without a sound) and a slower pace | `/settings` |
 | see the state | `/status`; all commands: `/help` |
 
@@ -69,7 +69,7 @@ count from the next check, without a restart. With no active watch the app sends
 - Mute under an alert mutes that model in the watch. A watch without a pack is paused instead.
 - Sentences need Claude. Without it `/add` takes your words as the search words.
 - The more watches, the slower each is checked. The bot shows this before you confirm.
-- After "Mercari blocked us" everything stops. Only `/pause off` starts it again: look at Mercari
+- After "Mercari blocked us" everything stops. Only `/resume` starts it again: look at Mercari
   in your browser first.
 - The AI spending caps, the Mercari limits and the chat ID can be changed only in the config,
   followed by a restart.
@@ -136,7 +136,7 @@ the key it has. If AWS cannot be reached at start, the script retries for 5 to 1
 - Keys are in no file, log, command line or environment: the start script hands them over through a
   pipe. An administrator, or a debugger running as you, could still read the app's memory.
 - `~/.dealfinder/mercari-rate.json.blocked` exists while a Mercari block stands. It stops every
-  program here that opens Mercari, whichever met the block. Clear it with `/pause off` in Telegram.
+  program here that opens Mercari, whichever met the block. Clear it with `/resume` in Telegram.
 - Logs hold no listing text: Japanese text and the messages of most errors are masked.
 
 ## Your data

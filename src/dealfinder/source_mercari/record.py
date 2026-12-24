@@ -7,14 +7,16 @@
 
 Exit code: 0 done; 3 stopped by --until or the daily cap, go on later; 5 stopped by pages that only
 our parser cannot read, fix it and go on the next night; 1 (5xx, timeout, a page that is not
-clearly ordinary) or 2 (refusal), do not go on without a person.
+clearly ordinary) or 2 (refusal), do not go on without a person. 6: the app is running (it is
+checked before every listing), stop it first.
 
 It can be stopped and started again: whatever is saved is not fetched again. An item page that is
-clearly an ordinary one but cannot be read is kept under unreadable/ and skipped, until 3 in one
-night or 2 in a row. So is a listing with a photo we cannot use. One that is not clearly ordinary
-ends the night at once; one with refusal wording is also a block. To open a skipped listing again
-after a parser fix, move its page to unreadable/fixed/. A block is shared through the limiter:
-nothing that uses the same limiter reaches Mercari until a PERSON, having read why, runs
+clearly an ordinary one but cannot be read is skipped (its outline goes to unreadable/), until 3 in
+one night or 2 in a row. So is a listing with a photo we cannot use. One that is not clearly
+ordinary ends the night at once; one with refusal wording is also a block. To open a skipped
+listing again after a parser fix, move its outline to unreadable/fixed/. A block is shared through
+the limiter: nothing that uses the same limiter reaches Mercari until a PERSON, having read why,
+runs
 
     python -m dealfinder.source_mercari.record clear-block
 
@@ -23,6 +25,7 @@ at a terminal and confirms. Agents and scripts must not. Next step after recordi
 
 import argparse
 import asyncio
+import fcntl
 import json
 import logging
 import secrets
@@ -37,7 +40,7 @@ from pydantic import SecretBytes
 from selectolax.lexbor import LexborHTMLParser
 
 from contracts.clock import SystemClock
-from contracts.config import load_config
+from contracts.config import Config, load_config
 from contracts.errors import (
     RequestBudgetExhausted,
     SourceBlocked,
@@ -60,6 +63,7 @@ from dealfinder.source_mercari import parse
 from dealfinder.source_mercari.browser import Browser, LoadedPage, LoadedPhoto, looks_refused
 from dealfinder.source_mercari.mask import hide_text
 from dealfinder.source_mercari.source import MercariSource
+from dealfinder.source_mercari.unread import Unread, outline
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +83,10 @@ class OutOfTime(Exception):
     """--until has passed. The listing at hand was finished; no new one was opened."""
 
 
+class AppIsLive(Exception):
+    """The app's searches come first: the recorder would take half of its slots."""
+
+
 class Recorder:
     def __init__(
         self,
@@ -86,7 +94,7 @@ class Recorder:
         root: Path,
         photos: int = MAX_PHOTOS,
         unread_html: Callable[[], str] = str,
-        out_of_time: Callable[[], bool] = lambda: False,
+        may_go_on: Callable[[], None] = lambda: None,
         refuse: Callable[[str], None] = lambda _: None,
         night: str = "",
     ) -> None:
@@ -94,7 +102,7 @@ class Recorder:
         self._root = root
         self._photos = photos
         self._unread_html = unread_html
-        self._out_of_time = out_of_time
+        self._may_go_on = may_go_on  # raises OutOfTime or AppIsLive
         self._refuse = refuse  # shares a block with every process
         self._night = night
 
@@ -112,8 +120,7 @@ class Recorder:
     async def listings(self, pack: Pack, ids: Sequence[str], kind: str) -> None:
         for listing_id in ids:
             if not self._known(listing_id):
-                if self._out_of_time():
-                    raise OutOfTime
+                self._may_go_on()
                 self._check_skipped()  # also when an earlier run of this night reached the limit
                 with self._keep_unreadable(listing_id):
                     await self._listing(pack, listing_id, kind)
@@ -123,6 +130,7 @@ class Recorder:
         path = self._root / pack.id / f"{name}.page.json"
         if path.exists():
             return SearchPage.model_validate_json(path.read_bytes())
+        self._may_go_on()
         with self._keep_unreadable(f"{pack.id}-{name}"):
             page = await self._source.search(query)
         listings = [x.model_copy(update={"title": hide_text(x.title)}) for x in page.listings]
@@ -135,10 +143,14 @@ class Recorder:
         """Any unexpected page ends the run, so that a person looks at it first."""
         try:
             yield
-        except (SourceBlocked, SourceChanged, SourceUnavailable):
-            if html := self._unread_html():
-                write(self._root / "unreadable" / f"{name}.html", html.encode())
+        except (SourceBlocked, SourceChanged, SourceUnavailable) as e:
+            if self._unread_html():
+                self._write_outline(name, str(e))
             raise
+
+    def _write_outline(self, name: str, reason: str) -> None:
+        text = outline(self._unread_html(), path=name, status=None, reason=reason)
+        write(self._root / "unreadable" / f"{name}.txt", text.encode())
 
     async def _listing(self, pack: Pack, listing_id: str, kind: str) -> None:
         folder = self._root / pack.id
@@ -188,9 +200,8 @@ class Recorder:
         self._leave_out(listing_id, reason)
 
     def _leave_out(self, listing_id: str, reason: str) -> None:
-        """The saved item page also keeps the listing from being opened again."""
-        html = self._unread_html()
-        write(self._root / "unreadable" / f"{listing_id}.html", html.encode())
+        """The saved outline also keeps the listing from being opened again."""
+        self._write_outline(listing_id, reason)
         self._count_skipped(reason)
         log.warning("skipped %s, we cannot read it: %s", listing_id, reason)
 
@@ -228,7 +239,7 @@ class Recorder:
 
     def _known(self, listing_id: str) -> bool:
         """In any pack: a listing may be a fixture only once."""
-        endings = ("json", "gone", "html")  # html: skipped, under unreadable/
+        endings = ("json", "gone", "txt")  # txt: skipped, under unreadable/
         return any(any(self._root.glob(f"*/{listing_id}.{x}")) for x in endings)
 
 
@@ -325,8 +336,18 @@ class _MeasuredBrowser(Browser):
             f.write(json.dumps({**entry, "mercari_answers": answers}) + "\n")
 
 
-def _limiter(config_path: Path, clock: Clock) -> MercariRateLimiter:
-    config = load_config(config_path, allow_placeholders=True)
+def _refuse_while_app_runs(lock_path: Path) -> None:
+    """Looks at the lock the app holds while it runs (ops/cli.py) and does not keep it, so that the
+    app can start at any time; the recorder then stops before the next listing."""
+    if lock_path.exists():
+        with lock_path.open("rb") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise AppIsLive from None
+
+
+def _limiter(config: Config, clock: Clock) -> MercariRateLimiter:
     return MercariRateLimiter(
         config.storage.limiter_state_path,
         clock,
@@ -353,16 +374,25 @@ def _clear_block(limiter: MercariRateLimiter) -> int:
 async def _record(args: argparse.Namespace, pack: Pack) -> int:
     root: Path = args.out
     clock = SystemClock()
-    limiter = _limiter(args.config, clock)
+    config = load_config(args.config, allow_placeholders=True)
+    limiter = _limiter(config, clock)
+
+    def may_go_on() -> None:
+        _refuse_while_app_runs(config.storage.ledger_path.parent / "dealfinder.lock")
+        if args.until is not None and clock.now() >= args.until:
+            raise OutOfTime
+
     salt = _salt(root / "salt")  # one for all packs
     browser = _MeasuredBrowser(clock, root / "requests.jsonl")
-    source = MercariSource(browser, limiter, clock, salt)
+    source = MercariSource(
+        browser, limiter, clock, salt, Unread(root / "unreadable" / "last", clock)
+    )
     recorder = Recorder(
         source,
         root,
         args.photos,
         lambda: browser.last_html,
-        lambda: args.until is not None and clock.now() >= args.until,
+        may_go_on,
         limiter.block,
         str(clock.now().astimezone(JST).date()),
     )
@@ -379,6 +409,9 @@ async def _record(args: argparse.Namespace, pack: Pack) -> int:
     except SourceBlocked as e:
         log.error("STOPPED, Mercari refused: %s. Do not run again; tell the owner.", e)
         return 2
+    except AppIsLive:
+        log.error("the app is running, and the recorder must not take its requests. Stop it first.")
+        return 6
     except OutOfTime:
         log.info("out of time; %s", limiter.requests_today())
         return 3
@@ -418,7 +451,8 @@ def main() -> int:
     if args.until is not None and args.until.tzinfo is None:
         parser.error("--until needs a time zone, e.g. +09:00")
     if args.step == "clear-block":
-        return _clear_block(_limiter(args.config, SystemClock()))
+        config = load_config(args.config, allow_placeholders=True)
+        return _clear_block(_limiter(config, SystemClock()))
     log.info("30-day rule: %s", expire(args.out.resolve().parent.parent, SystemClock().now()))
     pack = load_packs(args.packs)[args.pack]
     if args.step == "titles":

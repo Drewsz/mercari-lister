@@ -15,6 +15,7 @@ from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 RETRY = timedelta(minutes=10)
 MAX_TRIES = 3
+STALE = timedelta(hours=36)  # so that a busy day cannot put the daily pages off for ever
 _log = logging.getLogger(__name__)
 
 
@@ -44,16 +45,21 @@ class Prices:
         self._saved = memory.saved
 
     def next(self, now: datetime, *, unknown: bool = False) -> PriceJob | None:
-        """`unknown`: only models without a usual price, because listings may wait for it."""
+        """`unknown`: only models without a usual price, because listings may wait for it, or with
+        an old one."""
         self._new_day(now)
         retry_at = self._saved.prices_retry_at or now
         jobs = [j for j in self._open_jobs() if self._tries(j) == 0 or now >= retry_at]
         if unknown:
-            jobs = [j for j in jobs if not self.known(j.model_id)]
+            jobs = [j for j in jobs if not self.known(j.model_id) or self._stale(j.model_id, now)]
         return min(jobs, key=self._tries, default=None)
 
     def known(self, price_model: str) -> bool:
         return self.usual(price_model, PriceKind.NORMAL) is not None
+
+    def _stale(self, price_model: str, now: datetime) -> bool:
+        found = self._store.get_usual(price_model, PriceKind.NORMAL)
+        return found is not None and now - found.computed_at > STALE
 
     def usual(self, price_model: str, kind: PriceKind) -> int | None:
         found = self._store.get_usual(price_model, kind)

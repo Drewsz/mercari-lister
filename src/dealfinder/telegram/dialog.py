@@ -35,9 +35,11 @@ from dealfinder.telegram.text import (
 
 log = logging.getLogger(__name__)
 
-Rows = list[list[tuple[str, str]]]  # rows of (label, button data)
+Rows = list[list[tuple[str, str]]]  # rows of (label, button data or https address)
 
-FRESH = timedelta(minutes=2)  # an older "/pause off" may be from before the block
+FRESH = timedelta(minutes=2)  # an older "/resume" may be from before the block
+GO_ON = "w:g:paused:off"
+BLOCK_TOLD = "telegram_block_told"  # when the first message about the present block went out
 ANSWER_WITHIN = timedelta(minutes=10)  # for a value the bot asked for
 MAX_REMEMBERED = 50
 MAX_WATCH_BUTTONS = 60
@@ -53,12 +55,12 @@ Open it with /list and tap, or reply to its card or alert:
 <b>Commands</b>
 /list - your watches
 /add - add a watch, with words or from the menu
-/watch w1 - one watch, with all its buttons
-/pause w1, /resume w1, /delete w1
 /pause - stop everything
-/pause off - go on, also after a block
-/max w1 9000 - always alert at or under this total
-/max w1 3000 junk - the same for junk units
+/resume - go on, also after a block
+<code>/watch w1</code> - one watch, with all its buttons
+<code>/pause w1</code>, <code>/resume w1</code>, <code>/delete w1</code>
+<code>/max w1 9000</code> - always alert at or under this total
+<code>/max w1 3000 junk</code> - the same for junk units
 /junk on or off, /modded on or off - for all watches
 /settings - quiet hours, how often to check
 /status - is it all working
@@ -354,6 +356,8 @@ class Dialog:
                 return [self._sentence(rest, None) if rest else self._add_menu()]
             case "/pause":
                 return [self._pause(args, sent_at)]
+            case "/resume" if not args:
+                return [self._go_on(self._clock.now() - sent_at <= FRESH)]
             case "/watch" | "/resume" | "/delete":
                 if len(args) != 1:
                     return [Reply(f"Use: {command} w1"), *self._list()]
@@ -391,20 +395,26 @@ class Dialog:
     def _pause(self, args: list[str], sent_at: datetime) -> Reply:
         if args and args[0] not in ("on", "off"):
             return self._pause_watch(self._watch(args[0]))
+        if args == ["off"]:
+            return self._go_on(self._clock.now() - sent_at <= FRESH)
         settings = self._store.global_settings()
-        if args != ["off"]:
-            self._store.save_global_settings(settings.model_copy(update={"paused": True}))
-            return Reply(
-                "<b>Everything is paused.</b> No checks and no alerts until /pause off.",
-                [[("Go on", "w:g:paused:off")]],
-            )
+        self._store.save_global_settings(settings.model_copy(update={"paused": True}))
+        return Reply(
+            "<b>Everything is paused.</b> No checks and no alerts until /resume",
+            [[("Go on", GO_ON)]],
+        )
+
+    def _go_on(self, after_block: bool) -> Reply:
+        """`after_block`: he asked for it when he could know of the present block."""
+        settings = self._store.global_settings()
         reason = settings.blocked_reason
-        if reason is not None and self._clock.now() - sent_at > FRESH:
+        if reason is not None and not after_block:
             return Reply(
                 f"<b>Still stopped.</b> Mercari blocked the app: {untrusted(reason, 300)}\n"
-                "Your /pause off is old and may be from before the block. "
-                "Send it again to clear the block."
+                "What you sent or pressed may be from before the block. "
+                "To clear the block, send /resume"
             )
+        self._store.set_state(BLOCK_TOLD, "")
         self._store.save_global_settings(
             settings.model_copy(update={"paused": False, "blocked_reason": None})
         )
@@ -416,9 +426,27 @@ class Dialog:
 
     # --- Buttons ------------------------------------------------------------------------------
 
-    def on_press(self, data: str, status: StatusProvider) -> list[Reply]:
-        """For data that starts with "w:". The first reply takes the place of the message."""
+    def told_of_block(self, sent_at: datetime) -> None:
+        """A message went out while the app was blocked. "Go on" under it or a later one may clear
+        this block; under an older one it may not."""
+        blocked = self._store.global_settings().blocked_reason is not None
+        if blocked and not self._store.get_state(BLOCK_TOLD):
+            self._store.set_state(BLOCK_TOLD, sent_at.isoformat())
+
+    def _knew_of_block(self, sent_at: datetime | None) -> bool:
+        told = self._store.get_state(BLOCK_TOLD)
+        return bool(told and sent_at and sent_at >= datetime.fromisoformat(told))
+
+    def on_press(
+        self, data: str, status: StatusProvider, sent_at: datetime | None = None
+    ) -> list[Reply]:
+        """For data that starts with "w:". The first reply takes the place of the message, which
+        was sent at `sent_at` by Telegram's clock; None = not known."""
         self._asked = None
+        if data == GO_ON:
+            reply = self._go_on(self._knew_of_block(sent_at))
+            reply.edit = True
+            return [reply]
         _, verb, *rest = [*data.split(":"), "", "", ""]
         a, b, c, d = (*rest, "")[:4]
         try:
@@ -625,13 +653,7 @@ class Dialog:
         if p.watch is None:
             lines = [p.note, f"<b>{own(p.spec.name)}</b>"]
             lines += cards.settings_lines(p.spec, self._targets, switches, self._percent, full=True)
-            twins = [
-                w
-                for w in self._shown()
-                if (p.spec.pack_id and w.spec.pack_id == p.spec.pack_id)
-                or {edit.plain(x) for x in w.spec.phrases} & {edit.plain(x) for x in p.spec.phrases}
-            ]
-            lines += [f"You already have {title(w)} for this." for w in twins[:3]]
+            lines += [f"You already have {title(w)} for this." for w in self._twins(p)]
         elif p.kind == "resume":
             lines = [title(p.watch), "Start checking again?"]
         else:
@@ -647,12 +669,31 @@ class Dialog:
             lines += cards.cost_lines(watch_id, after, self._targets, switches, self._pace)
         return "\n".join(lines)
 
+    def _twins(self, p: Proposal) -> list[Watch]:
+        """Watches he has for what a new one would look for."""
+        if p.kind != "add":
+            return []
+        words = {edit.plain(x) for x in p.spec.phrases}
+        return [
+            w
+            for w in self._shown()
+            if (p.spec.pack_id and w.spec.pack_id == p.spec.pack_id)
+            or words & {edit.plain(x) for x in w.spec.phrases}
+        ][:3]
+
+    def _change_rows(self, token: str) -> Rows:
+        p = self._proposals.get(token)
+        twins = self._twins(p) if p and p.sentence else []
+        return [[(f"Change {self._label(w)}", f"w:ii:{w.watch_id}:{token}")] for w in twins]
+
     def _confirm_rows(self, token: str) -> Rows:
         p = self._proposals.get(token)
-        rows: Rows = [[("Confirm", f"w:y:{token}"), ("Cancel", f"w:n:{token}")]]
+        rows = self._change_rows(token)
+        yes = "Add a new watch" if rows else "Confirm"
+        rows.append([(yes, f"w:y:{token}"), ("Cancel", f"w:n:{token}")])
         if p and p.kind in ("add", "edit") and self._parser is not None:
             rows.append([("Change something", f"w:c:{token}")])
-            if p.kind == "add" and p.sentence and self._shown():
+            if p.kind == "add" and p.sentence and self._shown() and not self._change_rows(token):
                 rows.append([("I meant a watch I have", f"w:i:{token}")])
             if p.kind == "edit" and p.sentence:
                 rows.append([("Make it a new watch", f"w:nw:{token}")])
@@ -663,7 +704,7 @@ class Dialog:
         others = sorted(
             self._targets.demands(), key=lambda d: (order.index(d.priority), d.searches)
         )
-        rows: Rows = []
+        rows = self._change_rows(token)
         mine = self._proposals[token].watch
         others = [d for d in others if mine is None or d.watch_id != mine.watch_id]
         for demand in reversed(others[-8:]):
@@ -901,8 +942,8 @@ class Dialog:
             status.status(), settings, self._store.unknown_delivery_alerts(), self._targets
         )
         rows: Rows = [[("My watches", "w:l"), ("Settings", "w:g"), ("Refresh", "w:st")]]
-        if settings.paused and settings.blocked_reason is None:
-            rows.insert(0, [("Go on", "w:g:paused:off")])
+        if settings.paused or settings.blocked_reason is not None:
+            rows.insert(0, [("Go on", GO_ON)])
         return Reply(text, rows)
 
     # --- Settings for all watches ---------------------------------------------------------------
@@ -941,7 +982,7 @@ class Dialog:
                 (f"Modded: {on_off(s.modded_on)}", f"w:g:modded:{on_off(not s.modded_on)}"),
             ],
             [
-                ("Go on", "w:g:paused:off") if s.paused else ("Pause all", "w:g:paused:on"),
+                ("Go on", GO_ON) if s.paused else ("Pause all", "w:g:paused:on"),
                 ("My watches", "w:l"),
             ],
         ]
@@ -959,9 +1000,6 @@ class Dialog:
         s = self._store.global_settings()
         update: dict[str, object]
         if name in ("junk", "modded", "paused") and value in ("on", "off"):
-            if name == "paused" and value == "off" and s.blocked_reason is not None:
-                # A press may be old, and has no time. Only a fresh command clears a block.
-                return Reply("Mercari blocked the app. Send /pause off to clear the block.")
             key = name if name == "paused" else f"{name}_on"
             back, update = on_off(getattr(s, key)), {key: value == "on"}
         elif name == "quiet":

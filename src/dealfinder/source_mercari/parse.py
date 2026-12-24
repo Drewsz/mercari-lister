@@ -175,7 +175,7 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         price_jpy=price,
         sold="売り切れ" in button if auction else _sold(str(offer.get("availability")), button),
         auction=auction,
-        shipping=_text(tree, "配送料の負担", "item page"),
+        shipping=_text(tree, "配送料の負担", "item page", called="shipping"),
         condition=condition.text(deep=False).strip(),
         description=_text(info, "description", "item page", may_be_empty=True),
         photo_urls=_photos(data, listing_id),
@@ -243,12 +243,17 @@ def _age(info: LexborNode) -> timedelta | None:
 
 
 def _text(
-    node: LexborNode | LexborHTMLParser, testid: str, page: str, *, may_be_empty: bool = False
+    node: LexborNode | LexborHTMLParser,
+    testid: str,
+    page: str,
+    *,
+    may_be_empty: bool = False,
+    called: str = "",  # in the error, when the test id is Japanese: the log masks that
 ) -> str:
     found = node.css_first(f'[data-testid="{testid}"]')
     text = found.text().strip() if found else ""
     if found is None or not (text or may_be_empty):
-        raise SourceChanged(f"{page}: no {testid}")
+        raise SourceChanged(f"{page}: no {called or testid}")
     return text
 
 

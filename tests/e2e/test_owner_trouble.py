@@ -70,7 +70,7 @@ async def test_claude_and_telegram_busy_for_a_moment(day: Day) -> None:
     day.claude.overloaded = day.chat.flood = 1
     await day.wait(minutes=20)
     assert day.claude.overloaded == day.chat.flood == 0
-    assert day.chat.alerts_for(deal)[0].text.startswith("<b>GOOD</b>")
+    assert day.chat.alerts_for(deal)[0].marks == "<b>GOOD</b>"
     assert len(day.chat.alerts) == 1
 
 
@@ -92,11 +92,11 @@ async def test_block_stops_everything_until_the_owner_clears_it(day: Day) -> Non
     await day.stop()
     await day.start()
     await day.wait(hours=1, minutes=30)
-    assert "BLOCKED" in (await day.says("/status")).text
+    assert "Mercari blocked the app" in (await day.says("/status")).text
     assert len(day.market.calls) == requests, "not one more request, also not after a restart"
     assert len(day.chat.saying("Mercari blocked the app: HTTP 403")) == 1
 
-    assert "Block cleared" in (await day.says("/pause off")).text
+    assert "Block cleared" in (await day.says("/resume")).text
     await day.wait(minutes=30)
     assert len(day.chat.alerts_for(deal)) == 1
 
@@ -114,7 +114,7 @@ async def test_ai_cap_leaves_text_filters_until_the_next_day(day: Day) -> None:
     await day.wait(minutes=40)
     for listing_id in capped:
         (alert,) = day.chat.alerts_for(listing_id)
-        assert alert.text.startswith("<b>CHECK YOURSELF</b>")
+        assert alert.marks == "<b>CHECK YOURSELF</b>"
         assert "Photos not checked: text filters only" in alert.text
         assert day.claude.reads(listing_id) == 0
     assert "off, text filters only" in (await day.says("/status")).text
@@ -122,7 +122,7 @@ async def test_ai_cap_leaves_text_filters_until_the_next_day(day: Day) -> None:
     await day.wait(minutes=20)  # past 00:00 JST
     tomorrow = day.offer(f"{SP} 本体 パールブルー", 5_000)
     await day.wait(minutes=40)
-    assert day.chat.alerts_for(tomorrow)[0].text.startswith("<b>GOOD</b>")
+    assert day.chat.alerts_for(tomorrow)[0].marks == "<b>GOOD</b>"
     assert len(day.chat.saying("The daily AI cap is reached")) == 1
 
 
@@ -175,8 +175,8 @@ async def test_mac_sleep(day: Day) -> None:
     assert len(day.chat.saying("The Mac slept from 21:")) == 1
     assert not [c for c in day.market.calls if asleep_from < c.at < woke]
     assert day.market.asked("search", SP, since=woke) == 5
-    assert day.chat.alerts_for(old)[0].text.startswith("<b>GOOD | LATE</b>\nLate: 5 h old")
-    assert day.chat.alerts_for(fresh)[0].text.startswith("<b>GOOD</b>")
+    assert day.chat.alerts_for(old)[0].marks == "<b>GOOD | LATE, may be gone</b>"
+    assert day.chat.alerts_for(fresh)[0].marks == "<b>GOOD</b>"
     assert day.market.asked("item", too_far) == 0
 
     caught_up = day.now
