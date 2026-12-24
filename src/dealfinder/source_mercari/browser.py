@@ -207,14 +207,16 @@ class Browser:
             loaded = await self._run(visit, item=urlsplit(url).path.startswith("/item/"))
         except SourceError:
             if self._doubts:  # whatever went wrong, nothing has explained the refusal
-                await self._stop(self._doubts[0])
+                await self._stop(f"{self._doubts[0]}, on a page that could not be read")
             raise
         if not self._doubts:
             self._deleted = 0
             return loaded
         self._deleted += 1
-        if not says_deleted(loaded.html) or self._deleted > MAX_DELETED_IN_A_ROW:
-            await self._stop(self._doubts[0])
+        if not says_deleted(loaded.html):
+            await self._stop(f"{self._doubts[0]}, and the page does not say it was deleted")
+        if self._deleted > MAX_DELETED_IN_A_ROW:
+            await self._stop(f"{self._doubts[0]}, for two deleted listings in a row")
         return loaded
 
     async def _stop(self, reason: str) -> None:

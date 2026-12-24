@@ -247,7 +247,15 @@ out of reach, or gone from the search page for a day.
 Comments: the item page's questions and answers go to Claude with the description. The seller's
 answers count as the seller's word, the newest first of all; others only ask. No names are kept.
 A new answer of the seller voids the stored verdict, as an edit does. The free word filters do not
-look at comments. Nobody opens a listing again for a comment alone, once it is judged.
+look at comments.
+
+After an alert its page is opened again 1, 4, 12 and 24 hours later, while it is on sale. If the
+seller has changed the listing or written a comment, Claude reads it anew. One FOLLOW_UP notice, with
+sound, if it no longer alerts or if `works` differs from what the owner was told; else silence. Apart
+from these nobody opens a listing again for a comment alone.
+
+A refused listing: whatever page of a listing brought a block is never asked for again, also after the
+owner has lifted the block. That costs one listing at most, and spares a second stop for the same one.
 
 Price first: the search page already shows the price, and opening a listing costs a page
 and a photo, or more if it may alert. A listing is out of reach when its price is above the highest price at which it could

@@ -22,6 +22,7 @@ from dealfinder.pipeline.state import Memory
 
 ASK_SECONDS = 120.0  # real time; a hung browser must not hang the whole app
 OUTAGE_AFTER = 3  # failures in a row
+MAX_REFUSED = 200
 _log = logging.getLogger(__name__)
 
 
@@ -48,6 +49,7 @@ class Traffic:
         self.source = source
         self._limiter = limiter
         self._store = store
+        self._memory = memory
         self._budget = budget
         self._clock = clock
         self._exhausted_on: date | None = None
@@ -83,6 +85,11 @@ class Traffic:
             async with asyncio.timeout(ASK_SECONDS):
                 answer = await call(argument)
         except SourceBlocked as e:
+            if isinstance(argument, str) and "://" not in argument:
+                refused = self._memory.saved.refused
+                refused.append(argument)
+                del refused[:-MAX_REFUSED]
+                self._memory.save()
             self._block(f"{str(e)[:120] or 'refused'}, asking for {_what(argument)}")
             raise Halted from e
         except RequestBudgetExhausted as e:
@@ -126,7 +133,7 @@ class Traffic:
         self._store.save_global_settings(settings.model_copy(update={"blocked_reason": reason}))
         self._blocked = True  # only once it is saved, so that a failed save cannot lift the block
         self.problem = "Mercari blocked the app"
-        _log.error("Mercari blocked the app; all requests stopped")
+        _log.error("Mercari blocked the app; all requests stopped: %s", reason)
 
 
 def _what(argument: object) -> str:

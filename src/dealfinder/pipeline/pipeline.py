@@ -146,6 +146,8 @@ class DealPipeline:
             await listings.read_fallen(fallen)
         elif item := listings.next_recheck(now):
             await listings.recheck(item)
+        elif followed := listings.next_followed(now):
+            await listings.follow(followed)
         elif self._budget.hour_has_room(urgent=True) and (fresh := listings.next(now, urgent=True)):
             await listings.open(fresh)
         elif not self._budget.hour_has_room():
@@ -208,6 +210,7 @@ class DealPipeline:
         saved.searches_told = [k for k in saved.searches_told if k in kept]
         saved.recheck = [x for x in saved.recheck if x[1] in self._targets]
         saved.fallen = [x for x in saved.fallen if x[1] in self._targets]
+        saved.followed = {k: f for k, f in saved.followed.items() if f.watch_id in self._targets}
         self._memory.save()
         for alert in self._sender.stopped():
             self._listings.hand_over(alert)  # first, so that a crash in between loses nothing

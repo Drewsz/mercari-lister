@@ -10,7 +10,7 @@ from enum import StrEnum
 from pydantic import BaseModel, Field, ValidationError
 
 from contracts.interfaces import SettingsStore
-from contracts.models import AlertTrigger, NearMiss, Notice, Stop, UtcDatetime
+from contracts.models import AlertTrigger, NearMiss, Notice, Stop, UtcDatetime, Works
 
 KEY = "pipeline"
 GLANCES_KEY = "pipeline.glances"
@@ -39,6 +39,22 @@ class Candidate(BaseModel):
     possible_relist: bool = False
     attempts: int = 0
     not_before: UtcDatetime | None = None
+
+    @property
+    def key(self) -> str:
+        return f"{self.listing_id}:{self.watch_id}"
+
+
+class Followed(BaseModel):
+    """A listing that alerted. Its page is opened a few times more: sellers answer questions."""
+
+    listing_id: str
+    watch_id: str
+    model_name: str
+    total_jpy: int
+    works: Works | None  # as the owner was told
+    alerted_at: UtcDatetime
+    next_at: UtcDatetime
 
     @property
     def key(self) -> str:
@@ -90,6 +106,9 @@ class Saved(BaseModel):
     recheck: list[tuple[str, str]] = Field(default_factory=list)
     # (listing, watch) opened before and now cheaper on a search page, to be read again at once.
     fallen: list[tuple[str, str]] = Field(default_factory=list)
+    followed: dict[str, Followed] = Field(default_factory=dict)  # by Followed.key
+    # Listings whose page Mercari refused. Asking for one again would be refused again.
+    refused: list[str] = Field(default_factory=list)
     today: Day | None = None
     yesterday: Day | None = None
     morning_told: date | None = None

@@ -631,6 +631,7 @@ class NoticeKind(StrEnum):
     TEXT_ONLY = "text_only"  # AI off: cap reached or no key
     WOKE_UP = "woke_up"  # catching up after sleep
     DAILY = "daily"  # one a morning: what the last day brought
+    FOLLOW_UP = "follow_up"  # an alerted listing reads differently now, by a comment for example
     ERROR = "error"
 
 

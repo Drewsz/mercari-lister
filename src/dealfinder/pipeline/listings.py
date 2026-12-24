@@ -27,10 +27,12 @@ from contracts.models import (
     ListingSummary,
     MustHaves,
     NearMiss,
+    NoticeKind,
     Outcome,
     RereadEntry,
     StoredListing,
     WatchSpec,
+    Works,
 )
 from contracts.rules import owner_max_jpy, total_price_jpy
 from dealfinder.pipeline.days import Days, Fate
@@ -39,7 +41,7 @@ from dealfinder.pipeline.reach import MARGIN_PERCENT, alert_price, deal_price, p
 from dealfinder.pipeline.reading import NoAnswer, Photos, Reader, Reading
 from dealfinder.pipeline.schedule import Changed, Schedule
 from dealfinder.pipeline.sending import Sender
-from dealfinder.pipeline.state import Candidate, Glances, Memory, Review
+from dealfinder.pipeline.state import Candidate, Followed, Glances, Memory, Review
 from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 RETRY_LISTING = timedelta(minutes=5)
@@ -53,6 +55,15 @@ MAX_QUEUE = 1000
 REVIEW_AT_ONCE = 50
 KEEP_PAGE = timedelta(minutes=10)  # so that watches that overlap share one opened page
 MAX_PAGES = 10
+# When the page of a listing that alerted is opened again, counted from the alert.
+FOLLOW_AFTER = tuple(timedelta(hours=h) for h in (1, 4, 12, 24))
+FOLLOW_UNTIL = timedelta(days=2)  # after a long stop: too late, and its text may be purged
+_WORKS: dict[Works | None, str] = {
+    Works.YES: "works",
+    Works.NO: "does not work",
+    Works.UNTESTED: "untested",
+    Works.UNCLEAR: "unclear if it works",
+}
 # What the day's report says of a listing that did not alert.
 _FATES: dict[Outcome, Fate] = {
     Outcome.REJECTED: "not_wanted",
@@ -588,6 +599,10 @@ class Listings:
         return page if timedelta(0) <= age < KEEP_PAGE else None
 
     async def _fetch(self, listing_id: str) -> Page | None:
+        """None if it is gone, or was refused before: only the owner lifts a block, and the same
+        page would bring the next one."""
+        if listing_id in self._saved.refused:
+            return None
         listing = await self._traffic.ask(self._traffic.source.fetch_detail, listing_id)
         self._pages.pop(listing_id, None)
         if listing is None:
@@ -652,6 +667,16 @@ class Listings:
             )
             if alert.created_at == now and alert.watch_id == watch_id:  # not an earlier one
                 self._days.alerted(watch_id, listing.url)
+                followed = Followed(
+                    listing_id=listing.listing_id,
+                    watch_id=watch_id,
+                    model_name=model.name,
+                    total_jpy=decision.total_jpy,
+                    works=reading.works,
+                    alerted_at=now,
+                    next_at=now + FOLLOW_AFTER[0],
+                )
+                self._saved.followed[followed.key] = followed
             if photo_url in photos:  # one that could not be had is not asked for again
                 self._sender.keep_photo(alert.alert_id, photos[photo_url])
         line = self._alert_price(decision, watch_id)
@@ -692,6 +717,72 @@ class Listings:
         if decision.owner_max_jpy is not None:
             prices.append(decision.owner_max_jpy)
         return max(prices, default=None)
+
+    # --- after an alert ---------------------------------------------------------------------
+
+    def next_followed(self, now: datetime) -> Followed | None:
+        followed = self._saved.followed
+        for key in [k for k, f in followed.items() if now - f.alerted_at > FOLLOW_UNTIL]:
+            del followed[key]  # saved with the next change; until then it is only dropped again
+        due = (f for f in followed.values() if f.next_at <= now)
+        return next((f for f in due if self._targets.is_active(f.watch_id)), None)
+
+    async def follow(self, followed: Followed) -> None:
+        """Tell the owner if the listing no longer reads as the alert said."""
+        now, key = self._clock.now(), followed.key
+        later = (followed.alerted_at + after for after in FOLLOW_AFTER)
+        following = next((at for at in later if at > now), None)
+        try:
+            goes_on = await self._read_followed(followed)
+        except (Halted, Changed):
+            raise
+        except Exception as e:
+            waits = RETRY_LISTING if isinstance(e, NoAnswer) else RETRY_REREAD
+            followed.next_at = now + waits
+            self._memory.save()
+            if not isinstance(e, SourceError | NoAnswer):
+                raise
+            _log.info("a look back at %s failed: %s", followed.listing_id, reason(e))
+            return
+        if goes_on and following:
+            followed.next_at = following
+        else:
+            self._saved.followed.pop(key, None)
+        self._memory.save()
+
+    async def _read_followed(self, followed: Followed) -> bool:
+        """False if there is nothing more to follow. Claude is asked only if the seller has
+        changed the listing or written a comment."""
+        listing_id, watch_id = followed.listing_id, followed.watch_id
+        stamp = self._schedule.stamp(watch_id)
+        record = self._store.get_record(listing_id, watch_id)
+        if record is None:
+            return False
+        page = await self._fetch(listing_id)
+        self._schedule.check(watch_id, stamp)
+        if page is None or page.listing.status is not ListingStatus.ON_SALE:
+            return False
+        listing = page.listing
+        found = self._filter.check_detail(listing, watch_id)
+        total = total_price_jpy(listing, self._config.deal)
+        _, results = self._save(listing, found, record.first_photo_hash, total)
+        # Compared, not only looked for: a crash before the notice must not lose it.
+        if found.passed and results and results[-1].verdict.works == followed.works:
+            return True
+        works, good = None, False
+        if found.passed:
+            reading = await self._read(listing, found, results, page.photos)
+            self._schedule.check(watch_id, stamp)
+            if not reading.judged:
+                return True
+            works, good = reading.works, reading.decision.outcome is Outcome.ALERT
+        if good and works == followed.works:
+            return True
+        self._sender.notice(
+            NoticeKind.FOLLOW_UP, _changed_text(followed, works, listing.url, good=good)
+        )
+        followed.works = works
+        return good
 
     # --- the re-read list -------------------------------------------------------------------
 
@@ -872,6 +963,21 @@ class Listings:
             event_at=now,
             listed_since=entry.added_at,
         )
+
+
+def _changed_text(followed: Followed, works: Works | None, url: str, *, good: bool) -> str:
+    """No word of the seller's in it."""
+    lines = [
+        f"Changed since the alert: {followed.model_name}, ¥{followed.total_jpy:,}.",
+        "The seller has edited the listing or written a comment."
+        if followed.works
+        else "Claude could not read it then and has read it now.",
+    ]
+    was, now = _WORKS.get(followed.works), _WORKS.get(works)
+    if now and now != was:
+        lines.append(f"Now: {now}." + (f" The alert said: {was}." if was else ""))
+    lines.append("Still a deal at this price." if good else "By your rules it is no longer a deal.")
+    return "\n".join([*lines, url])
 
 
 def _above(price_jpy: int, highest: int | None) -> bool:

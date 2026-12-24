@@ -21,6 +21,7 @@ from contracts.interfaces import Notifier
 from contracts.models import (
     Alert,
     AlertState,
+    Comment,
     Heading,
     ItemKind,
     JudgeResult,
@@ -169,7 +170,8 @@ async def test_unreadable_pages_cost_no_listing_and_need_no_owner(w: World) -> N
 
 @pytest.mark.parametrize("where", ["detail", "photo"])
 async def test_block_in_the_middle_of_a_listing(w: World, tmp_path: Path, where: str) -> None:
-    """The very next request is not made, and the listing is taken up again after the block."""
+    """The very next request is not made. Afterwards the listing is taken up again, unless its own
+    page was refused: that page would only bring the next block."""
     real = w.source._request
 
     async def blocked(kind: str, argument: str) -> None:
@@ -188,7 +190,64 @@ async def test_block_in_the_middle_of_a_listing(w: World, tmp_path: Path, where:
     await run_for(w, start(w), 60)
     calm = world(tmp_path)
     await run_for(calm, start(calm), 60)
-    assert sorted(sent_ids(w)) == sorted(sent_ids(calm))
+    refused = next(i for k, i in w.source.calls if k == where) if where == "detail" else None
+    assert [i for k, i in w.source.calls if k == "detail"].count(refused or "") == bool(refused)
+    assert sorted(sent_ids(w)) == sorted(i for i in sent_ids(calm) if i != refused)
+
+
+def follow_ups(w: World) -> list[str]:
+    return [n.text for n in w.telegram.notices if n.kind is NoticeKind.FOLLOW_UP]
+
+
+async def alerted(w: World, pipeline: DealPipeline) -> Alert:
+    """The first alert that Claude read as working."""
+    await run_for(w, pipeline, 30)
+    return next(a for a, _ in w.telegram.alerts if a.works is Works.YES)
+
+
+def answer(w: World, alert: Alert, works: Works) -> None:
+    """The seller writes a comment, and Claude reads the listing so from now on."""
+    w.source.change(alert.listing_id, comments=(Comment(by_seller=True, text="電源は入りません"),))
+    for stage in ReadStage:
+        w.judge.verdicts[alert.listing_id, stage] = GOOD_VERDICT.model_copy(
+            update={"model_id": alert.model_id, "works": works}
+        )
+
+
+async def test_a_comment_after_the_alert_is_told_once(w: World) -> None:
+    pipeline = start(w)
+    alert = await alerted(w, pipeline)
+    answer(w, alert, Works.NO)
+    await run_for(w, pipeline, 90)
+    (text,) = follow_ups(w)
+    assert "does not work" in text
+    assert "The alert said: works." in text
+    assert alert.url in text
+    assert "電源" not in text
+    await run_for(w, start(w), 30 * 60)
+    assert len(follow_ups(w)) == 1
+    assert len(sent_ids(w)) == len(set(sent_ids(w)))
+
+
+async def test_without_news_a_follow_up_costs_four_pages_and_no_read(w: World) -> None:
+    pipeline = start(w)
+    alert = await alerted(w, pipeline)
+    calls, reads = len(w.source.calls), len(w.judge.calls)
+    await run_for(w, pipeline, 40 * 60)
+    assert w.source.calls[calls:].count(("detail", alert.listing_id)) == 4
+    assert alert.listing_id not in [i for i, *_ in w.judge.calls[reads:]]
+    assert follow_ups(w) == []
+
+
+async def test_a_sold_listing_is_not_followed(w: World) -> None:
+    pipeline = start(w)
+    alert = await alerted(w, pipeline)
+    answer(w, alert, Works.NO)
+    w.source.change(alert.listing_id, status=ListingStatus.SOLD)
+    calls = len(w.source.calls)
+    await run_for(w, pipeline, 30 * 60)
+    assert w.source.calls[calls:].count(("detail", alert.listing_id)) == 1
+    assert follow_ups(w) == []
 
 
 async def test_without_an_active_watch_nothing_is_requested(w: World) -> None:

@@ -302,7 +302,8 @@ async def test_only_urgent_notices_make_a_sound_and_none_offers_pause(tmp_path: 
     loud = [
         k for k, body in zip(NoticeKind, sent, strict=False) if not body["disable_notification"]
     ]
-    assert set(loud) == {NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR}
+    act = {NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR, NoticeKind.FOLLOW_UP}
+    assert set(loud) == act
     assert all(body["disable_notification"] for body in sent[len(NoticeKind) :])
     shown = str(sent[0]["text"])
     assert "https://jp.mercari.com/item/m1 " in shown

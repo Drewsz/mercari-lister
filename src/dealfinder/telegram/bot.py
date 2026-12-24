@@ -35,7 +35,8 @@ FORWARDED = (
     "I ignore forwarded messages, because someone else wrote them. Please say it in your own words."
 )
 MAX_BUTTON_DATA = 64  # bytes
-LOUD = (NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR)  # he may have to act
+# The owner may have to act, or be about to buy.
+LOUD = (NoticeKind.BLOCKED, NoticeKind.NO_POLL, NoticeKind.ERROR, NoticeKind.FOLLOW_UP)
 OLD = timedelta(minutes=5)  # an answer to an older message says how old it is
 
 BUTTONS = {"g": FeedbackKind.GOOD, "b": FeedbackKind.BAD, "m": FeedbackKind.MUTE}
