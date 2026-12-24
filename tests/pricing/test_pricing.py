@@ -42,7 +42,7 @@ def decide(
     *,
     unconfirmed: bool = False,
     group: str = GROUP,
-    text_model: str = MODEL,
+    text_model: str | None = MODEL,
     **changes: Any,
 ) -> DealDecision:
     assert FIXTURE.expect is not None
@@ -126,3 +126,16 @@ def test_models_differ_when_their_prices_do(
     assert d.outcome is Outcome.ALERT
     assert any(line.startswith("text says") for line in d.risks) is differ
     assert d.classification.unclear  # the import too, as its pack says check_yourself
+
+
+def test_a_product_of_unknown_model_is_priced_as_the_cheapest(w: World) -> None:
+    w.pricing.set_usual("dol-001", 10_000)
+    w.pricing.set_usual("dol-101", 8_000)
+    unnamed: dict[str, Any] = {"group": "gamecube", "text_model": None, "model_id": None}
+    d = decide(w, 5_600, **unnamed)
+    assert d.outcome is Outcome.ALERT
+    assert d.classification.model_id == "dol-101"
+    assert d.classification.unclear
+    assert d.risks[0].startswith("model not stated")
+    assert decide(w, 5_601, **unnamed).outcome is Outcome.TOO_EXPENSIVE
+    assert decide(w, 1, **unnamed, item_kind="accessory").outcome is Outcome.REJECTED

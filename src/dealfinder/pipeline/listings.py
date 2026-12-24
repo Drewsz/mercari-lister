@@ -33,7 +33,7 @@ from contracts.models import (
 )
 from contracts.rules import owner_max_jpy, total_price_jpy
 from dealfinder.pipeline.prices import Prices
-from dealfinder.pipeline.reach import highest_price, price_models
+from dealfinder.pipeline.reach import cheap_enough, highest_price, price_models
 from dealfinder.pipeline.reading import Photos, Reader, Reading
 from dealfinder.pipeline.schedule import Changed, Schedule
 from dealfinder.pipeline.sending import Sender
@@ -173,6 +173,16 @@ class Listings:
             max_percent=self._config.deal.max_percent_of_usual,
         )
 
+    def _looks_cheap(self, c: Candidate) -> bool:
+        return cheap_enough(
+            self._targets[c.watch_id],
+            c.model_id,
+            c.price_jpy,
+            junk=c.junk,
+            usual=self._prices.usual,
+            max_percent=self._config.deal.max_percent_of_usual,
+        )
+
     def _leave_dear(self) -> None:
         """Take out of the queue what is out of reach by the prices and rules of now."""
         highest: dict[tuple[str, str | None, bool], int | None] = {}
@@ -258,7 +268,15 @@ class Listings:
         return found
 
     def next_backlog(self, now: datetime) -> Candidate | None:
-        for c in self._ready(now, backlog=True):
+        """Those that look like a deal first, by turns among the watches; then the newest."""
+        opened = self._saved.opened_backlog
+
+        def order(c: Candidate) -> tuple[int, int]:
+            if c.watch_id not in self._targets or not self._looks_cheap(c):
+                return 1, 0
+            return 0, opened[c.watch_id]
+
+        for c in sorted(self._ready(now, backlog=True), key=order):
             begun = c.trigger or self._recent(c.listing_id)
             if begun or self._shares.may_open_backlog(c.watch_id):
                 return c

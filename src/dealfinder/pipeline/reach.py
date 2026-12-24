@@ -19,6 +19,30 @@ def price_models(target: Target, model_id: str | None) -> set[str]:
     return {price for i, price in models.items() if wanted(target.rules, i, price)}
 
 
+def cheap_enough(
+    target: Target,
+    model_id: str | None,
+    price_jpy: int | None,
+    *,
+    junk: bool,
+    usual: Callable[[str, PriceKind], int | None],
+    max_percent: int,
+) -> bool:
+    """By its title and price alone it would alert. The title has to name the model: most of the
+    cheap ones that do not are games and accessories."""
+    if price_jpy is None or target.model(model_id or "") is None:
+        return False
+    percent = target.rules.percent_of_usual or max_percent
+    for model in price_models(target, model_id):
+        limit = owner_max_jpy(target.rules, model, junk=junk)
+        middle = usual(model, PriceKind.JUNK if junk else PriceKind.NORMAL)
+        if limit is not None and price_jpy <= limit:
+            return True
+        if middle is not None and price_jpy * 100 <= middle * percent:
+            return True
+    return False
+
+
 def highest_price(
     target: Target,
     model_id: str | None,

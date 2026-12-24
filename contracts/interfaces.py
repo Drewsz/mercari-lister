@@ -222,6 +222,11 @@ class PricingEngine(Protocol):
         contracts.rules.excluded_by gives a reason), MUTED (the model or its price model is in
         muted_models), then price.
 
+        If a verdict calls it the product but nobody names the model, it is taken for the wanted
+        base model with the lowest usual price (without any, for one that has a max price), is
+        unclear, and a risk line says so. UNKNOWN_MODEL is left for when there is no such model or
+        no verdict.
+
         Prices and max prices are those of Target.price_model(model_id): the model itself, or the
         base model for a variant with pricing "base". A variant with pricing "own" is never
         compared with the base price; until it has 8 sales it can alert only on its own max price.

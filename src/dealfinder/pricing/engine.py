@@ -18,7 +18,7 @@ from contracts.models import (
     UsualPrice,
     Works,
 )
-from contracts.packs import Target
+from contracts.packs import ProductModel, Target
 from contracts.rules import (
     excluded_by,
     is_below_usual,
@@ -26,7 +26,7 @@ from contracts.rules import (
     percent_below,
     total_price_jpy,
 )
-from contracts.watches import Targets
+from contracts.watches import Targets, wanted
 from dealfinder.pricing import reading
 
 
@@ -61,6 +61,11 @@ class Engine:
         unit = _classify(target, deal.filter_result, deal.verdict, unconfirmed=deal.unconfirmed)
         total = total_price_jpy(deal.listing, self._deal)
         model = target.model(unit.model_id or "")
+        guessed = None
+        if model is None and deal.verdict is not None and not unit.rejected:
+            model = guessed = self._cheapest(target, junk=unit.junk)
+            if model:
+                unit = unit.model_copy(update={"model_id": model.id, "unclear": True})
 
         def stopped(outcome: Outcome, why: str | None = None) -> DealDecision:
             return DealDecision(
@@ -104,8 +109,34 @@ class Engine:
             owner_max_jpy=owner_max,
             reasons=tuple(reasons),
             percent_below=percent_below(total, median) if median else None,  # a median of 0: None
-            risks=reading.risks(target, model, deal),
+            risks=(
+                *(
+                    (f"model not stated, compared with the cheapest: {model.name}",)
+                    if guessed
+                    else ()
+                ),
+                *reading.risks(target, model, deal),
+            ),
         )
+
+    def _cheapest(self, target: Target, *, junk: bool) -> ProductModel | None:
+        """The base model with the lowest usual price: whichever it is, it is worth that much.
+        Without any usual price, one that has a max price."""
+        rules, kind = target.rules, PriceKind.JUNK if junk else PriceKind.NORMAL
+        models = [
+            m
+            for m in target.models
+            if m.variant_of is None and wanted(rules, m.id) and m.id not in rules.muted_models
+        ]
+        priced = [
+            (usual.median_jpy, m)
+            for m in models
+            if (usual := self._store.get_usual(m.id, kind)) and usual.median_jpy is not None
+        ]
+        if priced:
+            return min(priced, key=lambda x: x[0])[1]
+        limited = (m for m in models if owner_max_jpy(rules, m.id, junk=junk) is not None)
+        return next(limited, None)
 
     def record_sold(self, samples: Sequence[SoldSample]) -> None:
         self._store.add_sold(samples)

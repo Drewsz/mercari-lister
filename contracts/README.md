@@ -223,8 +223,9 @@ If two watches find the same listing, one opened page may serve both.
 
 Backlog: what a watch's first successful search finds is mostly old. Those listings are opened after
 all new ones, use at most half of the watch's share and only openings the day has left over so far,
-with a quarter kept for the evening, so that they never keep a new deal closed. What is still
-closed after a day is dropped.
+with a quarter kept for the evening, so that they never keep a new deal closed. Those whose title
+names the model and whose price would already alert go first, by turns among the watches; then the
+newest. What is still closed after a day is dropped.
 
 Price first: the search page already shows the price, and opening a listing costs about five
 requests. A listing is out of reach when its price is above the highest price at which it could
