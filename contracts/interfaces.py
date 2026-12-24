@@ -230,7 +230,9 @@ class PricingEngine(Protocol):
         Prices and max prices are those of Target.price_model(model_id): the model itself, or the
         base model for a variant with pricing "base". A variant with pricing "own" is never
         compared with the base price; until it has 8 sales it can alert only on its own max price.
-        Junk is compared with the JUNK usual price, all else with NORMAL. The max price is
+        Junk is compared with the JUNK usual price, all else with NORMAL. Junk without a JUNK median
+        is compared with JUNK_PERCENT of the NORMAL one: `usual` and `percent_below` are then those
+        of NORMAL and a risk line says so. The max price is
         contracts.rules.owner_max_jpy. ALERT if total <= percent_of_usual (default 70%) OR total
         <= max. Otherwise NOT_ENOUGH_DATA if there is no median, else TOO_EXPENSIVE. `risks`
         includes ProductModel.flag and unconfirmed must-haves."""

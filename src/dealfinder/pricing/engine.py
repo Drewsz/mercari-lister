@@ -20,6 +20,7 @@ from contracts.models import (
 )
 from contracts.packs import ProductModel, Target
 from contracts.rules import (
+    JUNK_PERCENT,
     excluded_by,
     is_below_usual,
     owner_max_jpy,
@@ -91,9 +92,14 @@ class Engine:
         owner_max = owner_max_jpy(rules, price_model, junk=unit.junk)
         usual = self._store.get_usual(price_model, kind)
         median = usual.median_jpy if usual else None
+        by_working = unit.junk and median is None
+        if by_working and (normal := self._store.get_usual(price_model, PriceKind.NORMAL)):
+            usual, median = normal, normal.median_jpy
+        by_working = by_working and median is not None
+        worth = median * JUNK_PERCENT // 100 if by_working and median is not None else median
 
         reasons = []
-        if median is not None and is_below_usual(total, median, self._deal, rules.percent_of_usual):
+        if worth is not None and is_below_usual(total, worth, self._deal, rules.percent_of_usual):
             reasons.append(DealReason.BELOW_USUAL)
         if owner_max is not None and total <= owner_max:
             reasons.append(DealReason.BELOW_MAX)
@@ -115,6 +121,7 @@ class Engine:
                     if guessed
                     else ()
                 ),
+                *(("too few junk sales, compared with working ones",) if by_working else ()),
                 *reading.risks(target, model, deal),
             ),
         )
@@ -122,19 +129,20 @@ class Engine:
     def _cheapest(self, target: Target, *, junk: bool) -> ProductModel | None:
         """The base model with the lowest usual price: whichever it is, it is worth that much.
         Without any usual price, one that has a max price."""
-        rules, kind = target.rules, PriceKind.JUNK if junk else PriceKind.NORMAL
+        rules = target.rules
         models = [
             m
             for m in target.models
             if m.variant_of is None and wanted(rules, m.id) and m.id not in rules.muted_models
         ]
-        priced = [
-            (usual.median_jpy, m)
-            for m in models
-            if (usual := self._store.get_usual(m.id, kind)) and usual.median_jpy is not None
-        ]
-        if priced:
-            return min(priced, key=lambda x: x[0])[1]
+        for kind in (PriceKind.JUNK, PriceKind.NORMAL) if junk else (PriceKind.NORMAL,):
+            priced = [
+                (usual.median_jpy, m)
+                for m in models
+                if (usual := self._store.get_usual(m.id, kind)) and usual.median_jpy is not None
+            ]
+            if priced:
+                return min(priced, key=lambda x: x[0])[1]
         limited = (m for m in models if owner_max_jpy(rules, m.id, junk=junk) is not None)
         return next(limited, None)
 

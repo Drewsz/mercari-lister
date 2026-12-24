@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from contracts.config import AIConfig
 from contracts.errors import AIError, AIUnavailable, BudgetExceeded, SourceError
@@ -27,6 +27,8 @@ from dealfinder.pipeline.sending import Sender
 from dealfinder.pipeline.shares import Shares
 from dealfinder.pipeline.traffic import Traffic, reason
 
+TELL_FAILING = timedelta(minutes=10)  # shorter gaps are the network, and it comes back
+TELL_FAILURES = 3
 JUDGE_SECONDS = 240.0  # real time, the wrapper's own back-off included
 Photos = dict[str, Photo | None]  # by URL; None = could not be had
 _GIVE_UP_AFTER = 2  # photos in a row; the source takes a third unusable answer for a block
@@ -65,7 +67,8 @@ class Reader:
         }
         self._clock = clock
         self._capped: dict[ReadStage, date] = {}
-        self._unavailable = False
+        self._failing_since: datetime | None = None
+        self._failures = 0
 
     @property
     def text_only_reason(self) -> str | None:
@@ -73,7 +76,7 @@ class Reader:
             return "no Claude key"
         if jst_day(self._clock.now()) in self._capped.values():
             return "the daily AI cap is reached"
-        return "Claude is unavailable" if self._unavailable else None
+        return "Claude is unavailable" if self._failing_since else None
 
     async def read(
         self,
@@ -173,8 +176,11 @@ class Reader:
             self._schedule.check(found.watch_id, stamp)
             return None
         except (AIUnavailable, TimeoutError):
-            self._unavailable = True
-            self._sender.text_only("Claude is unavailable")
+            now = self._clock.now()
+            self._failing_since = self._failing_since or now
+            self._failures += 1
+            if self._failures >= TELL_FAILURES and now - self._failing_since >= TELL_FAILING:
+                self._sender.text_only("Claude is unavailable")
             self._schedule.check(found.watch_id, stamp)
             return None
         except KeyError:  # the watch was deleted
@@ -184,7 +190,7 @@ class Reader:
             _log.warning("%s read of %s failed: %s", stage, listing.listing_id, type(e).__name__)
             self._schedule.check(found.watch_id, stamp)
             return None
-        self._unavailable = False
+        self._failing_since, self._failures = None, 0
         if steered:
             verdict = result.verdict.model_copy(update={"instructions_in_listing": True})
             result = result.model_copy(update={"verdict": verdict})

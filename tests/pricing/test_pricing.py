@@ -139,3 +139,13 @@ def test_a_product_of_unknown_model_is_priced_as_the_cheapest(w: World) -> None:
     assert d.risks[0].startswith("model not stated")
     assert decide(w, 5_601, **unnamed).outcome is Outcome.TOO_EXPENSIVE
     assert decide(w, 1, **unnamed, item_kind="accessory").outcome is Outcome.REJECTED
+
+
+def test_junk_without_junk_sales_is_compared_with_working_ones(w: World) -> None:
+    w.pricing.set_usual(MODEL, 10_000)
+    w.pricing.set_usual(MODEL, None, PriceKind.JUNK)
+    d = decide(w, 4_900, works="no")  # 70% of 70%
+    assert d.outcome is Outcome.ALERT
+    assert d.percent_below == 51
+    assert d.risks[0].startswith("too few junk sales")
+    assert decide(w, 4_901, works="no").outcome is Outcome.TOO_EXPENSIVE

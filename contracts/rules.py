@@ -40,6 +40,9 @@ def sold_total_jpy(listing: ListingSummary, deal: DealConfig) -> int:
     return total_price_jpy(listing, deal)
 
 
+JUNK_PERCENT = 70  # junk sells for about this much of a working unit (measured on 12 models)
+
+
 def is_below_usual(
     total_jpy: int, usual_jpy: int, deal: DealConfig, percent: int | None = None
 ) -> bool:

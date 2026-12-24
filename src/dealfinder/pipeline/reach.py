@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from contracts.models import PriceKind
 from contracts.packs import Target
-from contracts.rules import owner_max_jpy
+from contracts.rules import JUNK_PERCENT, owner_max_jpy
 from contracts.watches import wanted
 
 MARGIN_PERCENT = 70  # a listing this much above the alert line may still fall below it soon
@@ -36,6 +36,8 @@ def cheap_enough(
     for model in price_models(target, model_id):
         limit = owner_max_jpy(target.rules, model, junk=junk)
         middle = usual(model, PriceKind.JUNK if junk else PriceKind.NORMAL)
+        if junk and middle is None and (normal := usual(model, PriceKind.NORMAL)) is not None:
+            middle = normal * JUNK_PERCENT // 100
         if limit is not None and price_jpy <= limit:
             return True
         if middle is not None and price_jpy * 100 <= middle * percent:
