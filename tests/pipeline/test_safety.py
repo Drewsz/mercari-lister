@@ -15,6 +15,7 @@ from contracts.errors import (
     SourceBlocked,
     SourceChanged,
     SourceUnavailable,
+    SourceUnreadable,
 )
 from contracts.interfaces import Notifier
 from contracts.models import (
@@ -133,7 +134,7 @@ async def test_block_stops_all_traffic_also_after_a_restart(w: World) -> None:
 
 
 async def test_unusable_photos_of_one_listing_are_not_tried_to_the_end(w: World) -> None:
-    """The source takes a third unusable answer in a row for a block, and every app stops."""
+    """Each costs a request, and nothing says that the next one will do."""
     real, in_a_row = w.source._request, [0]
 
     async def odd(kind: str, argument: str) -> None:
@@ -146,6 +147,24 @@ async def test_unusable_photos_of_one_listing_are_not_tried_to_the_end(w: World)
     await run_for(w, start(w), 120)
     assert max(in_a_row) == 2
     assert w.telegram.alerts  # read without photos
+
+
+async def test_unreadable_pages_cost_no_listing_and_need_no_owner(w: World) -> None:
+    real, until = w.source._request, w.clock.now() + timedelta(minutes=50)
+
+    async def unreadable(kind: str, argument: str) -> None:
+        if w.clock.now() < until and (kind != "search" or w.source.calls):
+            raise SourceUnreadable("3 unknown pages in a row")
+        await real(kind, argument)
+
+    w.source._request = unreadable  # type: ignore[method-assign]
+    await run_for(w, start(w), 180)
+    assert sent_ids(w)
+    assert w.store.global_settings().blocked_reason is None
+    told = [n.text for n in w.telegram.notices if n.kind is NoticeKind.NO_POLL]
+    assert len(told) == 1
+    assert "could not be read" in told[0]
+    assert NoticeKind.RECOVERED in [n.kind for n in w.telegram.notices]
 
 
 @pytest.mark.parametrize("where", ["detail", "photo"])

@@ -4,11 +4,12 @@ import asyncio
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 from pydantic import SecretBytes
 
-from contracts.errors import SourceBlocked, SourceChanged, SourceUnavailable
+from contracts.errors import SourceBlocked, SourceChanged, SourceUnavailable, SourceUnreadable
 from contracts.interfaces import Clock, RateLimiter
 from contracts.models import (
     ItemCondition,
@@ -36,7 +37,9 @@ _CONDITIONS = {
     "全体的に状態が悪い": ItemCondition.BAD,
 }
 _STATUS = {ListingStatus.ON_SALE: parse.ON_SALE, ListingStatus.SOLD: parse.SOLD}
-_MAX_UNREADABLE = 3  # pages in a row; more likely a block we do not recognise
+_MAX_UNREADABLE = 3  # pages in a row: from here on only a test search now and then
+_TEST_EVERY = timedelta(minutes=15)
+_MAX_TESTS = 4  # unreadable ones, so an hour at least: more likely a block we do not recognise
 _REMEMBERED = 120  # listings per search, about one page
 _MAX_SEARCHES = 100  # the owner changes the watches at any time, so old searches must go
 
@@ -64,6 +67,7 @@ class MercariSource:
         self._lock = asyncio.Lock()  # one page at a time
         self._blocked: str | None = None  # beside the limiter's, in case that cannot be written
         self._unreadable = 0
+        self._test_at: datetime | None = None  # while pages are unreadable: the next test search
         loader.on_block = self._record_block
         self._unread = unread or Unread(None, clock)
         self._unread.expire()
@@ -73,6 +77,7 @@ class MercariSource:
 
     async def search(self, query: SearchQuery) -> SearchPage:
         self._unread.expire()
+        self._refuse_if_unreadable(is_search=True)
         with self._count_unreadable():
             return await self._search(query)
 
@@ -126,6 +131,7 @@ class MercariSource:
         return SearchPage(query=query, fetched_at=now, listings=listings, has_more=result.has_more)
 
     async def fetch_detail(self, listing_id: str) -> ListingDetail | None:
+        self._refuse_if_unreadable()
         with self._count_unreadable():
             return await self._fetch_detail(listing_id)
 
@@ -163,6 +169,7 @@ class MercariSource:
     async def fetch_photo(self, url: str) -> Photo | None:
         if not _is_photo_url(url):
             raise ValueError("not an address on Mercari's photo servers")
+        self._refuse_if_unreadable()
         async with self._lock:
             await self._before_request()
             with self._blocks_are_final():
@@ -235,6 +242,14 @@ class MercariSource:
             if self._blocked is not None:
                 raise SourceBlocked(self._blocked)
 
+    def _refuse_if_unreadable(self, *, is_search: bool = False) -> None:
+        if self._blocked is not None or self._unreadable < _MAX_UNREADABLE:
+            return
+        now = self._clock.now()
+        if not is_search or (self._test_at is not None and now < self._test_at):
+            raise SourceUnreadable("waiting for the next test search")
+        self._test_at = now + _TEST_EVERY  # also if this one gets no answer
+
     @contextmanager
     def _count_unreadable(self) -> Iterator[None]:
         try:
@@ -245,6 +260,9 @@ class MercariSource:
             self._unreadable += 1
             if self._unreadable < _MAX_UNREADABLE:
                 raise
+            if self._unreadable < _MAX_UNREADABLE + _MAX_TESTS:
+                self._test_at = self._clock.now() + _TEST_EVERY
+                raise SourceUnreadable(f"{self._unreadable} unknown pages in a row: {e}") from e
             self._record_block(f"{self._unreadable} unknown pages in a row, the last: {e}")
             raise SourceBlocked(self._blocked) from None
 

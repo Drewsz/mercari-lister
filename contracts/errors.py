@@ -23,6 +23,12 @@ class SourceUnavailable(SourceError):
     not clear whether this is a block, raise SourceBlocked instead."""
 
 
+class SourceUnreadable(SourceUnavailable):
+    """Three pages in a row could not be read, without any sign of a refusal. The source then lets
+    one search through every 15 minutes and refuses all else unasked. One readable page ends it;
+    after four more unreadable ones it raises SourceBlocked."""
+
+
 class SourceChanged(SourceError):
     """The page loaded but could not be parsed. Skip it; if every poll fails this way, the
     no-poll warning fires."""

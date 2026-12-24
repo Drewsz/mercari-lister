@@ -354,7 +354,7 @@ class DealPipeline:
         elif self._traffic.exhausted:
             cause = "the day's requests were used up"
         elif self._traffic.outage:
-            cause, since = "Mercari could not be reached", self._traffic.failing_since
+            cause, since = self._traffic.problem, self._traffic.failing_since
         elif self._saved.outage_told:
             cause, since = self._traffic.problem, self._last_poll
         self._days.follow(cause, since)

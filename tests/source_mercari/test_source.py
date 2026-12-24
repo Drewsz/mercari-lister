@@ -14,7 +14,12 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from pydantic import SecretBytes
 
-from contracts.errors import RequestBudgetExhausted, SourceBlocked, SourceChanged
+from contracts.errors import (
+    RequestBudgetExhausted,
+    SourceBlocked,
+    SourceChanged,
+    SourceUnreadable,
+)
 from contracts.fixtures import load_fixtures
 from contracts.matching import match_text, plain_target
 from contracts.models import ItemCondition, SearchQuery, SellerRating, Shipping
@@ -320,13 +325,7 @@ async def test_a_block_stops_every_process_until_the_owner_clears_it(tmp_path: P
     assert await sources[1].fetch_detail("m900")
 
 
-async def test_unknown_pages_in_a_row_and_a_web_page_for_a_photo_are_blocks() -> None:
-    source, limiter = make(FakeLoader("<main>new</main>"))
-    for expected in (SourceChanged, SourceChanged, SourceBlocked, SourceBlocked):
-        with pytest.raises(expected):
-            await source.search(QUERY)
-    assert limiter.count == 3
-
+async def test_a_web_page_for_a_photo_is_a_block() -> None:
     class HtmlPhoto(FakeLoader):
         async def open_photo(self, url: str) -> LoadedPhoto:
             return LoadedPhoto(200, "text/html", b"<html>")
@@ -564,13 +563,66 @@ async def test_unusable_photos_neither_count_nor_reset_and_unread_answers_are_ke
     assert all(avif[:64].hex(" ") in p.read_text() for p in kept)
     assert all(p.stat().st_size < 300 for p in kept)
     assert limiter.blocked_reason() is None
-    with pytest.raises(SourceBlocked):  # the third unknown page, whatever photos came between
+    with pytest.raises(SourceUnreadable):  # the third unknown page, whatever photos came between
         await source.search(QUERY)
     assert any("\n  main\n" in p.read_text() for p in (tmp_path / "unread").iterdir())
 
     await clock.sleep(3 * 86400 + 1)
     unread.expire()
     assert not list((tmp_path / "unread").iterdir())
+
+
+async def test_unreadable_pages_leave_one_test_search_at_a_time_then_block() -> None:
+    clock, ordinary = FakeClock(), pages.item()
+    loader = FakeLoader("<main>new</main>")
+    limiter = FakeRateLimiter(clock)
+    source = MercariSource(loader, limiter, clock, SecretBytes(b"s" * 32))
+
+    async def three_unreadable() -> None:
+        for _ in range(2):
+            with pytest.raises(SourceChanged):
+                await source.fetch_detail("m900")
+        with pytest.raises(SourceUnreadable):
+            await source.fetch_detail("m900")
+
+    async def wait_and_test() -> None:
+        opened = len(loader.opened)
+        await clock.sleep(14 * 60)
+        for ask in (source.search(QUERY), source.fetch_detail("m900")):
+            with pytest.raises(SourceUnreadable):
+                await ask
+        await clock.sleep(2 * 60)
+        with pytest.raises(SourceUnreadable):
+            await source.fetch_detail("m900")
+        with pytest.raises(SourceUnreadable):
+            await source.fetch_photo(pages.PHOTOS[0])
+        assert len(loader.opened) == opened, "nothing was asked meanwhile"
+
+    await three_unreadable()
+    for _ in range(3):
+        await wait_and_test()
+        with pytest.raises(SourceUnreadable):
+            await source.search(QUERY)
+    await wait_and_test()
+    assert limiter.blocked_reason() is None
+    with pytest.raises(SourceBlocked):
+        await source.search(QUERY)
+    assert limiter.blocked_reason()
+
+    # Once a test search can be read, all goes on. A refusal stops everything at once, as ever.
+    source.clear_block()
+    await three_unreadable()
+    await wait_and_test()
+    loader.html = pages.search(pages.tile("m900"))
+    await source.search(QUERY)
+    loader.html = ordinary
+    assert await source.fetch_detail("m900")
+    loader.html = "<main>new</main>"
+    await three_unreadable()
+    await wait_and_test()
+    loader.status = 403
+    with pytest.raises(SourceBlocked):
+        await source.search(QUERY)
 
 
 def test_recorder_does_not_run_beside_the_app(tmp_path: Path) -> None:

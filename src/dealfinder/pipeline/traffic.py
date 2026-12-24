@@ -12,6 +12,7 @@ from contracts.errors import (
     SourceChanged,
     SourceError,
     SourceUnavailable,
+    SourceUnreadable,
 )
 from contracts.interfaces import Clock, ListingSource, RateLimiter, SettingsStore
 from contracts.models import SearchQuery
@@ -89,6 +90,11 @@ class Traffic:
             self.problem = "the daily request cap is used up; it starts again at 00:00 JST"
             _log.warning("daily Mercari request cap reached")
             raise Halted from e
+        except SourceUnreadable:
+            self._failures = max(self._failures + 1, OUTAGE_AFTER)
+            self.failing_since = self.failing_since or self._clock.now()
+            self.problem = "Mercari's pages could not be read; one test search every 15 minutes"
+            raise
         except (SourceUnavailable, TimeoutError) as e:
             self._failures += 1
             self.failing_since = self.failing_since or self._clock.now()

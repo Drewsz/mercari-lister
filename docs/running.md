@@ -71,6 +71,8 @@ count from the next check, without a restart. With no active watch the app sends
 - The more watches, the slower each is checked. The bot shows this before you confirm.
 - After "Mercari blocked us" everything stops. Only `/resume` starts it again: look at Mercari
   in your browser first.
+- If its pages cannot be read, without any refusal, the app makes one test search every 15 minutes
+  and goes on by itself when it works. After about an hour without success it stops as above.
 - The AI spending caps, the Mercari limits and the chat ID can be changed only in the config,
   followed by a restart.
 

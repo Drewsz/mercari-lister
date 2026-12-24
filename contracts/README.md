@@ -205,6 +205,9 @@ The pipeline, for each active watch at its own pace (`poll_plan`, `poll_interval
 1. Nothing at all while paused, blocked or without an active watch. `SourceBlocked`: save
    `blocked_reason`, send a notice, stop all Mercari traffic. No automatic retry, also not after a
    restart. Only the owner's `/pause off` clears it; then call `source.clear_block()`.
+   Pages that cannot be read but show no sign of a refusal are no block yet: after three in a row
+   (`SourceUnreadable`) one test search every 15 minutes, nothing else. A readable one ends it;
+   four more unreadable ones are a block. The owner agreed to this on 2026-12-24.
 2. `search` the target's searches, page 1. After a gap longer than `catch_up_after`, go on to page
    2, 3... until a listing is known, at most `catch_up_max_pages`.
 3. Skip if `is_seen` for this watch, or if `check_summary` drops it (not saved: the check is free).
