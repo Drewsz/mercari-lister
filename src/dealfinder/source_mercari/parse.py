@@ -2,7 +2,7 @@
 translates. Raises SourceChanged whenever the page is not what we know; it never guesses and never
 turns an unknown page into an empty result. Messages name fields, never page content.
 
-The seller's ID is hashed here, while reading. The seller's name is on the page and is not read.
+The seller's ID is hashed here, while reading. Names of people on the page are never passed on.
 """
 
 import json
@@ -27,6 +27,8 @@ GONE = (DELETED, "ページが見つかりません")
 TILE = '[data-testid="item-cell"]'
 TILE_LINK = '[data-testid="thumbnail-link"]'
 SEARCH_READY = f'{TILE_LINK}, :text("{NO_RESULTS}")'
+COMMENT_TITLE = '[data-testid="comment-section-title"]'
+MORE_COMMENTS = f'section:has({COMMENT_TITLE}) button:has-text("コメントをもっと見る")'
 ITEM_READY = ", ".join(('[data-testid="seller-link"]', *(f':text("{t}")' for t in GONE)))
 
 _ITEM_PATH = re.compile(r"/item/(m\d+)/?")
@@ -69,6 +71,8 @@ class Item:
     seller_hash: str
     stars_and_reviews: tuple[float, int] | None
     age: timedelta | None  # "4分前"
+    comments: tuple[tuple[bool, str], ...]  # (by the seller, text), the oldest first
+    comments_unread: int
 
 
 def search_url(
@@ -152,9 +156,15 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         raise SourceChanged("item page: shows another listing")
     price_text = _text(info, "price", "item page")
     open_auction = info.css_first('[data-testid="bid-button-container"]') is not None
-    container = "bid-button-container" if open_auction else "checkout-button-container"
-    button = _text(info, container, "item page")
-    auction = any(word in price_text or word in button for word in _AUCTION)
+    checkout = info.css_first('[data-testid="checkout-button-container"]')
+    # Once it cannot be bid on any more, only the list of bids tells an auction.
+    closed = not open_auction and checkout is None
+    if closed and info.css_first('[data-testid="bid-history-button"]') is not None:
+        button, auction = "", True
+    else:
+        container = "bid-button-container" if open_auction else "checkout-button-container"
+        button = _text(info, container, "item page")
+        auction = any(word in price_text or word in button for word in _AUCTION)
     price = _yen(price_text, "item page")
     offer = data.get("offers")
     if not isinstance(offer, dict) or (offer.get("price") != price and not auction):
@@ -169,6 +179,8 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
     condition = tree.css_first('[data-testid="商品の状態"]')
     if condition is None:
         raise SourceChanged("item page: no condition")
+    label = seller.attributes.get("aria-label") or ""
+    comments, unread = _comments(tree, profile[1], label.partition(",")[0])
     return Item(
         listing_id=listing_id,
         title=_text(info, "name", "item page"),
@@ -180,9 +192,34 @@ def parse_item(html: str, listing_id: str, hash_seller: Callable[[str], str]) ->
         description=_text(info, "description", "item page", may_be_empty=True),
         photo_urls=_photos(data, listing_id),
         seller_hash=hash_seller(profile[1]),
-        stars_and_reviews=_rating(seller.attributes.get("aria-label") or ""),
+        stars_and_reviews=_rating(label),
         age=_age(info),
+        comments=comments,
+        comments_unread=unread,
     )
+
+
+def _comments(
+    tree: LexborHTMLParser, seller_id: str, seller_name: str
+) -> tuple[tuple[tuple[bool, str], ...], int]:
+    """The page shows the newest first. Missing comments are no reason to give up the listing, so
+    this never raises; it says how many the page counts but does not show."""
+    found, names = [], {seller_name.strip()}  # the names only to take them out
+    for node in tree.css('[data-testid="ds4-comment"]'):
+        body, link = node.css_first('[data-testid="message-body"]'), node.css_first("a[href]")
+        if body is None:
+            continue
+        path = _PROFILE_PATH.fullmatch(urlsplit((link and link.attributes.get("href")) or "").path)
+        name = link.css_first("p") if link else None
+        names.add(name.text(deep=False).strip() if name else "")
+        found.append((path is not None and path[1] == seller_id, body.text().strip()))
+    # People address each other by name. One letter could be part of any word.
+    known = sorted((n for n in names if len(n) > 1), key=len, reverse=True)
+    pattern = re.compile("|".join(map(re.escape, known))) if known else None
+    clean = [(by, pattern.sub("[name]", text) if pattern else text) for by, text in found]
+    title = tree.css_first(COMMENT_TITLE)
+    count = re.search(r"\d+", title.text()) if title else None
+    return tuple(reversed(clean)), max(0, int(count[0]) - len(found)) if count else 0
 
 
 def is_deleted(html: str) -> bool:

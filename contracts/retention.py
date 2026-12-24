@@ -79,10 +79,11 @@ def empty_listing(path: Path) -> bool:
     """Deletes a recorded listing's photos and empties its file. Returns whether it changed. The
     file stays, so that the listing is not fetched again."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    changed = bool(data["photos"] or data["listing"]["description"])
+    listing = data["listing"]
+    changed = bool(data["photos"] or listing["description"] or listing.get("comments"))
     if changed:
         data["photos"] = []
-        data["listing"] |= {"description": "", "photo_urls": [], "thumbnail_url": None}
+        listing |= {"description": "", "photo_urls": [], "thumbnail_url": None, "comments": []}
         write(path, _json(data))
     for photo in path.parent.glob(f"{path.stem}-*"):
         photo.unlink()

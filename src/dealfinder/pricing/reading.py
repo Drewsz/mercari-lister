@@ -99,6 +99,12 @@ def risks(target: Target, model: ProductModel, deal: DealInput) -> tuple[str, ..
             lines.append("does not work")
         elif v.works is Works.UNTESTED:
             lines.append("untested")
+        # The description may say otherwise, so the owner should know where this comes from.
+        lines += [
+            f"in the comments: {reason.replace('(comment)', '').strip(' .;')}"
+            for reason in v.reasons
+            if "(comment)" in reason
+        ]
         lines += [*v.damage, *(f"missing: {part}" for part in v.missing_parts), *v.fake_signs]
     lines += (f"not confirmed: {line}" for line in _unconfirmed(target, v))
     found = alterations(v)

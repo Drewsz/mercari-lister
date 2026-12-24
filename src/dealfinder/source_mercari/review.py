@@ -104,6 +104,10 @@ def release(pack_dir: Path, target: Path, reviewers: int = 2) -> tuple[int, int]
             update={
                 "title": _hide(fixture.listing.title, words),
                 "description": _hide(fixture.listing.description, words),
+                "comments": tuple(
+                    c.model_copy(update={"text": _hide(c.text, words)})
+                    for c in fixture.listing.comments
+                ),
                 "photo_urls": tuple(p.url for p in photos),
             }
         )

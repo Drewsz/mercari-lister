@@ -266,6 +266,9 @@ def _clean(detail: ListingDetail, photo_urls: tuple[str, ...]) -> ListingDetail:
         update={
             "title": hide_text(detail.title),
             "description": hide_text(detail.description),
+            "comments": tuple(
+                c.model_copy(update={"text": hide_text(c.text)}) for c in detail.comments
+            ),
             "photo_urls": photo_urls,
         }
     )

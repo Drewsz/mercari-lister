@@ -49,3 +49,17 @@ def item(description: str = "works", price: int = 1200) -> str:
         f'<div data-testid="seller-link">{SELLER_NAME}</div></a>'
         "</div>"
     )
+
+
+def comments(*said: tuple[str, str, str], count: int | None = None) -> str:
+    """(profile number, name, text), the newest first as on the page."""
+    items = "".join(
+        f'<div data-testid="ds4-comment"><a href="/user/profile/{who}"><div><p>{name}</p></div></a>'
+        f'<p data-testid="message-body">{text}</p></div>'
+        for who, name, text in said
+    )
+    shown = len(said) if count is None else count
+    return (
+        f'<section><h2 data-testid="comment-section-title">コメント ({shown})</h2>'
+        f'<div data-testid="comment-list">{items}</div></section>'
+    )

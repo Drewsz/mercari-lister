@@ -429,6 +429,33 @@ async def test_a_block_survives_a_tab_that_does_not_close(
     assert "429" in str(limiter.blocked_reason())
 
 
+async def test_comments_say_who_answers_and_name_nobody() -> None:
+    said = pages.comments(
+        (pages.SELLER_ID, pages.SELLER_NAME, "太郎丸様 バッテリーがなく動作未確認です"),
+        ("5", "太郎丸", f"{pages.SELLER_NAME}様 電源は入りますか"),
+        count=4,
+    )
+    source, _ = make(FakeLoader(pages.item() + said))
+    detail = await source.fetch_detail("m900")
+    assert detail is not None
+    assert [(c.by_seller, c.text) for c in detail.comments] == [
+        (False, "[name]様 電源は入りますか"),
+        (True, "[name]様 バッテリーがなく動作未確認です"),
+    ]
+    assert detail.comments_unread == 2
+    source, _ = make(FakeLoader(pages.item()))
+    plain = await source.fetch_detail("m900")
+    assert plain is not None
+    assert plain.comments == ()
+
+
+def test_an_auction_without_any_button_is_still_an_auction() -> None:
+    page = pages.item().replace("checkout-button-container", "bid-history-button")
+    item = parse_item(page, "m900", str)
+    assert item is not None
+    assert item.auction
+
+
 def test_an_open_auction_has_a_bid_button_instead_of_a_checkout_button() -> None:
     page = pages.item().replace("checkout-button-container", "bid-button-container")
     page = page.replace("購入手続きへ", "入札する").replace(">¥1,200<", ">現在 ¥1,200<")

@@ -114,6 +114,13 @@ class ListingSummary(Model):
     observed_at: UtcDatetime  # when we read it
 
 
+class Comment(Model):
+    """A public question or answer below a listing. Who wrote it is not kept."""
+
+    by_seller: bool
+    text: str  # UNTRUSTED. Deleted after 30 days.
+
+
 class ListingDetail(ListingSummary):
     """What an item page shows."""
 
@@ -121,6 +128,8 @@ class ListingDetail(ListingSummary):
     photo_urls: tuple[str, ...]  # page order; [0] is the first photo. Deleted after 30 days.
     seller_hash: SellerHash
     seller_rating: SellerRating | None = None
+    comments: tuple[Comment, ...] = ()  # the oldest first, without the names of those who wrote
+    comments_unread: int = Field(default=0, ge=0)  # the page counts more than it showed
 
 
 class Photo(Model):

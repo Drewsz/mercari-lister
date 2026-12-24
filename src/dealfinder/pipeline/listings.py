@@ -879,8 +879,9 @@ def _above(price_jpy: int, highest: int | None) -> bool:
 
 
 def _content(listing: ListingDetail) -> tuple[object, ...]:
-    """What a verdict is about."""
-    return listing.title, listing.description, listing.condition, listing.photo_urls
+    """What a verdict is about. Of the comments only the seller's: others only ask."""
+    said = tuple(c.text for c in listing.comments if c.by_seller)
+    return listing.title, listing.description, listing.condition, listing.photo_urls, said
 
 
 def _valid_results(stored: StoredListing) -> tuple[JudgeResult, ...]:

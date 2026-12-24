@@ -130,6 +130,7 @@ _WORST = (
     "judged genuine, yet",
     "unclear what is being sold",
     "does not work",
+    "in the comments:",
     "model not",
     "text says",
     "major damage",

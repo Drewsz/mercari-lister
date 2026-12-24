@@ -12,6 +12,7 @@ from pydantic import SecretBytes
 from contracts.errors import SourceBlocked, SourceChanged, SourceUnavailable, SourceUnreadable
 from contracts.interfaces import Clock, RateLimiter
 from contracts.models import (
+    Comment,
     ItemCondition,
     ListingDetail,
     ListingStatus,
@@ -164,6 +165,8 @@ class MercariSource:
             observed_at=now,
             description=item.description,
             photo_urls=item.photo_urls,
+            comments=tuple(Comment(by_seller=s, text=t) for s, t in item.comments),
+            comments_unread=item.comments_unread,
         )
 
     async def fetch_photo(self, url: str) -> Photo | None:

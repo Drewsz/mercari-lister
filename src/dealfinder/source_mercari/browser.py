@@ -20,6 +20,7 @@ the anti-fraud script (Forter). Do not add either to BLOCKED_URLS.
 """
 
 import asyncio
+import logging
 import re
 from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import suppress
@@ -57,7 +58,10 @@ READY_TIMEOUT_MS = 30_000
 SETTLE_MS = 1_000  # so that a late refusal is still seen
 SCROLL_PX = 900
 SCROLL_PAUSE_MS = 500
+_log = logging.getLogger(__name__)
 MAX_SCROLLS = 25
+MAX_MORE_COMMENTS = 5
+MORE_TIMEOUT_MS = 2_000
 
 CLOSE_TIMEOUT_S = 5.0
 
@@ -184,6 +188,8 @@ class Browser:
                 return LoadedPage(status, self.last_html)
             await page.wait_for_timeout(SETTLE_MS)
             await _refuse_captcha(page)
+            if urlsplit(url).path.startswith("/item/"):
+                await _show_comments(page)
             html = await page.content()
             for _ in range(MAX_SCROLLS):
                 if not needs_scroll(html):
@@ -312,6 +318,19 @@ def _check_address(actual: str, wanted: str) -> None:
     a, w = urlsplit(actual), urlsplit(wanted)
     if (a.hostname, a.path.rstrip("/")) != (w.hostname, w.path.rstrip("/")):
         raise SourceBlocked(f"redirected to {a.hostname}{a.path}")
+
+
+async def _show_comments(page: Page) -> None:
+    """The page has them all but shows three. Without the rest the listing can still be read."""
+    try:
+        for _ in range(MAX_MORE_COMMENTS):
+            more = await page.query_selector_all(parse.MORE_COMMENTS)
+            if not more:
+                return
+            await more[0].click(timeout=MORE_TIMEOUT_MS)
+            await page.wait_for_timeout(SCROLL_PAUSE_MS)
+    except PlaywrightError as e:
+        _log.warning("comments not opened: %s", type(e).__name__)
 
 
 async def _refuse_captcha(page: Page) -> None:

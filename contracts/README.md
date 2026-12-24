@@ -244,6 +244,11 @@ Work order. One budget, `max_requests_per_day`, and one order:
 A listing is never dropped for its age while a search still shows it: it waits until it is opened,
 out of reach, or gone from the search page for a day.
 
+Comments: the item page's questions and answers go to Claude with the description. The seller's
+answers count as the seller's word, the newest first of all; others only ask. No names are kept.
+A new answer of the seller voids the stored verdict, as an edit does. The free word filters do not
+look at comments. Nobody opens a listing again for a comment alone, once it is judged.
+
 Price first: the search page already shows the price, and opening a listing costs a page
 and a photo, or more if it may alert. A listing is out of reach when its price is above the highest price at which it could
 alert (for any wanted model it may be, by its title) divided by 0.7: for a plain watch, above the
