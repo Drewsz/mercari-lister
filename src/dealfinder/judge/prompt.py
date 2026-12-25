@@ -5,7 +5,7 @@ import json
 from contracts.models import FilterResult, ListingDetail, ReadStage
 from contracts.packs import Sign, Target
 
-PROMPT_VERSION = "2026-12-24.1"
+PROMPT_VERSION = "2026-12-25.1"
 
 MAX_TITLE_CHARS = 200
 MAX_DESCRIPTION_CHARS = 5000
@@ -80,6 +80,17 @@ if any of them is mostly unknown.
 naming its evidence. If something that matters to the buyer is told only in a comment, one of them \
 says so and ends with "(comment)".
 
+- units: how many units of the product the buyer would receive, counted in the photos or stated \
+in the text. 1 unless the listing is plainly a lot of several. Count only the product itself, not \
+its accessories, and not units shown only for comparison. For a lot, model_id is the model of \
+most units, and works, damage_level, damage and missing_parts describe the unit in the WORST \
+state: if one unit fails or was not tested, the lot is "no" or "untested"; "yes" only if the \
+seller says or a photo shows that every unit works.
+- extras: ids of the valuable extras from the notes that are included with the product. List one \
+only if the text says it is included or a photo shows it, it meets what the notes ask of it, and \
+nothing says or shows that it is broken or untested. Empty if the notes list none, and always \
+empty when no complete product is sold.
+
 - must_haves: the buyer's own requirements, if the notes list any. "none_asked" if they list none; \
 "met" only if there is evidence for every one; "not_met" if at least one is clearly not fulfilled; \
 otherwise "unclear".
@@ -132,6 +143,11 @@ def reference_notes(
     lines += ["", f"Required for a complete unit: {required}"]
     if target.complete.optional:
         lines.append(f"Optional, never missing: {', '.join(target.complete.optional)}")
+    if target.extras:
+        lines += ["", "Valuable extras (id: what it is; what it needs to count):"]
+        lines += [
+            f"- {e.id}: {e.name}; {e.counts_if or 'included and not broken'}" for e in target.extras
+        ]
     if target.rules.must_have:
         lines += ["", "The buyer's own requirements (must_haves). Check each one:"]
         lines += [f"- check this: {wish}" for wish in target.rules.must_have]
@@ -157,6 +173,13 @@ def reference_notes(
             " buyer is told, so look at every photo for signs of a fake, of alteration and of"
             " hidden damage."
         )
+        if found.as_is:
+            lines.append(
+                "- The seller calls it junk or sold as is. That may only mean no returns, or it"
+                ' may hide a fault. Say works "yes" only if the seller states that it was tested'
+                " and works, or a photo shows it working, and no fault of function is named"
+                " anywhere; a screen, button, sound, charging or reading fault is major damage."
+            )
     return "\n".join(lines)
 
 

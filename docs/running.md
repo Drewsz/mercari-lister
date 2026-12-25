@@ -90,6 +90,25 @@ count from the next check, without a restart. With no active watch the app sends
 | start again after that | `scripts/install-launchd.sh` |
 | remove for good | see [Remove for good](#remove-for-good) |
 | update | `git pull && uv sync --frozen --no-dev && .venv/bin/playwright install chromium`, check the config (see below), then restart |
+| see what a usual price is made of | `.venv/bin/python -m dealfinder.pricing.audit data/dealfinder.sqlite3 [model]` |
+
+The last one only reads. For each model it prints the usual price and every sold listing behind it,
+with its price and title, so that a wrong one (an accessory, a lot) can be seen. `x` marks samples
+that do not count. Titles are seller text: do not paste the output anywhere public.
+
+How alerts are priced, in short:
+
+- The usual price is the middle one (median) of the sold listings of a model whose title offers
+  the unit itself. A title that names a cable, a game or a spare part without 本体, and any lot,
+  is left out.
+- A lot ("3台") is compared per unit, and as junk unless every unit is said to work. The alert
+  says "lot of 3" and the price of one.
+- An add-on that a pack lists as worth money, and that is included and complete, adds half of its
+  own usual price. Sold alone it never alerts.
+- "ジャンク", "現状品" or "現状渡し" in a description often only mean "no returns". If the title
+  does not say junk, nothing else in the text names a fault, and the second, careful read finds a working unit without major damage or a
+  missing part, it is priced as working and the alert says "seller sells it as junk". This costs
+  one of the 40 second reads of a day, and is tried only when the price would make it a deal.
 
 ## What "requests" means
 
@@ -123,6 +142,12 @@ clone's config and the app's. The script refuses if it differs from the installe
 | "another copy of the app is already running" | It tries again every minute | Stop the copy you started by hand |
 | "The Keychain cannot be read" | It tries again every minute | Unlock the login Keychain |
 
+An update may convert the database at the first start (version 2 to 3 added the titles of sold
+listings); nothing is lost, and an older copy of the app can then no longer open the file. Sold
+listings stored before that have no title and cannot be checked: they are dropped when the daily
+sold page shows them again and the rules of today leave them out, and stop counting once 8 that
+can be checked are there.
+
 After an update the config may need new or fewer keys: unknown ones are refused, and the error
 names them. If you made your config before watches existed, delete `late_after_minutes` and
 `no_poll_warning_minutes` from `[pace]`, and copy that section's values from the example: polls are
@@ -141,6 +166,7 @@ the key it has. If AWS cannot be reached at start, the script retries for 5 to 1
   pipe. An administrator, or a debugger running as you, could still read the app's memory.
 - `~/.dealfinder/mercari-rate.json.blocked` exists while a Mercari block stands. It stops every
   program here that opens Mercari, whichever met the block. Clear it with `/resume` in Telegram.
+- The titles of sold listings are in the database for 30 days, like other seller text.
 - Logs hold no listing text: Japanese text and the messages of most errors are masked.
 
 ## Your data

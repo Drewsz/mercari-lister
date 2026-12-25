@@ -125,6 +125,14 @@ fake_signs: []                  # {sign, where: text|photo|both, cites}; must be
 alteration_signs: []            # changed by someone other than the maker
 model_signs: []                 # optional: how to tell the models apart
 complete: {required: [headphones], optional: [case, cable, box]}
+extras:                         # optional: add-ons worth money, each with its own usual price
+  - id: stand-01                # unique among all models and extras
+    name: charging stand        # told to the judge, shown in alerts
+    names: [充電スタンド]         # how sellers name it
+    sold_keywords: 充電スタンド   # one more sold page a day
+    counts_if: with its cable   # told to the judge: what it needs to be worth its price
+    skip: [ケーブルなし]          # sold titles with these are not the extra alone and complete
+    cites: [src-a]
 sources:                        # every `cites` names one of these
   - {id: src-a, url: "https://example.com/a", note: model numbers}
   - {id: src-b, url: "https://example.com/b", note: edition list}
@@ -161,6 +169,15 @@ The code is `matching.py`; its docstring is the full text with examples. In shor
 5. Names: the longest wins. The title decides if it names a model, else the description. A variant
    beats its base. Two models left: null. Only `other_names` in the title: `wrong_model`.
 6. Mods, junk and bundle mark; they never drop.
+7. A junk mark is `as_is` when it rests only on `AS_IS_WORDS` (ジャンク, 現状品, 現状渡し: often
+   just "no returns") in the description, and the text has none of `FLAW_WORDS` (難あり,
+   訳あり...). A junk word in the title is never as-is.
+8. Sold titles (`classify_sold`), with a pack: the title must offer the unit, by 本体 or 動作品 or a
+   model number; one that names something sold beside the product (`_EXTRAS`, `_SPARES`) needs
+   本体 or 動作品. A lot (`lot_size`: "3台") is never a sample. A title that names one of the
+   pack's `extras` and no model is a sample for that extra, held to the extra's own `skip` words.
+   Measured on 485 opened listings that the old rule would have taken as samples: 216 were not
+   the product by Claude's reading; the new rule takes 244, of which 12 are not.
 
 ## Code packages
 
@@ -169,7 +186,7 @@ with exactly the parameters in `wiring.py`; a test checks this as soon as the pa
 
 | Package | Implements (`interfaces.py`) | Factory | Must hold |
 |---|---|---|---|
-| `store` | `Store` on `schema.sql` | `create_store` | the only user of the app database |
+| `store` | `Store` on `schema.sql` | `create_store` | the only writer of the app database; converts older versions (`database.MIGRATIONS`) |
 | `filters` | `ListingFilter` | `create_filter` | the answers of `matching.filter_listing` and `classify_sold`, which it may call |
 | `dedup` | `Deduper` | `create_deduper` | perceptual photo hash; reads the store only |
 | `pricing` | `PricingEngine` | `create_pricing` | the only place that decides on alerts |
@@ -221,8 +238,12 @@ The pipeline, for each active watch at its own pace (`poll_plan`, `poll_interval
    with `AlertDraft.possible_relist`.
 5. First read: `judge(FIRST)` with up to 4 photos, then `decide`.
 6. If that says ALERT and `may_spend` allows, second read: `judge(SECOND)` with up to 10 photos,
-   then `decide` again with the second verdict, which replaces the first, except that
-   `instructions_in_listing` stays true if either read said so.
+   then `decide` again with the second verdict and `DealInput.second_read`, which replaces the
+   first, except that `instructions_in_listing` stays true if either read said so.
+   The same when the first decision is not ALERT only because of a junk mark that is
+   `FilterResult.as_is`: if `decide` with the first verdict and `second_read=True` would say
+   ALERT, the second read is made, within the same daily limit, and decides. Without it the unit
+   stays junk; `unconfirmed` is not set, since no alert was due.
 7. ALERT: `create_alert`. TOO_EXPENSIVE: `put_reread`. Anything else: done.
 
 If two watches find the same listing, one opened page may serve both.
@@ -261,6 +282,15 @@ from these nobody opens a listing again for a comment alone.
 A refused listing: whatever page of a listing brought a block is never asked for again, also after the
 owner has lifted the block. That costs one listing at most, and spares a second stop for the same one.
 
+Lots and extras: the verdict says how many units there are (`units`) and which of the pack's
+`extras` come with them. `decide` takes the usual price `units` times, as junk if the worst unit
+does not work or was not tested, and adds `rules.EXTRA_PERCENT` of each extra's NORMAL usual price.
+`DealDecision.worth_jpy` is for the whole listing, so everything that compares it with `total_jpy`
+stays as it was. Before a listing is opened only its title is known: `reach.reach_price` divides
+the price by `lot_size` and takes off what the named extras would add, and that is the price the
+out-of-reach rule below sees. Once the page is open, a junk mark that is `as_is` does not put the
+listing out of reach at the price of a working unit (`surely_junk`).
+
 Price first: the search page already shows the price, and opening a listing costs a page
 and a photo, or more if it may alert. A listing is out of reach when its price is above the highest price at which it could
 alert (for any wanted model it may be, by its title) divided by 0.7: for a plain watch, above the
@@ -298,8 +328,14 @@ so run `check_detail` and the reads again before any alert. Total fell: decide a
 verdict, second read if it was never done, trigger PRICE_DROP. Otherwise move `next_read_at` by 6 h.
 
 Prices, once per JST day, and soon after a watch is added: for each of `Targets.price_jobs()` one
-SOLD page → `classify_sold` → `record_sold` → `refresh`. Then `purge`. Mercari shows no time of
-sale, so the 60 days count from when we first saw the listing sold.
+SOLD page → `classify_sold` → `record_sold` → `drop_sold` → `refresh`. Then `purge`. Mercari shows
+no time of sale, so the 60 days count from when we first saw the listing sold. A pack's extras
+have a job each. Each sample keeps its title (30 days, like all seller text) so that
+`python -m dealfinder.pricing.audit <database>` can show what a usual price is made of; it opens
+the file read-only. `drop_sold` deletes stored samples that the page shows again and that
+`classify_sold` now leaves out. Samples from before titles were kept (title None) count only until
+`deal.min_sales` others are there. The usual price stays a plain median: half of the samples
+would have to be wrong to move it far, and the rules above keep the wrong ones out.
 
 No successful poll for `no_poll_limit` (two polls plus 5 minutes; not paused, not blocked, not
 just woken): one NO_POLL notice, then RECOVERED when it works again.

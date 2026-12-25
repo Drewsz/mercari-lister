@@ -39,12 +39,14 @@ from contracts.models import (
 )
 from contracts.packs import Target
 from contracts.rules import (
+    EXTRA_PERCENT,
     excluded_by,
     fell_enough,
     is_below_usual,
     owner_max_jpy,
     percent_below,
     total_price_jpy,
+    unit_total_jpy,
 )
 
 
@@ -135,7 +137,12 @@ class FakePricing:
         self._store.save_usual(price)
 
     def classify(
-        self, filter_result: FilterResult, verdict: JudgeVerdict | None, *, unconfirmed: bool
+        self,
+        filter_result: FilterResult,
+        verdict: JudgeVerdict | None,
+        *,
+        unconfirmed: bool,
+        second_read: bool = False,
     ) -> Classification:
         f, v = filter_result, verdict
         target = self._targets[f.watch_id]
@@ -184,19 +191,37 @@ class FakePricing:
             or (bool(target.rules.must_have) and v.must_haves is MustHaves.NONE_ASKED)
         )
         found = v.alterations or (("altered",) if v.altered is Altered.YES else ())
+        sold_as_is = (
+            f.as_is
+            and second_read
+            and not unconfirmed
+            and v.item_kind is ItemKind.PRODUCT
+            and v.works is Works.YES
+            and v.damage_level in (Damage.NONE, Damage.MINOR)
+            and not v.missing_parts
+            and v.confidence is not Confidence.LOW
+            and v.photo_quality is not PhotoQuality.UNUSABLE
+            and not v.instructions_in_listing
+        )
         return Classification(
             rejected=reason is not None,
             reject_reason=reason,
-            junk=f.junk or v.works in (Works.NO, Works.UNTESTED),
+            junk=(f.junk and not sold_as_is) or v.works in (Works.NO, Works.UNTESTED),
             mods=tuple(dict.fromkeys((*f.mods, *found))),
-            bundle=f.bundle or v.bundle,
+            bundle=f.bundle or v.bundle or v.units > 1,
             unclear=unclear,
             model_id=model.id if model else None,
         )
 
     def decide(self, deal: DealInput) -> DealDecision:
-        kind_of = self.classify(deal.filter_result, deal.verdict, unconfirmed=deal.unconfirmed)
+        kind_of = self.classify(
+            deal.filter_result,
+            deal.verdict,
+            unconfirmed=deal.unconfirmed,
+            second_read=deal.second_read,
+        )
         total = total_price_jpy(deal.listing, self._deal)
+        units = deal.verdict.units if deal.verdict else 1
 
         def done(outcome: Outcome, **more: object) -> DealDecision:
             fields = {"usual": None, "owner_max_jpy": None} | more
@@ -224,11 +249,19 @@ class FakePricing:
         limit = owner_max_jpy(rules, price_model, junk=kind_of.junk)
         reasons = []
         percent = rules.percent_of_usual
+        one, added = middle, 0
+        for extra_id in dict.fromkeys(deal.verdict.extras if deal.verdict else ()):
+            its = self._store.get_usual(extra_id, PriceKind.NORMAL)
+            if target.addon(extra_id) and its and its.median_jpy is not None:
+                added += its.median_jpy * EXTRA_PERCENT // 100
+        middle = None if one is None else one * units + added
         if middle is not None and is_below_usual(total, middle, self._deal, percent):
             reasons.append(DealReason.BELOW_USUAL)
-        if limit is not None and total <= limit:
+        if limit is not None and unit_total_jpy(total, units) <= limit:
             reasons.append(DealReason.BELOW_MAX)
         risks = [model.flag] if model.flag else []
+        if deal.filter_result.junk and not kind_of.junk:
+            risks.append("seller sells it as junk (no returns); read as working")
         if deal.verdict is not None:
             v = deal.verdict
             risks += [*v.damage, *(f"missing: {p}" for p in v.missing_parts), *v.fake_signs]
@@ -244,6 +277,9 @@ class FakePricing:
             outcome,
             usual=usual,
             worth_jpy=middle,
+            units=units,
+            unit_worth_jpy=one,
+            extras_jpy=added if middle is not None else 0,
             owner_max_jpy=limit,
             reasons=tuple(reasons),
             percent_below=percent_below(total, middle) if middle else None,
@@ -258,7 +294,10 @@ class FakePricing:
         since = now - timedelta(days=self._deal.sold_window_days)
 
         def work_out(kind: PriceKind) -> UsualPrice:
-            totals = [s.total_jpy for s in self._store.sold_since(model_id, kind, since)]
+            samples = self._store.sold_since(model_id, kind, since)
+            checked = [s for s in samples if s.title is not None]
+            samples = checked if len(checked) >= self._deal.min_sales else samples
+            totals = [s.total_jpy for s in samples]
             enough = len(totals) >= self._deal.min_sales
             price = UsualPrice(
                 model_id=model_id,

@@ -2,12 +2,30 @@
 
 from collections.abc import Callable
 
-from contracts.models import PriceKind
+from contracts.matching import extras_in, lot_size
+from contracts.models import FilterResult, PriceKind
 from contracts.packs import Target
-from contracts.rules import JUNK_PERCENT, owner_max_jpy
+from contracts.rules import EXTRA_PERCENT, JUNK_PERCENT, owner_max_jpy
 from contracts.watches import wanted
 
 MARGIN_PERCENT = 70  # out of reach: even at this part of its price it would not alert
+
+
+def surely_junk(found: FilterResult) -> bool:
+    """Junk by its text for certain. A mark that rests on "no returns" words alone may be cleared
+    by the second read, so such a listing is within reach at the price of a working unit."""
+    return found.junk and not found.as_is
+
+
+def reach_price(
+    target: Target, title: str, price_jpy: int, usual: Callable[[str, PriceKind], int | None]
+) -> int:
+    """The price to hold against what one bare unit may cost: of a lot the price per unit, and
+    less what the extras named in the title would add. Only by the title, so only for deciding
+    whether to open the listing; the judge says what is really there."""
+    shares = (usual(extra_id, PriceKind.NORMAL) for extra_id in extras_in(target, title))
+    added = sum(share * EXTRA_PERCENT // 100 for share in shares if share is not None)
+    return max(0, price_jpy - added) // lot_size(title)
 
 
 def price_models(target: Target, model_id: str | None) -> set[str]:

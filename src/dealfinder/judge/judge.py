@@ -10,6 +10,7 @@ from contracts.interfaces import Clock, PaidAI
 from contracts.models import (
     AIRequest,
     FilterResult,
+    ItemKind,
     JudgeResult,
     JudgeVerdict,
     ListingDetail,
@@ -25,6 +26,7 @@ from . import prompt
 
 MAX_PHRASES = 8
 MAX_PHRASE_CHARS = 160
+MAX_UNITS = 99
 PHRASE_FIELDS = ("damage", "missing_parts", "fake_signs", "alterations", "unmet", "reasons")
 
 
@@ -80,6 +82,9 @@ class ClaudeJudge:
 def _verdict(data: dict[str, object], target: Target) -> tuple[JudgeVerdict | None, str]:
     # Haiku 5.5 may change the capitals of enum values. All ours, and all model ids, are lower case.
     lowered = {k: v.strip().lower() if isinstance(v, str) else v for k, v in data.items()}
+    units = lowered.get("units")
+    if isinstance(units, int) and not isinstance(units, bool):  # the schema cannot bound it
+        lowered["units"] = min(max(units, 1), MAX_UNITS)
     try:
         verdict = JudgeVerdict.model_validate(lowered)
     except ValidationError as e:  # its text quotes the answer, so keep only our field names
@@ -92,6 +97,10 @@ def _verdict(data: dict[str, object], target: Target) -> tuple[JudgeVerdict | No
     }
     if verdict.model_id is not None and target.model(verdict.model_id) is None:
         changes["model_id"] = None
+    # Only extras the target knows, and only beside a product: alone they are accessories.
+    ours = {e.id for e in target.extras} if verdict.item_kind is ItemKind.PRODUCT else set()
+    named = (e.strip().lower() for e in verdict.extras)
+    changes["extras"] = tuple(dict.fromkeys(e for e in named if e in ours))
     if not target.rules.must_have:
         changes |= {"must_haves": MustHaves.NONE_ASKED, "unmet": ()}
     elif verdict.must_haves is MustHaves.MET and verdict.unmet:  # contradicts itself

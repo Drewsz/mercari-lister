@@ -15,6 +15,7 @@ from dealfinder.pipeline.traffic import Halted, Traffic, reason
 
 RETRY = timedelta(minutes=10)
 MAX_TRIES = 3
+MAX_TITLE = 200  # characters of a sold title that are kept
 STALE = timedelta(hours=36)  # so that a busy day cannot put the daily pages off for ever
 _log = logging.getLogger(__name__)
 
@@ -114,12 +115,24 @@ class Prices:
                 kind=sold.kind,
                 total_jpy=sold_total_jpy(listing, self._deal),
                 seen_sold_at=listing.observed_at,
+                title=listing.title[:MAX_TITLE],
             )
             for listing in page.listings
             if (sold := self._filter.classify_sold(listing, job.watch_id))
         ]
         self._pricing.record_sold(samples)
-        for model_id in sorted({*job.refresh, *(s.model_id for s in samples)}):
+        # What an earlier day took for a sample and the rules of today leave out. The page changes
+        # little from day to day, so this is how old mistakes go.
+        target = self._targets[job.watch_id]
+        kept = {(s.listing_id, s.model_id) for s in samples}
+        dropped = set()
+        for model_id in (*(m.id for m in target.models), *(e.id for e in target.extras)):
+            gone = [x.listing_id for x in page.listings if (x.listing_id, model_id) not in kept]
+            if self._store.drop_sold(gone, [model_id]):
+                dropped.add(model_id)
+        if dropped:
+            _log.info("sold page of %s: earlier samples of %s left out", job.model_id, dropped)
+        for model_id in sorted({*job.refresh, *(s.model_id for s in samples), *dropped}):
             self._pricing.refresh(model_id)
         self._saved.prices_done.append(job.model_id)
         self._memory.save()

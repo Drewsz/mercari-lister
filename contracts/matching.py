@@ -38,6 +38,17 @@ other_names never drop from a description.
 A watch without a pack has one model, and a text names it if it has every word of one phrase, in
 any order, each matched like a name: "Sony WH-1000XM4" fits "WH1000XM4 ヘッドホン SONY". A title
 without them is not dropped; its model_id is null and the judge decides.
+
+Sold listings (classify_sold) are held to more, because nobody reads them and each one moves a
+usual price. With a pack, the title must offer the unit: it says 本体 or 動作品, or gives a model
+number; and if it names something sold beside the product (a cable, a game, a spare part) it
+must say 本体 or 動作品 all the same. A lot ("3台") is never a sample.
+
+    X-100 本体 ケーブル付      counts
+    X-100 ブラック             counts (the number is said of units)
+    X-100 ケーブル             left out
+    エックス ブラック          left out, if "エックス" is only an alias: games are named so too
+    X-100 本体 2台             left out
 """
 
 import re
@@ -60,9 +71,12 @@ from contracts.models import (
     SoldClass,
 )
 from contracts.packs import (
+    AS_IS_WORDS,
     COMMON_WORDS,
+    FLAW_WORDS,
     ONLY_IS_ABOUT_A_FLAW,
     UNIT_WORDS,
+    Extra,
     Pack,
     PackCase,
     Target,
@@ -163,6 +177,7 @@ class TextMatch(Model):
     bundle: tuple[str, ...]
     model_id: str | None
     wrong_model: bool
+    as_is: bool = False  # see FilterResult.as_is
 
     @property
     def words(self) -> tuple[str, ...]:
@@ -197,7 +212,11 @@ def match_text(target: Target, title: str, description: str = "") -> TextMatch:
     if not ids and not wrong_model:
         ids, _ = _names_in(body, target, body_off)
     mods = {kind: found for kind, group in words.mods.items() if (found := anywhere(group))}
+    # In the title the seller means it: of the units so headed that were read, all had a fault.
+    flawed = any(_spans(text, w) for text in (head, body) for w in FLAW_WORDS)
+    headed = bool(_words_in(head, words.junk, head_off))
     return TextMatch(
+        as_is=bool(junk) and not flawed and not headed and all(w in AS_IS_WORDS for w in junk),
         skip=tuple(dict.fromkeys(skip)),
         fake=anywhere(words.fake),
         junk=tuple(dict.fromkeys(junk)),
@@ -285,28 +304,86 @@ def filter_listing(
         junk=bool(m.junk),
         mods=tuple(m.mods),
         bundle=bool(m.bundle),
+        as_is=m.as_is,
         matched_words=m.words,
     )
+
+
+# Spare parts. With _EXTRAS, what a sold title may name only beside the unit.
+_SPARES = tuple(
+    normalise(w)
+    for w in ("スクリーン", "レンズ", "基板", "交換用", "修理用", "電池蓋", "電池カバーのみ")
+)
+_LOT = re.compile(r"(?<![0-9])([2-9]|[1-9][0-9]) ?台(?!目)")
+
+
+def lot_size(title: str) -> int:
+    """How many units a title offers, by the counter for machines: "3台" is 3, "2台目" (my second
+    one) is 1. Only a hint: the judge counts what is really there."""
+    return max((int(n) for n in _LOT.findall(normalise(title))), default=1)
+
+
+def extras_in(target: Target, title: str) -> tuple[str, ...]:
+    """Ids of the target's extras that a title names."""
+    text = normalise(title)
+    return tuple(e.id for e in target.extras if _names(text, e))
+
+
+def _names(text: str, extra: Extra) -> bool:
+    return any(_spans(text, name, is_name=True) for name in extra.names)
+
+
+def _offers_unit(target: Target, text: str) -> bool:
+    """The rule for sold titles in the docstring of this module."""
+    if any(_spans(text, u) for u in _THE_UNIT):
+        return True
+    if any(_spans(text, w) for w in (*_EXTRAS, *_SPARES)):
+        return False
+    return any(_spans(text, m.model_number, is_name=True) for m in target.models)
 
 
 def classify_sold(target: Target, listing: ListingSummary) -> SoldClass | None:
     """What a sold listing counts as for usual prices; None = leave it out. The price range is not
     applied (it would bias the median), nor anything else the owner asks for: the price belongs to
     the model, and other watches may share it. Only a watch without a pack uses `exclude` here,
-    because nothing else describes its product."""
+    because nothing else describes its product; and only with a pack must the title offer the
+    unit, because such a watch may be for anything. A title that names one of Target.extras and no
+    model is a sample for that extra's own usual price."""
     if (
         listing.status is not ListingStatus.SOLD
         or listing.sale_format is not SaleFormat.FIXED_PRICE
+        or lot_size(listing.title) > 1
     ):
         return None
     if target.pack_id is not None:
         target = target.model_copy(update={"exclude": ()})
     m = match_text(target, listing.title)
-    if m.fake or m.skip or m.wrong_model or m.bundle or m.mods or m.model_id is None:
+    if m.model_id is None:
+        return _sold_extra(target, listing.title)
+    if m.fake or m.skip or m.wrong_model or m.bundle or m.mods:
+        return None
+    if extras_in(target, listing.title):  # worth more than the unit alone
         return None
     if target.price_model(m.model_id) != m.model_id:
         return None
+    if target.pack_id is not None and not _offers_unit(target, normalise(listing.title)):
+        return None
     return SoldClass(model_id=m.model_id, kind=PriceKind.JUNK if m.junk else PriceKind.NORMAL)
+
+
+def _sold_extra(target: Target, title: str) -> SoldClass | None:
+    """The pack's skip words are about the product, and some of them say "this add-on only": here
+    the extra's own list takes their place."""
+    text = normalise(title)
+    named = [e for e in target.extras if _names(text, e)]
+    if len(named) != 1:
+        return None
+    its = target.words
+    own = Words(skip=named[0].skip, fake=its.fake, junk=its.junk, exceptions=its.exceptions)
+    m = match_text(target.model_copy(update={"words": own}), title)
+    if m.fake or m.skip or m.bundle or m.wrong_model:
+        return None
+    return SoldClass(model_id=named[0].id, kind=PriceKind.JUNK if m.junk else PriceKind.NORMAL)
 
 
 def plain_target(pack: Pack) -> Target:

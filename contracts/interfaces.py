@@ -193,18 +193,28 @@ class PricingEngine(Protocol):
     with its WatchRules by filter_result.watch_id, on every call. KeyError if that is gone."""
 
     def classify(
-        self, filter_result: FilterResult, verdict: JudgeVerdict | None, *, unconfirmed: bool
+        self,
+        filter_result: FilterResult,
+        verdict: JudgeVerdict | None,
+        *,
+        unconfirmed: bool,
+        second_read: bool = False,
     ) -> Classification:
         """The rules, all of them applied:
 
         rejected   item_kind anything but PRODUCT or UNCLEAR; authenticity FAKE; or the filter
                    dropped it.
         junk       filter mark; works NO or UNTESTED; or works UNCLEAR with missing_parts. The
-                   verdict cannot clear a filter mark.
+                   verdict cannot clear a filter mark, with one exception: a mark that rests only
+                   on words that may just mean "no returns" (FilterResult.as_is) is cleared when
+                   the SECOND read (`second_read`, not `unconfirmed`) says item_kind PRODUCT,
+                   works YES, damage NONE or MINOR, no missing_parts, confidence not LOW, photos
+                   not UNUSABLE and no instructions_in_listing. A risk line then says that the
+                   seller sells it as junk. The first read never clears a mark.
         mods       the filter's kinds, then the verdict's alterations (or "altered" if it says YES
                    and names none). The verdict cannot clear a mark. Being a variant or an import
                    (ProductModel.flag) is never a mod.
-        bundle     filter mark or verdict.
+        bundle     filter mark or verdict; also a lot (verdict.units above 1).
         unclear    no verdict; unconfirmed; works, damage, authenticity or item_kind UNCLEAR;
                    works NOT_APPLICABLE although Target.can_be_tested is true; authenticity
                    SUSPECT; altered SUSPECTED; damage MAJOR; photos UNUSABLE; confidence LOW;
@@ -236,7 +246,17 @@ class PricingEngine(Protocol):
         NORMAL price and a risk line says so. The max price is contracts.rules.owner_max_jpy.
         `percent_below` is from `worth_jpy`. ALERT if total <= percent_of_usual (default 70%) OR
         total <= max. Otherwise NOT_ENOUGH_DATA if there is no median, else TOO_EXPENSIVE. `risks`
-        includes ProductModel.flag and unconfirmed must-haves."""
+        includes ProductModel.flag and unconfirmed must-haves.
+
+        Lots: with verdict.units above 1 the usual price is taken `units` times, and the owner's
+        max is held against the price per unit (rules.unit_total_jpy). The verdict describes the
+        worst unit, so a lot with one unit that fails or was not tested is junk, every unit of
+        it. A risk line says that it is a lot and what one unit costs.
+
+        Extras: each of verdict.extras that the target knows and that has a NORMAL usual price
+        adds rules.EXTRA_PERCENT of it to `worth_jpy`, once, with a risk line. Without a usual
+        price for the unit they add nothing, and an extra sold alone is REJECTED like any
+        accessory."""
         ...
 
     def record_sold(self, samples: Sequence[SoldSample]) -> None:
@@ -245,7 +265,8 @@ class PricingEngine(Protocol):
 
     def refresh(self, model_id: str) -> tuple[UsualPrice, UsualPrice]:
         """Work out and save (NORMAL, JUNK) for one model. Called daily after record_sold, for each
-        of PriceJob.refresh."""
+        of PriceJob.refresh. Samples without a title (None: read before titles were kept) count
+        only while fewer than deal.min_sales others are in the window."""
         ...
 
 
@@ -442,7 +463,13 @@ class RereadStore(Protocol):
 
 class PriceStore(Protocol):
     def add_sold(self, samples: Sequence[SoldSample]) -> int:
-        """Returns how many were new; a known (listing_id, model_id) is ignored."""
+        """Returns how many were new. A known (listing_id, model_id) keeps what it has, but takes
+        the title if it had none (None): it has then been checked by the rules of today."""
+        ...
+
+    def drop_sold(self, listing_ids: Sequence[str], model_ids: Sequence[str]) -> int:
+        """Delete the samples of these listings under these models: read again, they no longer
+        count. Returns how many there were."""
         ...
 
     def sold_since(self, model_id: str, kind: PriceKind, since: datetime) -> list[SoldSample]:

@@ -147,8 +147,16 @@ class FakeStore:
     def add_sold(self, samples: Sequence[SoldSample]) -> int:
         before = len(self._sold)
         for s in samples:
-            self._sold.setdefault((s.listing_id, s.model_id), s)
+            old = self._sold.setdefault((s.listing_id, s.model_id), s)
+            if old.title is None:
+                self._sold[s.listing_id, s.model_id] = old.model_copy(update={"title": s.title})
         return len(self._sold) - before
+
+    def drop_sold(self, listing_ids: Sequence[str], model_ids: Sequence[str]) -> int:
+        keys = [(i, m) for i in listing_ids for m in model_ids if (i, m) in self._sold]
+        for key in keys:
+            del self._sold[key]
+        return len(keys)
 
     def sold_since(self, model_id: str, kind: PriceKind, since: datetime) -> list[SoldSample]:
         found = [
@@ -346,6 +354,9 @@ class FakeStore:
         stale = [k for k, s in self._sold.items() if s.seen_sold_at < now - timedelta(days=90)]
         for sold in stale:
             del self._sold[sold]
+        for key, s in self._sold.items():
+            if s.seen_sold_at < cutoff and s.title:
+                self._sold[key] = s.model_copy(update={"title": ""})
         return PurgeReport(listings_stripped=stripped, sold_samples_deleted=len(stale))
 
     def close(self) -> None:

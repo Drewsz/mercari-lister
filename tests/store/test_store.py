@@ -20,6 +20,7 @@ from contracts.models import (
     FilterResult,
     JudgeResult,
     Outcome,
+    PriceKind,
     ReadStage,
     RereadEntry,
     WatchSpec,
@@ -238,3 +239,36 @@ def test_an_unknown_database_is_refused_untouched(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="version 1"):
         open_store(tmp_path, FakeClock())
     assert (tmp_path / "app.db").read_bytes() == before
+
+
+def test_a_version_2_database_is_converted_and_sold_titles_follow_the_30_days(
+    tmp_path: Path,
+) -> None:
+    clock = FakeClock()
+    open_store(tmp_path, clock).close()
+    seen = clock.now().isoformat(timespec="microseconds")
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.executescript("ALTER TABLE sold_samples DROP COLUMN title; PRAGMA user_version = 2;")
+    db.execute("INSERT INTO sold_samples VALUES ('m1', 'ags-001', 'normal', 5000, ?)", (seen,))
+    db.execute("INSERT INTO sold_samples VALUES ('m2', 'ags-001', 'normal', 900, ?)", (seen,))
+    db.commit()
+    db.close()
+
+    store = open_store(tmp_path, clock)
+    old = store.sold_since("ags-001", PriceKind.NORMAL, clock.now())
+    assert [(s.listing_id, s.total_jpy, s.title) for s in old] == [
+        ("m1", 5000, None),
+        ("m2", 900, None),
+    ]
+    # Read again: the one that still counts gets its title, the other goes.
+    again = old[0].model_copy(update={"title": "SECRET-sold 本体", "total_jpy": 1})
+    assert store.add_sold([again]) == 0
+    assert store.drop_sold(["m2", "m3"], ["ags-001", "ags-101"]) == 1
+    (kept,) = store.sold_since("ags-001", PriceKind.NORMAL, clock.now())
+    assert (kept.total_jpy, kept.title) == (5000, "SECRET-sold 本体")
+
+    clock.jump(timedelta(days=30, seconds=1))
+    assert store.purge(clock.now()).sold_samples_deleted == 0
+    (kept,) = store.sold_since("ags-001", PriceKind.NORMAL, clock.now() - timedelta(days=60))
+    assert kept.title == ""  # emptied, and not None: it was checked and still counts
+    assert b"SECRET-sold" not in b"".join(p.read_bytes() for p in tmp_path.iterdir())

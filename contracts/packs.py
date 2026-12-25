@@ -82,6 +82,11 @@ COMMON_WORDS = Words(
         "おまとめ",
     ),
 )
+# Junk words that often only mean "no returns". A unit marked by these alone may still be priced
+# as working: see PricingEngine.classify.
+AS_IS_WORDS = ("ジャンク", "現状品", "現状渡し")
+# Words that name a flaw whatever else is said: with one of them a unit is never "as is" only.
+FLAW_WORDS = ("難あり", "難有", "訳あり", "訳有", "わけあり", "ワケあり")
 # A title with one of these offers the unit itself, whatever Words.accessory it names.
 UNIT_WORDS = ("本体", "動作品", "付", "セット", "なし", "無し", "欠品")
 # A skip word ending in のみ ("only") is also cancelled when one of these follows it directly:
@@ -130,6 +135,21 @@ class ProductModel(Model):
 
 
 class PackModel(ProductModel):
+    cites: Cites
+
+
+class Extra(Model):
+    """Something worth money that may come with the product, such as a costly add-on. Its usual
+    price comes from its own sold search; a listing that includes a working one is worth a share
+    of it more (contracts.rules.EXTRA_PERCENT). Sold alone it is an accessory and never alerts."""
+
+    id: Slug  # unique among all models and extras; its usual price is filed under it
+    name: str  # English; told to the judge and shown in alerts
+    names: Annotated[tuple[str, ...], Field(min_length=1)]  # how sellers name it; matched as names
+    sold_keywords: str = Field(min_length=1)  # the one daily sold search
+    counts_if: str = ""  # for the judge: what it needs to be worth its price, e.g. "with its disc"
+    # A sold title with one of these is not this extra alone and complete: left out of its price.
+    skip: tuple[str, ...] = ()
     cites: Cites
 
 
@@ -189,12 +209,16 @@ class Knowledge(Model):
     alteration_signs: tuple[Sign, ...] = ()  # changed by someone other than the maker
     model_signs: tuple[Sign, ...] = ()  # how to tell the models apart; not a fault, not a mod
     complete: Complete = Complete()
+    extras: tuple[Extra, ...] = ()  # add-ons worth money; a watch without a pack has none
     # Whether a unit can be switched on. If so, "not applicable" is no answer to "does it work".
     # None = the judge decides.
     can_be_tested: bool | None = None
 
     def model(self, model_id: str) -> ProductModel | None:
         return next((m for m in self.models if m.id == model_id), None)
+
+    def addon(self, extra_id: str) -> Extra | None:
+        return next((e for e in self.extras if e.id == extra_id), None)
 
     def price_model(self, model_id: str) -> str:
         """The model whose usual price and max price apply. KeyError if not one of these."""
@@ -223,9 +247,9 @@ class Pack(Knowledge):
     @model_validator(mode="after")
     def _check(self) -> Self:
         base = {m.id for m in self.models if m.variant_of is None}
-        ids = [m.id for m in self.models]
+        ids = [m.id for m in self.models] + [e.id for e in self.extras]
         if len(ids) != len(set(ids)):
-            raise ValueError("duplicate model id")
+            raise ValueError("duplicate model or extra id")
         if any(i[0] == "w" and i[1:].isdigit() for i in (self.id, *ids)):
             raise ValueError("ids like w1 are kept for watches")
         for m in self.models:
@@ -234,6 +258,7 @@ class Pack(Knowledge):
         known = {s.id for s in self.sources}
         signs = (*self.faults, *self.fake_signs, *self.alteration_signs, *self.model_signs)
         cited = {c for m in self.models for c in m.cites} | {c for s in signs for c in s.cites}
+        cited |= {c for e in self.extras for c in e.cites}
         if missing := cited - known:
             raise ValueError(f"cites unknown sources: {sorted(missing)}")
         return self
@@ -323,10 +348,10 @@ def load_packs(packs_dir: Path) -> dict[str, Pack]:
 def check_model_ids(packs: Mapping[str, Pack]) -> None:
     owners: dict[str, str] = {}
     for pack in packs.values():
-        for m in pack.models:
-            if m.id in owners:
-                raise PackError(f"model id {m.id} is in both {owners[m.id]} and {pack.id}")
-            owners[m.id] = pack.id
+        for i in (*(m.id for m in pack.models), *(e.id for e in pack.extras)):
+            if i in owners:
+                raise PackError(f"model id {i} is in both {owners[i]} and {pack.id}")
+            owners[i] = pack.id
 
 
 def read_jsonl(path: Path) -> Iterator[tuple[int, str]]:

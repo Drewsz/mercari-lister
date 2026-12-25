@@ -21,7 +21,7 @@ from contracts.models import (
     WatchDay,
     Works,
 )
-from contracts.rules import JST, no_poll_limit
+from contracts.rules import JST, no_poll_limit, unit_total_jpy
 from contracts.watches import Targets
 
 CAPTION_LIMIT = 1024  # Bot API: "0-1024 characters after entities parsing"
@@ -124,6 +124,8 @@ _WORKS = {
 # Risk lines of the pricing package. Those named in neither list are what Claude saw on this very
 # unit, and stand between the two.
 _WORST = (
+    "lot of",
+    "seller sells it as junk",
     "listing text tries",
     "possibly fake",
     "cannot tell if genuine",
@@ -177,13 +179,21 @@ def alert_text(alert: Alert, now: datetime) -> str:
 
 def _estimated(decision: DealDecision) -> bool:
     """Junk valued from the price of working units."""
-    usual, worth = decision.usual, decision.worth_jpy
+    usual, worth = decision.usual, _unit_worth(decision)
     return usual is not None and worth is not None and worth != usual.median_jpy
+
+
+def _unit_worth(decision: DealDecision) -> int | None:
+    """Of one unit, without extras. Alerts from before lots have only the one figure."""
+    return decision.worth_jpy if decision.unit_worth_jpy is None else decision.unit_worth_jpy
 
 
 def _offer(alert: Alert) -> str:
     decision = alert.decision
     line = f"{esc(clip(alert.model_name, 40))} {yen(decision.total_jpy)}"
+    if decision.units > 1:
+        each = unit_total_jpy(decision.total_jpy, decision.units)
+        line += f" · lot of {decision.units}, {yen(each)} each"
     below = decision.percent_below
     if below is not None and (below > 0 or DealReason.BELOW_USUAL in decision.reasons):
         line += f" · {below}% under " + ("estimate" if _estimated(decision) else "usual")
@@ -207,7 +217,9 @@ def _marks(alert: Alert) -> list[str]:
     unit = alert.decision.classification
     named = [(unit.junk, "JUNK"), (unit.modded, "MODDED"), (unit.unclear, "CHECK YOURSELF")]
     marks = [mark for on, mark in named if on] or [Heading.GOOD.value]
-    if unit.bundle:
+    if alert.decision.units > 1:
+        marks.append(f"LOT OF {alert.decision.units}")
+    elif unit.bundle:
         marks.append("BUNDLE")
     if alert.late:
         marks.append("LATE, may be gone")
@@ -245,14 +257,18 @@ def _prices(alert: Alert) -> list[str]:
         what = "Usual junk price" if usual.kind is PriceKind.JUNK else "Usual price"
         if usual.model_id != alert.model_id:
             what += f" of {usual.model_id}"
-        if decision.classification.bundle:
+        if decision.units > 1:
+            what += ", one unit"
+        elif decision.classification.bundle:
             what += ", product only"
         lines = [f"{what}: {yen(usual.median_jpy)}, from {usual.sample_count} sales"]
-        if decision.worth_jpy is not None and _estimated(decision):
-            lines = [
-                f"Worth as junk: about {yen(decision.worth_jpy)}, an estimate from working units",
-                *lines,
-            ]
+        one = _unit_worth(decision)
+        if one is not None and _estimated(decision):
+            lines = [f"Worth as junk: about {yen(one)}, an estimate from working units", *lines]
+        if decision.extras_jpy and decision.worth_jpy is not None:
+            lines.append(
+                f"Extras add {yen(decision.extras_jpy)}: worth {yen(decision.worth_jpy)} in all"
+            )
     if DealReason.BELOW_MAX in decision.reasons and decision.owner_max_jpy is not None:
         lines.append(f"Within your max of {yen(decision.owner_max_jpy)}")
     if alert.trigger is AlertTrigger.PRICE_DROP:

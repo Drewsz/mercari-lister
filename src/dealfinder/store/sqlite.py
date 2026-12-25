@@ -259,14 +259,28 @@ class SqliteStore:
 
     # prices
     def add_sold(self, samples: Sequence[SoldSample]) -> int:
+        """A known one only gets its title, if it had none: then it has been checked again."""
+        count = "SELECT count(*) FROM sold_samples"
         with transaction(self._db) as db:
-            before = db.total_changes
+            before = db.execute(count).fetchone()[0]
             db.executemany(
-                """INSERT INTO sold_samples VALUES
-                    (:listing_id, :model_id, :kind, :total_jpy, :seen_sold_at)
-                ON CONFLICT (listing_id, model_id) DO NOTHING""",
+                """INSERT INTO sold_samples
+                    (listing_id, model_id, kind, total_jpy, seen_sold_at, title)
+                VALUES (:listing_id, :model_id, :kind, :total_jpy, :seen_sold_at, :title)
+                ON CONFLICT (listing_id, model_id) DO UPDATE SET title = excluded.title
+                    WHERE sold_samples.title IS NULL""",
                 [_params(s) for s in samples],
             )
+            return int(db.execute(count).fetchone()[0] - before)
+
+    def drop_sold(self, listing_ids: Sequence[str], model_ids: Sequence[str]) -> int:
+        with transaction(self._db) as db:
+            before = db.total_changes
+            for model_id in model_ids:
+                db.executemany(
+                    "DELETE FROM sold_samples WHERE listing_id = ? AND model_id = ?",
+                    [(listing_id, model_id) for listing_id in listing_ids],
+                )
             return db.total_changes - before
 
     def sold_since(self, model_id: str, kind: PriceKind, since: datetime) -> list[SoldSample]:
@@ -546,6 +560,9 @@ class SqliteStore:
             sold = db.execute(
                 "DELETE FROM sold_samples WHERE seen_sold_at < ?", (_text(now - SOLD_RETENTION),)
             ).rowcount
+            db.execute(  # seller text like any other; '' and not NULL, so that it still counts
+                "UPDATE sold_samples SET title = '' WHERE seen_sold_at < ? AND title != ''", cutoff
+            )
         scrub(self._db)
         return PurgeReport(listings_stripped=stripped, sold_samples_deleted=sold)
 

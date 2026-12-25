@@ -41,6 +41,14 @@ def sold_total_jpy(listing: ListingSummary, deal: DealConfig) -> int:
 
 
 JUNK_PERCENT = 70  # junk sells for about this much of a working unit (measured on 12 models)
+# A listing with a working extra (packs.Extra) is worth this much of the extra's usual price more.
+# Half, because inside a set it sells for less than alone, and nobody has tested it for us.
+EXTRA_PERCENT = 50
+
+
+def unit_total_jpy(total_jpy: int, units: int) -> int:
+    """What one unit of a lot costs, rounded up."""
+    return -(-total_jpy // max(units, 1))
 
 
 def is_below_usual(

@@ -178,7 +178,8 @@ class Targets(Mapping[str, Target]):
         return [*(d for d in self.demands() if d.watch_id != watch_id), extra]
 
     def price_jobs(self) -> list[PriceJob]:
-        """For the active watches, one per base model that some watch can alert on."""
+        """For the active watches, one per base model that some watch can alert on, and one per
+        extra of their packs (Extra.id stands in model_id)."""
         jobs: dict[str, PriceJob] = {}
         for t in self.active():
             for base in (m for m in t.models if m.sold_keywords):
@@ -190,6 +191,12 @@ class Targets(Mapping[str, Target]):
                     continue
                 priced = tuple(m.id for m in family if m.pricing != "base")
                 jobs[base.id] = PriceJob(base.id, base.sold_keywords or "", t.watch_id, priced)
+        for t in self.active():  # after the models: their prices matter more
+            for extra in t.extras:
+                if extra.id not in jobs:
+                    jobs[extra.id] = PriceJob(
+                        extra.id, extra.sold_keywords, t.watch_id, (extra.id,)
+                    )
         return list(jobs.values())
 
 

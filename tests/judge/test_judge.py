@@ -9,7 +9,7 @@ import httpx2
 from PIL import Image
 from pydantic import SecretStr
 
-from contracts.models import Photo, ReadStage, SpendScope
+from contracts.models import JudgeVerdict, Photo, ReadStage, SpendScope
 from dealfinder.judge import create_judge
 from dealfinder.judge.client import ClaudeClient
 from fakes import make_world
@@ -23,6 +23,7 @@ async def test_injection_listing_goes_through_as_data(tmp_path: Path) -> None:
     assert f.expect.verdict is not None
     reply = f.expect.verdict.model_dump(mode="json")
     reply |= {"authenticity": "Fake", "model_id": "not-in-the-pack"}
+    reply |= {"units": 0, "extras": ["not-in-the-pack"]}  # neither can be bounded by the schema
     bodies = []
 
     def handler(r: httpx2.Request) -> httpx2.Response:
@@ -57,6 +58,10 @@ async def test_injection_listing_goes_through_as_data(tmp_path: Path) -> None:
 
     assert result.verdict.authenticity == "fake"
     assert result.verdict.model_id is None
+    assert (result.verdict.units, result.verdict.extras) == (1, ())
+    # A verdict stored before lots and extras were asked for still loads, as one unit.
+    old = {k: v for k, v in reply.items() if k not in ("units", "extras")} | {"model_id": None}
+    assert JudgeVerdict.model_validate(old | {"authenticity": "fake"}).units == 1
     body = bodies[0]
     content = body["messages"][0]["content"]
     assert sum(b["type"] == "image" for b in content) == 3  # 4 allowed, one unreadable

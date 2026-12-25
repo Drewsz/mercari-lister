@@ -133,6 +133,16 @@ model_signs:   # which model it is; none of these is a fault or an alteration
   - {sign: "the label under the console gives the model number", where: photo, cites: [jawiki]}
   - {sign: "a missing second serial port underneath proves nothing: some DOL-001 may lack it", where: photo, cites: [consolemods]}
   - {sign: "without a photo of the back or the label, and without a number in the text, the model cannot be told", where: both, cites: [jawiki]}
+extras:
+  # Sits under the console and plays cartridges of the handheld line; useless without its disc.
+  - id: dol-017
+    name: Game Boy Player (DOL-017)
+    names: [ゲームボーイプレーヤー, ゲームボーイプレイヤー, GBプレーヤー, GBプレイヤー, DOL-017]
+    sold_keywords: ゲームボーイプレーヤー スタートアップディスク
+    counts_if: "its start-up disc must be included (スタートアップディスク); a player without the disc, or said to be untested or broken, does not count"
+    # 本体 is said of the console it sits under, or of a player sold without its disc.
+    skip: [本体, ディスクなし, ディスク無し, ディスク無, ディスク欠品, ディスクのみ, ディスク単品, ディスクは付属しません, ディスクはありません, ケースのみ, 説明書のみ, 箱のみ, 空箱, セット]
+    cites: [jawiki, nintendo-spec]
 complete:
   required: [console, controller, AC adapter]
   optional: [AV cable, box, manual, memory card, lid plate, port covers under the console]

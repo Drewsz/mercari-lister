@@ -189,6 +189,10 @@ class FilterResult(Model):
     junk: bool = False  # ジャンク, 動作未確認, 現状品
     mods: tuple[Slug, ...] = ()  # kinds of modification the pack knows and the text names
     bundle: bool = False  # まとめ, with games
+    # The junk mark rests only on words in the description that may just mean "no returns"
+    # (packs.AS_IS_WORDS), and no flaw is named. Only then may a second read price the unit as
+    # working. Never true for a search result: a title that says junk means it.
+    as_is: bool = False
     matched_words: tuple[str, ...] = ()  # words behind the drop or the marks, for the log
 
     @property
@@ -287,6 +291,14 @@ class JudgeVerdict(Model):
     reasons: tuple[str, ...]  # short English phrases, most important first
     must_haves: MustHaves
     unmet: tuple[str, ...]  # the must-have lines that are NOT_MET or UNCLEAR
+    # Added with prompt 2026-12-25.1. The defaults are what a stored verdict from before says: one
+    # unit, no extras, which prices it as it was priced then.
+    # How many units of the product are for sale together. For a lot, works, damage_level and
+    # missing_parts are those of the worst unit.
+    units: int = Field(default=1, ge=1, le=99)
+    # Ids from Target.extras that are included, complete and not said or shown to be broken or
+    # untested.
+    extras: tuple[str, ...] = ()
 
 
 class ReadStage(StrEnum):
@@ -403,12 +415,18 @@ class SoldSample(Model):
     kind: PriceKind
     total_jpy: Yen  # contracts.rules.sold_total_jpy: unknown shipping adds nothing
     seen_sold_at: UtcDatetime  # when we first read it on a sold page; the time of sale is unknown
+    # UNTRUSTED. Kept so that a usual price can be checked by eye; "" once emptied after 30 days.
+    # None = read before titles were kept, by rules that took accessories for units.
+    title: str | None = None
 
 
 class UsualPrice(Model):
     """Median of the samples whose seen_sold_at is in the last 60 days. The page is sorted by
     listing time, so the first one read for a new watch may hold older sales. `median_jpy` is None
-    when there are fewer than 8 (config: deal.min_sales), which reads "not enough data"."""
+    when there are fewer than 8 (config: deal.min_sales), which reads "not enough data".
+
+    Samples from before titles were kept cannot be checked. They count only until 8 that can be
+    have been read; `sample_count` is the number that counted."""
 
     model_id: Slug  # prices belong to models, so watches on the same pack share them
     kind: PriceKind
@@ -473,19 +491,24 @@ class DealInput(Model):
     filter_result: FilterResult
     verdict: JudgeVerdict | None  # None = text filters only (no key, over the cap, bad response)
     unconfirmed: bool = False  # the second read was due but failed; forces `unclear`
+    second_read: bool = False  # `verdict` is from the second read; only that clears an as-is mark
 
 
 class DealDecision(Model):
     outcome: Outcome
     classification: Classification
-    total_jpy: Yen
-    usual: UsualPrice | None  # the one compared with; None if the model is unknown
-    # What the unit is taken to be worth. Differs from usual.median_jpy only for junk that is
-    # valued from working units (rules.JUNK_PERCENT): then it is an estimate.
+    total_jpy: Yen  # of the whole listing, lots included
+    usual: UsualPrice | None  # the one compared with, for ONE unit; None if the model is unknown
+    # What the whole listing is taken to be worth: `units` times `unit_worth_jpy`, plus
+    # `extras_jpy`. For one unit without extras it differs from usual.median_jpy only for junk
+    # that is valued from working units (rules.JUNK_PERCENT): then it is an estimate.
     worth_jpy: Yen | None = None
+    units: int = Field(default=1, ge=1)  # more than 1: a lot, priced per unit
+    unit_worth_jpy: Yen | None = None  # None in decisions stored before lots: then worth_jpy
+    extras_jpy: Yen = 0  # rules.EXTRA_PERCENT of the usual prices of the extras that count
     owner_max_jpy: Yen | None
     reasons: tuple[DealReason, ...] = ()  # non-empty exactly when outcome is ALERT
-    percent_below: int | None = None  # 30 = 30% below worth_jpy; negative = above
+    percent_below: int | None = None  # 30 = total_jpy is 30% below worth_jpy; negative = above
     risks: tuple[str, ...] = ()  # short English lines for the alert
     excluded_by: str | None = None  # contracts.rules.excluded_by, exactly when SWITCHED_OFF
 
@@ -825,7 +848,7 @@ class HealthStatus(Model):
 
 class PurgeReport(Model):
     listings_stripped: int = Field(ge=0)
-    sold_samples_deleted: int = Field(ge=0)
+    sold_samples_deleted: int = Field(ge=0)  # the titles of others are emptied after 30 days
 
 
 class RequestCount(Model):

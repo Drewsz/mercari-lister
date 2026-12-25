@@ -9,7 +9,9 @@ from pathlib import Path
 import contracts
 from contracts.errors import ConfigError, NotFound, StoreError
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+# From this version to the next. Each keeps every row.
+MIGRATIONS = {2: "ALTER TABLE sold_samples ADD COLUMN title TEXT"}
 SCHEMA = Path(contracts.__file__).with_name("schema.sql")
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ def connect(path: Path) -> sqlite3.Connection:
         if _is_empty(db):
             _create(db)
         _check(db, path)
+        _migrate(db)
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA journal_mode = WAL")
         # A commit must survive a power cut, or an alert could go out twice. On macOS only
@@ -64,11 +67,21 @@ def _check(db: sqlite3.Connection, path: Path) -> None:
     if not db.execute("SELECT 1 FROM sqlite_schema WHERE name = 'listings'").fetchone():
         raise ConfigError(f"{path} is another program's or the ledger's database; not touched")
     version = _version(db)
-    if version != SCHEMA_VERSION:
+    if version != SCHEMA_VERSION and version not in MIGRATIONS:
         raise ConfigError(
             f"{path} has schema version {version}, this app needs {SCHEMA_VERSION} and cannot"
             " convert it; not touched. Move the file away to start with a new one"
         )
+
+
+def _migrate(db: sqlite3.Connection) -> None:
+    """One step at a time, each all or nothing with its new version number."""
+    while (version := _version(db)) in MIGRATIONS:
+        with transaction(db):
+            if _version(db) == version:  # again, now that we hold the lock
+                db.execute(MIGRATIONS[version])
+                db.execute(f"PRAGMA user_version = {version + 1}")
+        log.info("database converted from version %d to %d", version, version + 1)
 
 
 @contextmanager

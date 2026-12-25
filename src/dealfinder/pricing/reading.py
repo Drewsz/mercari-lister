@@ -14,6 +14,7 @@ from contracts.models import (
     Works,
 )
 from contracts.packs import ProductModel, Target
+from contracts.rules import unit_total_jpy
 
 
 def reject_reason(f: FilterResult, v: JudgeVerdict | None) -> str | None:
@@ -23,6 +24,31 @@ def reject_reason(f: FilterResult, v: JudgeVerdict | None) -> str | None:
         if v.item_kind not in (ItemKind.PRODUCT, ItemKind.UNCLEAR):
             return v.item_kind.value
     return f.drop_reason.value if f.drop_reason else None
+
+
+def only_sold_as_is(f: FilterResult, v: JudgeVerdict | None) -> bool:
+    """The seller calls it junk, but only in words that may just mean "no returns", and the read
+    found a working unit with nothing major against it. A named flaw, or any doubt, keeps the
+    mark."""
+    return (
+        f.as_is
+        and v is not None
+        and v.item_kind is ItemKind.PRODUCT
+        and v.works is Works.YES
+        and v.damage_level in (Damage.NONE, Damage.MINOR)
+        and not v.missing_parts
+        and v.confidence is not Confidence.LOW
+        and v.photo_quality is not PhotoQuality.UNUSABLE
+        and not v.instructions_in_listing
+    )
+
+
+def lot_risks(units: int, total_jpy: int, *, junk: bool) -> tuple[str, ...]:
+    if units <= 1:
+        return ()
+    each = unit_total_jpy(total_jpy, units)
+    # The verdict is about the worst unit, so one that fails makes junk of them all.
+    return (f"lot of {units}: ¥{each:,} each, compared as {'junk' if junk else 'working'} units",)
 
 
 def alterations(v: JudgeVerdict | None) -> tuple[str, ...]:
@@ -89,6 +115,8 @@ def risks(target: Target, model: ProductModel, deal: DealInput) -> tuple[str, ..
     here."""
     v = deal.verdict
     lines = [model.flag] if model.flag else []
+    if deal.second_read and not deal.unconfirmed and only_sold_as_is(deal.filter_result, v):
+        lines.append("seller sells it as junk (no returns); read as working")
     lines += doubts(target, deal.filter_result, v)
     if deal.unconfirmed:
         lines.append("second check failed")

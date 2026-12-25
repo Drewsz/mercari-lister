@@ -119,24 +119,23 @@ class Reader:
         if may_alert and key in self._glances:
             done.pop(ReadStage.FIRST, None)
         verdict = done.get(ReadStage.SECOND) or done.get(ReadStage.FIRST)
+        confirmed = ReadStage.SECOND in done
         if verdict is None:
             verdict = await self._first(
                 listing, found, photos, stamp, steered, full=may_alert, last_try=last_try
             )
         elif steered:
             verdict = verdict.model_copy(update={"instructions_in_listing": True})
-        decision = self._decide(listing, found, verdict)
-        if decision.outcome is Outcome.ALERT and verdict is not None and key in self._glances:
+        decision = self._decide(listing, found, verdict, second_read=confirmed)
+        if verdict is None or confirmed:
+            return Reading(decision, verdict is not None, verdict.works if verdict else None)
+        if key in self._glances and self._worth_more(listing, found, verdict, decision):
             steered = steered or verdict.instructions_in_listing
             verdict = await self._first(
                 listing, found, photos, stamp, steered, full=True, last_try=last_try
             )
             decision = self._decide(listing, found, verdict)
-        if (
-            decision.outcome is Outcome.ALERT
-            and verdict is not None
-            and ReadStage.SECOND not in done
-        ):
+        if verdict is not None and self._worth_more(listing, found, verdict, decision):
             second = None
             if self._budget.take_second_read(watch_id):
                 steered = steered or verdict.instructions_in_listing
@@ -144,9 +143,28 @@ class Reader:
                     second = await self._ask(
                         listing, found, photos, ReadStage.SECOND, stamp, steered
                     )
-            verdict = second or verdict
-            decision = self._decide(listing, found, verdict, unconfirmed=second is None)
+            if second is not None:
+                verdict = second
+                decision = self._decide(listing, found, second, second_read=True)
+            elif decision.outcome is Outcome.ALERT:
+                decision = self._decide(listing, found, verdict, unconfirmed=True)
         return Reading(decision, verdict is not None, verdict.works if verdict else None)
+
+    def _worth_more(
+        self,
+        listing: ListingDetail,
+        found: FilterResult,
+        verdict: JudgeVerdict,
+        decision: DealDecision,
+    ) -> bool:
+        """Whether a further read could lead to an alert: it alerts as it is, or the seller calls
+        it junk in words that may only mean "no returns" (FilterResult.as_is) and it would alert
+        as a working unit. The second read then decides which it is; without it, it stays junk."""
+        if decision.outcome is Outcome.ALERT:
+            return True
+        if not found.as_is:
+            return False
+        return self._decide(listing, found, verdict, second_read=True).outcome is Outcome.ALERT
 
     async def _first(
         self,
@@ -202,10 +220,15 @@ class Reader:
         verdict: JudgeVerdict | None,
         *,
         unconfirmed: bool = False,
+        second_read: bool = False,
     ) -> DealDecision:
         return self._pricing.decide(
             DealInput(
-                listing=listing, filter_result=found, verdict=verdict, unconfirmed=unconfirmed
+                listing=listing,
+                filter_result=found,
+                verdict=verdict,
+                unconfirmed=unconfirmed,
+                second_read=second_read,
             )
         )
 

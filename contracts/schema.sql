@@ -2,7 +2,7 @@
 -- Datetimes: ISO 8601 text in UTC with fixed width, 'YYYY-MM-DDTHH:MM:SS.ffffff+00:00', so that
 -- text order is time order. Booleans: 0 or 1. Yen: INTEGER. JSON columns hold model_dump_json().
 -- Set on every connection: PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL.
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 -- Opened listings, one row for each watch that opened it. Kept for relist matching; nothing here
 -- identifies a seller.
@@ -62,6 +62,9 @@ CREATE TABLE sold_samples (
     kind       TEXT NOT NULL CHECK (kind IN ('normal', 'junk')),
     total_jpy  INTEGER NOT NULL CHECK (total_jpy >= 0),
     seen_sold_at TEXT NOT NULL,
+    -- Seller text, kept so that a usual price can be checked by eye. Emptied ('') after 30 days.
+    -- NULL = read before version 3, by rules that took accessories for units: see UsualPrice.
+    title      TEXT,
     PRIMARY KEY (listing_id, model_id)
 ) STRICT;
 CREATE INDEX sold_samples_window ON sold_samples (model_id, kind, seen_sold_at DESC);

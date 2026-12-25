@@ -29,6 +29,7 @@ from contracts.models import (
     NearMiss,
     NoticeKind,
     Outcome,
+    ReadStage,
     RereadEntry,
     StoredListing,
     WatchSpec,
@@ -37,7 +38,14 @@ from contracts.models import (
 from contracts.rules import owner_max_jpy, total_price_jpy
 from dealfinder.pipeline.days import Days, Fate
 from dealfinder.pipeline.prices import Prices
-from dealfinder.pipeline.reach import MARGIN_PERCENT, alert_price, deal_price, price_models
+from dealfinder.pipeline.reach import (
+    MARGIN_PERCENT,
+    alert_price,
+    deal_price,
+    price_models,
+    reach_price,
+    surely_junk,
+)
 from dealfinder.pipeline.reading import NoAnswer, Photos, Reader, Reading
 from dealfinder.pipeline.schedule import Changed, Schedule
 from dealfinder.pipeline.sending import Sender
@@ -149,7 +157,9 @@ class Listings:
         elif there:
             new_above = max(there)
         for place, listing in enumerate(listings):
-            again, price = listing.listing_id in before, listing.price_jpy
+            again, real = listing.listing_id in before, listing.price_jpy
+            # Per unit of a lot, and less its extras: what the search-page rules compare.
+            price = reach_price(self._targets[watch_id], listing.title, real, self._prices.usual)
             known = known or again
             lowest = left.get(listing.listing_id)
             cheaper = lowest is not None and price < lowest
@@ -174,7 +184,7 @@ class Listings:
             elif self._deduper.is_seen(new.listing_id, watch_id):
                 record = self._store.get_record(new.listing_id, watch_id)
                 known = known or bool(record and last and record.first_seen_at <= last)
-                if (lowest is None or cheaper) and record and self._has_fallen(price, record):
+                if (lowest is None or cheaper) and record and self._has_fallen(real, record):
                     left[listing.listing_id] = price  # so that it is read again only once
                     self._saved.fallen.append((listing.listing_id, watch_id))
             elif (again or lowest is not None) and not relook and not cheaper:
@@ -524,8 +534,10 @@ class Listings:
             self._save(listing, found, photo_hash, total)
             return
         if record is None or candidate.trigger is None:
-            if _above(total, self._highest(watch_id, found.model_id, found.junk)):
-                self._leave(candidate, listing.price_jpy)  # the caller saves
+            target = self._targets[watch_id]
+            reach = reach_price(target, listing.title, total, self._prices.usual)
+            if _above(reach, self._highest(watch_id, found.model_id, surely_junk(found))):
+                self._leave(candidate, reach - (total - listing.price_jpy))  # the caller saves
                 self._days.count(watch_id, "too_dear")
                 return
             photo_hash = await self._first_photo_hash(listing, photos, watch_id, stamp)
@@ -886,7 +898,10 @@ class Listings:
             # It says nothing on the new wishes. Hope for the best; an alert is read again first.
             met = MustHaves.MET if must_have else MustHaves.NONE_ASKED
             verdict = verdict.model_copy(update={"must_haves": met, "unmet": ()})
-        deal = DealInput(listing=stored.detail, filter_result=found, verdict=verdict)
+        second = bool(results) and results[-1].stage is ReadStage.SECOND
+        deal = DealInput(
+            listing=stored.detail, filter_result=found, verdict=verdict, second_read=second
+        )
         return self._pricing.decide(deal)
 
     def _may_alert(self, stored: StoredListing) -> bool:

@@ -65,8 +65,18 @@ def test_summary_does_not_read_the_description(w: World, f: ListingFilter) -> No
     ("group", "title", "counts_as"),
     [
         ("gb-micro", "ゲームボーイミクロ 本体", ("oxy-001", PriceKind.NORMAL)),
-        ("gb-micro", "ゲームボーイミクロ ジャンク", ("oxy-001", PriceKind.JUNK)),
-        ("gb-micro", "ゲームボーイミクロ ファミコンカラー", ("oxy-001-famicom", PriceKind.NORMAL)),
+        ("gb-micro", "ゲームボーイミクロ 本体 ジャンク", ("oxy-001", PriceKind.JUNK)),
+        (
+            "gb-micro",
+            "ゲームボーイミクロ 本体 ファミコンカラー",
+            ("oxy-001-famicom", PriceKind.NORMAL),
+        ),
+        # The title must offer the unit: games and accessories carry the product's name too.
+        ("gb-micro", "ゲームボーイミクロ ブラック", None),
+        ("gb-micro", "OXY-001 ブラック", ("oxy-001", PriceKind.NORMAL)),
+        ("gb-micro", "OXY-001 充電器", None),
+        ("gb-micro", "OXY-001 本体 充電器付き", ("oxy-001", PriceKind.NORMAL)),
+        ("gb-micro", "ゲームボーイミクロ 本体 3台", None),  # a lot
         ("gba-sp", "GBA SP AGS−101", None),  # a variant without its own price, odd dash
         ("gba-sp", "GBA SP まとめ", None),
         ("gba-sp", "GBA SP 2台セット", None),

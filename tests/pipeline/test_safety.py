@@ -23,6 +23,7 @@ from contracts.models import (
     Alert,
     AlertState,
     Comment,
+    Damage,
     Heading,
     ItemKind,
     JudgeResult,
@@ -577,6 +578,33 @@ async def test_a_verdict_on_one_photo_decides_no_alert(w: World, tmp_path: Path)
     await run_for(w, start(w), 60)
     assert shown == [1, 4, 10]
     assert sent_ids(w) == ["m30000"]
+
+
+@pytest.mark.parametrize("sound", [True, False])
+async def test_sold_as_junk_gets_a_second_read_and_alerts_only_if_that_finds_it_working(
+    w: World, tmp_path: Path, sound: bool
+) -> None:
+    """Too dear for junk, a deal as a working unit, and "junk" only in words that may mean no
+    returns: the second read decides, and the first alone never does."""
+    w, watch_id = lens_world(tmp_path, on_sale=0, price_jpy=0)
+    offer(
+        w, "m30000", 5_500, description="動作確認済みです。古い物なのでジャンク扱いでお願いします"
+    )
+    if not sound:
+        good = w.judge.verdicts["m30000", ReadStage.SECOND]
+        w.judge.verdicts["m30000", ReadStage.SECOND] = good.model_copy(
+            update={"damage_level": Damage.MAJOR, "damage": ("lines across the screen",)}
+        )
+    await run_for(w, start(w), 60)
+    stored = w.store.get_stored("m30000", watch_id)
+    assert stored is not None
+    assert stored.filter_result.as_is
+    assert [r.stage for r in stored.results] == [ReadStage.FIRST, ReadStage.SECOND]
+    assert sent_ids(w) == (["m30000"] if sound else [])
+    if sound:
+        decision = w.telegram.alerts[0][0].decision
+        assert not decision.classification.junk
+        assert any(line.startswith("seller sells it as junk") for line in decision.risks)
 
 
 async def test_one_report_each_morning(w: World) -> None:

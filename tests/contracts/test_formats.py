@@ -146,7 +146,7 @@ def test_labels(tmp_path: Path) -> None:
             load_labels(path)
 
 
-@pytest.mark.parametrize(("name", "version"), [("schema.sql", 2), ("ledger.sql", 1)])
+@pytest.mark.parametrize(("name", "version"), [("schema.sql", 3), ("ledger.sql", 1)])
 def test_sql_loads(name: str, version: int) -> None:
     with sqlite3.connect(":memory:") as db:
         db.executescript((CONTRACTS / name).read_text(encoding="utf-8"))

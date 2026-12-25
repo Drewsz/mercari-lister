@@ -4,13 +4,16 @@ import pytest
 
 from contracts.matching import (
     check_names,
+    classify_sold,
+    extras_in,
     filter_listing,
     looks_like_extra,
+    lot_size,
     match_text,
     plain_target,
 )
-from contracts.models import DropReason, SaleFormat, WatchSpec
-from contracts.packs import Pack, Target, Words
+from contracts.models import DropReason, ListingStatus, PriceKind, SaleFormat, WatchSpec
+from contracts.packs import Extra, Pack, Target, Words
 from contracts.watches import make_target
 from fakes import fake_packs, invented_fixtures
 
@@ -180,3 +183,73 @@ def test_a_watch_for_a_box_is_not_dropped_by_the_common_words() -> None:
     assert not skipped("Leica M6 箱のみ", "Leica M6 箱のみ 美品")
     assert skipped("Leica M6", "Leica M6 箱のみ 美品")
     assert skipped("Leica M6 箱のみ", "Leica M6 説明書のみ")
+
+
+@pytest.mark.parametrize(
+    ("description", "as_is"),
+    [
+        ("動作確認済みです。古い物なのでジャンク扱いでお願いします", True),
+        ("完動品ですが現状品としてご理解ください", True),
+        ("動作します", False),  # no junk mark at all
+        ("ジャンク品です。動作未確認", False),
+        ("ジャンク品です。部品取りにどうぞ", False),
+        ("動作確認済みですが液晶難ありのためジャンク", False),
+        ("訳あり品です。ジャンク扱い", False),
+    ],
+)
+def test_only_words_that_may_mean_no_returns_make_a_junk_mark_as_is(
+    description: str, as_is: bool
+) -> None:
+    listing = invented_fixtures()["good-gba-sp"].listing
+    found = filter_listing(
+        target("gba-sp"), listing.model_copy(update={"description": description})
+    )
+    assert found.as_is is as_is
+    assert found.junk or not as_is
+    headed = listing.model_copy(update={"title": "GBA SP 本体 ジャンク"})
+    assert not filter_listing(target("gba-sp"), headed).as_is  # in the title it is meant
+
+
+@pytest.mark.parametrize(
+    ("title", "units"),
+    [
+        ("X 本体 3台 まとめ", 3),
+        ("X ２台セット", 2),
+        ("X 12台", 12),
+        ("X 2台目です", 1),
+        ("X 本体", 1),
+    ],
+)
+def test_lot_size(title: str, units: int) -> None:
+    assert lot_size(title) == units
+
+
+@pytest.mark.parametrize(
+    ("title", "counts"),
+    [
+        ("充電スタンド 純正 動作品", True),
+        ("充電スタンド ジャンク", True),
+        ("充電スタンド 2台", False),  # a lot
+        ("充電スタンド ケーブルなし", False),  # its own skip word: not complete
+        ("WH-1000XM4 本体 充電スタンド", False),  # the product is in it: neither's price
+        ("充電スタンド 箱のみ", False),
+    ],
+)
+def test_an_extra_has_a_usual_price_of_its_own(title: str, counts: bool) -> None:
+    stand = Extra(
+        id="stand",
+        name="charging stand",
+        names=("充電スタンド",),
+        sold_keywords="充電スタンド",
+        skip=("ケーブルなし",),
+        cites=("src-a",),
+    )
+    with_stand = plain_target(fake_packs()["headphones"].model_copy(update={"extras": (stand,)}))
+    listing = invented_fixtures()["good-headphones"].listing
+    sold = listing.model_copy(update={"title": title, "status": ListingStatus.SOLD})
+    found = classify_sold(with_stand, sold)
+    assert (found is not None and found.model_id == "stand") is counts
+    if "ジャンク" in title:
+        assert found is not None
+        assert found.kind is PriceKind.JUNK
+    assert extras_in(with_stand, title) == ("stand",)

@@ -194,7 +194,7 @@ class Market(FakeSource):
         await self._load("sold page" if is_sold else "search", query.keywords, PAGE_LOAD)
         now, first = self.clock.now(), (query.page - 1) * self.PAGE_SIZE
         if is_sold:
-            found = self.sold[query.keywords]
+            found = self.sold.get(query.keywords, [])  # an extra has no sold page here
         else:
             listed = self.by_search[query.keywords]
             found = [

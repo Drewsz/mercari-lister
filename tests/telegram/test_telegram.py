@@ -552,6 +552,20 @@ async def test_alert_tells_what_decides_and_says_when_the_worth_is_an_estimate(
     assert "¥18,000, from 14 sales" in lines[8]
 
 
+async def test_alert_for_a_lot_gives_the_price_of_one_unit(tmp_path: Path) -> None:
+    w = make_world(tmp_path)
+    old = make_alert(w, risks=("lot of 3: ¥1,500 each, compared as junk units", "scratch"))
+    decision = old.decision.model_copy(
+        update={"units": 3, "unit_worth_jpy": 9000, "worth_jpy": 29000, "extras_jpy": 2000}
+    )
+    lines = alert_text(old.model_copy(update={"decision": decision}), w.clock.now()).splitlines()
+    assert lines[0] == "<b>Test headphones ¥4,500 · lot of 3, ¥1,500 each · 50% under usual</b>"
+    assert lines[2] == "<b>JUNK | MODDED | CHECK YOURSELF | LOT OF 3 | LATE, may be gone</b>"
+    assert lines[3].startswith("- lot of 3")  # first of the risks
+    assert "Usual junk price, one unit: ¥9,000, from 14 sales" in lines
+    assert "Extras add ¥2,000: worth ¥29,000 in all" in lines
+
+
 # --- status -----------------------------------------------------------------------------------
 
 
