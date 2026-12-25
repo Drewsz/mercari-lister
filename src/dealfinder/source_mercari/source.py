@@ -9,7 +9,13 @@ from urllib.parse import urlsplit
 
 from pydantic import SecretBytes
 
-from contracts.errors import SourceBlocked, SourceChanged, SourceUnavailable, SourceUnreadable
+from contracts.errors import (
+    ListingRefused,
+    SourceBlocked,
+    SourceChanged,
+    SourceUnavailable,
+    SourceUnreadable,
+)
 from contracts.interfaces import Clock, RateLimiter
 from contracts.models import (
     Comment,
@@ -215,7 +221,12 @@ class MercariSource:
             self._shown = (urlsplit(url).path, 200)  # a page with another status is not scrolled
             await self._before_request()
             with self._blocks_are_final():
-                page = await self._loader.open_page(url, ready, look)
+                try:
+                    page = await self._loader.open_page(url, ready, look)
+                except ListingRefused as e:
+                    path, status = self._shown
+                    self._unread.keep_page(self._html, path=path, status=status, reason=str(e))
+                    raise
                 self._check_status(page.status, url)
                 self._html = page.html
                 self._shown = (self._shown[0], page.status)

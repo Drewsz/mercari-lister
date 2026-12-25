@@ -18,6 +18,13 @@ class SourceBlocked(SourceError):
     the owner. Only the owner clears it (/pause off)."""
 
 
+class ListingRefused(SourceError):
+    """Mercari refused the data of one listing (403) and the page shows no sign of a block. The
+    owner allowed (2026-12-24) to go on after it, but only so: this listing is never asked for
+    again, nothing at all for 15 minutes, then one search. A second one within the hour is a block.
+    The pipeline sees to that; any other caller treats it as SourceBlocked."""
+
+
 class SourceUnavailable(SourceError):
     """Timeout, 5xx or no connection. The source does not retry; the next poll does. When it is
     not clear whether this is a block, raise SourceBlocked instead."""

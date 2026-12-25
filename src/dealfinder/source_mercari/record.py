@@ -42,6 +42,7 @@ from selectolax.lexbor import LexborHTMLParser
 from contracts.clock import SystemClock
 from contracts.config import Config, load_config
 from contracts.errors import (
+    ListingRefused,
     RequestBudgetExhausted,
     SourceBlocked,
     SourceChanged,
@@ -156,6 +157,9 @@ class Recorder:
         folder = self._root / pack.id
         try:
             detail = await self._source.fetch_detail(listing_id)
+        except ListingRefused as e:  # to go on after one is allowed to the app alone
+            self._refuse(str(e))
+            raise SourceBlocked(str(e)) from e
         except SourceChanged as e:
             self._skip(listing_id, str(e))
             return

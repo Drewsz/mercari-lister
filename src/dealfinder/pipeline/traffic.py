@@ -4,9 +4,10 @@ It checks pause and block before each request, and records a block the moment it
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from contracts.errors import (
+    ListingRefused,
     RequestBudgetExhausted,
     SourceBlocked,
     SourceChanged,
@@ -23,6 +24,9 @@ from dealfinder.pipeline.state import Memory
 ASK_SECONDS = 120.0  # real time; a hung browser must not hang the whole app
 OUTAGE_AFTER = 3  # failures in a row
 MAX_REFUSED = 200
+# After one refused listing, as the owner allowed (2026-12-24). Never shorten or widen it.
+REFUSED_WAIT = timedelta(minutes=15)
+REFUSED_AGAIN = timedelta(hours=1)
 _log = logging.getLogger(__name__)
 
 
@@ -66,12 +70,18 @@ class Traffic:
     @property
     def is_open(self) -> bool:
         settings = self._store.global_settings()
-        return not (settings.paused or settings.blocked_reason is not None or self.exhausted)
+        stopped = settings.paused or settings.blocked_reason is not None or self.exhausted
+        return not (stopped or self._refused_within(REFUSED_WAIT))
+
+    def _refused_within(self, time: timedelta) -> bool:
+        at = self._memory.saved.refused_at
+        return at is not None and self._clock.now() - at < time
 
     @property
     def outage(self) -> bool:
-        """Several requests in a row failed: only searches are tried until one works."""
-        return self._failures >= OUTAGE_AFTER
+        """Several requests in a row failed, or a listing was refused: only searches are tried until
+        one works."""
+        return self._failures >= OUTAGE_AFTER or self._memory.saved.refused_test
 
     async def ask[A, T](
         self, call: Callable[[A], Awaitable[T]], argument: A, *, due_search: bool = False
@@ -81,16 +91,18 @@ class Traffic:
         self.follow_block()
         if not self.is_open or not (due_search or self._budget.spare() > 0):
             raise Halted
+        if self._memory.saved.refused_test and not due_search:
+            raise Halted
         try:
             async with asyncio.timeout(ASK_SECONDS):
                 answer = await call(argument)
         except SourceBlocked as e:
             if isinstance(argument, str) and "://" not in argument:
-                refused = self._memory.saved.refused
-                refused.append(argument)
-                del refused[:-MAX_REFUSED]
-                self._memory.save()
+                self._never_again(argument)
             self._block(f"{str(e)[:120] or 'refused'}, asking for {_what(argument)}")
+            raise Halted from e
+        except ListingRefused as e:
+            self._refused(str(argument), str(e))
             raise Halted from e
         except RequestBudgetExhausted as e:
             self._exhausted_on = jst_day(self._clock.now())
@@ -115,7 +127,31 @@ class Traffic:
             self.problem = "an unexpected error"
             raise
         self._failures, self.failing_since = 0, None
+        if self._memory.saved.refused_test:
+            self._memory.saved.refused_test = False
+            self._memory.save()
+            _log.info("a search works again after the refused listing")
         return answer
+
+    def _never_again(self, listing_id: str) -> None:
+        refused = self._memory.saved.refused
+        refused.append(listing_id)
+        del refused[:-MAX_REFUSED]
+        self._memory.save()
+
+    def _refused(self, listing_id: str, reason: str) -> None:
+        """The first within an hour: wait, then one search. The second: a block."""
+        again, saved = self._refused_within(REFUSED_AGAIN), self._memory.saved
+        saved.refused_at, saved.refused_test = self._clock.now(), True
+        self._never_again(listing_id)
+        if again:
+            reason = f"{reason[:120]}, the second within an hour, listing {listing_id[:20]}"
+            self._limiter.block(reason)
+            self._block(reason)
+            return
+        self.failing_since = self._clock.now()
+        self.problem = "one listing was refused; waiting 15 minutes, then a test search"
+        _log.warning("listing %s refused, waiting 15 minutes: %s", listing_id, reason)
 
     def follow_block(self) -> None:
         """Lift the block if the owner has cleared it in the store. Take over one that another
@@ -125,6 +161,8 @@ class Traffic:
         elif self._blocked:
             self.source.clear_block()
             self._blocked = False
+            self._memory.saved.refused_at, self._memory.saved.refused_test = None, False
+            self._memory.save()
         elif (reason := self._limiter.blocked_reason()) is not None:
             self._block(reason[:200] or "Mercari refused a request")
 

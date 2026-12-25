@@ -15,6 +15,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from pydantic import SecretBytes
 
 from contracts.errors import (
+    ListingRefused,
     RequestBudgetExhausted,
     SourceBlocked,
     SourceChanged,
@@ -413,6 +414,52 @@ async def test_block_pages_with_status_200_stop_everything(tab: FakeTab) -> None
     with pytest.raises(SourceBlocked):
         await source.search(QUERY)
     assert limiter.blocked_reason()
+
+
+class RefusedTab(FakeTab):
+    """An item page that opens as expected while its data is refused."""
+
+    html, status, address = "", 403, "https://api.mercari.jp/items/get?id=m900"
+
+    async def goto(self, url: str, **_: object) -> SimpleNamespace:
+        self.url = url
+        self.handler(SimpleNamespace(status=self.status, url=self.address))
+        return SimpleNamespace(status=200)
+
+    async def wait_for_selector(self, *_: object, **__: object) -> None: ...
+
+    async def wait_for_timeout(self, _: float) -> None: ...
+
+    async def content(self) -> str:
+        return self.html
+
+    async def is_visible(self) -> bool:
+        return False
+
+
+async def test_a_refused_listing_is_a_block_only_with_a_sign_of_one() -> None:
+    tab = RefusedTab()
+    source, limiter = browser_with(tab)
+    with pytest.raises(ListingRefused, match="does not say"):
+        await source.fetch_detail("m900")
+    tab.html = "<p>該当する商品は削除されています。</p>"
+    with pytest.raises(ListingRefused, match="in a row"):
+        await source.fetch_detail("m900")
+    assert limiter.blocked_reason() is None
+
+    for sign in (
+        {"text": "Verify you are human"},
+        {"frame": "https://example.com/captcha"},
+        {"status": 429},
+        {"address": "https://api.mercari.jp/v2/x"},
+    ):
+        tab = RefusedTab()
+        for name, value in sign.items():
+            setattr(tab, name, value)
+        source, limiter = browser_with(tab)
+        with pytest.raises(SourceBlocked):
+            await source.fetch_detail("m900")
+        assert limiter.blocked_reason()
 
 
 @pytest.mark.parametrize("closing", ["fails", "hangs"])

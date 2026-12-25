@@ -109,6 +109,8 @@ class Saved(BaseModel):
     followed: dict[str, Followed] = Field(default_factory=dict)  # by Followed.key
     # Listings whose page Mercari refused. Asking for one again would be refused again.
     refused: list[str] = Field(default_factory=list)
+    refused_at: UtcDatetime | None = None  # the last one that was no block
+    refused_test: bool = False  # since then no search has worked
     today: Day | None = None
     yesterday: Day | None = None
     morning_told: date | None = None

@@ -39,7 +39,7 @@ from playwright.async_api import (
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from contracts.errors import SourceBlocked, SourceError, SourceUnavailable
+from contracts.errors import ListingRefused, SourceBlocked, SourceError, SourceUnavailable
 from dealfinder.source_mercari import parse
 
 PHOTO_HOSTS = ("static.mercdn.net", "assets.mercari-shops-static.com")
@@ -49,7 +49,8 @@ MERCARI_DOMAINS = ("mercari.com", "mercari.jp", "mercdn.net", "mercari-shops-sta
 # exactly this address to be ignored (2026-12-23). Never widen it.
 IGNORED_REFUSAL = ("api.mercari.jp", "/services/affiliate/user/v1/current_user")
 # A deleted listing's own data is refused with 403. The owner allowed that (2026-12-24) only on an
-# item page that itself says the listing was deleted, and not twice in a row. Never widen it.
+# item page that itself says the listing was deleted, and not twice in a row. Any other such refusal
+# is ListingRefused, unless the page shows a sign of a block. Never widen it.
 ITEM_DATA = ("api.mercari.jp", "/items/get")
 MAX_DELETED_IN_A_ROW = 1
 
@@ -199,30 +200,29 @@ class Browser:
                 html = await page.content()
             _check_address(page.url, url)
             self.last_html = html
+            if self._doubts and not says_deleted(html):
+                await _refuse_block_page(page, url)
             return LoadedPage(status, html)
 
         self.last_html, self.answers = "", 0
         self._doubts.clear()
         try:
             loaded = await self._run(visit, item=urlsplit(url).path.startswith("/item/"))
-        except SourceError:
+        except SourceBlocked:
+            raise
+        except SourceError as e:
             if self._doubts:  # whatever went wrong, nothing has explained the refusal
-                await self._stop(f"{self._doubts[0]}, on a page that could not be read")
+                raise ListingRefused(f"{self._doubts[0]}, on a page that could not be read") from e
             raise
         if not self._doubts:
             self._deleted = 0
             return loaded
         self._deleted += 1
         if not says_deleted(loaded.html):
-            await self._stop(f"{self._doubts[0]}, and the page does not say it was deleted")
+            raise ListingRefused(f"{self._doubts[0]}, and the page does not say it was deleted")
         if self._deleted > MAX_DELETED_IN_A_ROW:
-            await self._stop(f"{self._doubts[0]}, for two deleted listings in a row")
+            raise ListingRefused(f"{self._doubts[0]}, for two deleted listings in a row")
         return loaded
-
-    async def _stop(self, reason: str) -> None:
-        self.on_block(reason)
-        await self.close()
-        raise SourceBlocked(reason)
 
     async def open_photo(self, url: str) -> LoadedPhoto:
         async def visit(page: Page) -> LoadedPhoto:

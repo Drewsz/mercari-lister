@@ -11,6 +11,7 @@ import pytest
 from contracts.errors import (
     AIUnavailable,
     DeliveryUnknown,
+    ListingRefused,
     NotDelivered,
     SourceBlocked,
     SourceChanged,
@@ -193,6 +194,41 @@ async def test_block_in_the_middle_of_a_listing(w: World, tmp_path: Path, where:
     refused = next(i for k, i in w.source.calls if k == where) if where == "detail" else None
     assert [i for k, i in w.source.calls if k == "detail"].count(refused or "") == bool(refused)
     assert sorted(sent_ids(w)) == sorted(i for i in sent_ids(calm) if i != refused)
+
+
+@pytest.mark.parametrize("twice", [False, True])
+async def test_one_refused_listing_costs_minutes_and_a_second_stops(w: World, twice: bool) -> None:
+    """After the first: nothing for 15 minutes, then a search, and only then other pages."""
+    real, refused = w.source._request, list[tuple[int, datetime, str]]()
+
+    async def refuses(kind: str, argument: str) -> None:
+        await real(kind, argument)
+        if kind == "detail" and len(refused) < 1 + twice:
+            refused.append((len(w.source.calls), w.clock.now(), argument))
+            raise ListingRefused("HTTP 403 from the item data")
+        if refused and len(w.source.calls) == refused[0][0] + 1:
+            assert kind == "search"
+            assert w.clock.now() - refused[0][1] >= timedelta(minutes=15)
+
+    w.source._request = refuses  # type: ignore[method-assign]
+    await run_for(w, start(w), 5)
+    await run_for(w, start(w), 120)  # a restart does not cut the wait short
+    ids = [i for k, i in w.source.calls if k == "detail"]
+    assert all(ids.count(i) == 1 for _, _, i in refused)
+    reason = w.store.global_settings().blocked_reason
+    if not twice:
+        assert reason is None
+        assert sent_ids(w)
+        assert {n.kind for n in w.telegram.notices} == {NoticeKind.STARTED}
+        return
+    assert "second within an hour" in str(reason)
+    assert w.limiter.blocked_reason()
+    assert len(w.source.calls) == refused[1][0]
+
+    settings = w.store.global_settings()
+    w.store.save_global_settings(settings.model_copy(update={"blocked_reason": None}))
+    await run_for(w, start(w), 10)  # the owner's word counts at once
+    assert len(w.source.calls) > refused[1][0]
 
 
 def follow_ups(w: World) -> list[str]:
