@@ -938,7 +938,8 @@ class Listings:
         listing = page.listing
         now, total = self._clock.now(), total_price_jpy(listing, self._config.deal)
         fell = total < entry.last_total_jpy
-        if not fell and not edited:
+        # The usual price may have risen since: then the same price is a deal now.
+        if not fell and not edited and not self._may_alert(stored):
             if self._is_worth_it(entry):
                 later = now + timedelta(hours=self._config.pace.reread_hours)
                 self._put(entry.model_copy(update={"next_read_at": later, "last_total_jpy": total}))
