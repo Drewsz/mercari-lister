@@ -75,6 +75,9 @@ models:
 searches:
   # Price range not researched, so kept wide.
   - {keywords: ゲームボーイカラー 本体, price_min_jpy: 500, price_max_jpy: 60000}
+  # Another way sellers title it (2026-12-25). Not tried live: see what it brings with
+  # `python -m dealfinder.ops.why <watch>`, and drop it if that is only games.
+  - {keywords: GBC 本体, price_min_jpy: 500, price_max_jpy: 60000}
 
 # Bare ゲームボーイ is left out on purpose: a sloppy title may leave out カラー, and the
 # description or the judge then decides.

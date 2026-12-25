@@ -15,6 +15,7 @@ from contracts.models import (
     Alert,
     AlertDraft,
     AlertTrigger,
+    AsideReason,
     DealDecision,
     DealInput,
     DedupStatus,
@@ -29,8 +30,10 @@ from contracts.models import (
     NearMiss,
     NoticeKind,
     Outcome,
+    PriceKind,
     ReadStage,
     RereadEntry,
+    SetAside,
     StoredListing,
     WatchSpec,
     Works,
@@ -55,12 +58,33 @@ from dealfinder.pipeline.traffic import Halted, Traffic, reason
 RETRY_LISTING = timedelta(minutes=5)
 RETRY_REREAD = timedelta(hours=1)
 MAX_ATTEMPTS = 3
+# A page that failed so often is tried once a day more, up to so many times in all: the fault may
+# have been ours and mended since, and the listing may be the deal.
+RETRY_GIVEN_UP = timedelta(days=1)
+MAX_ATTEMPTS_IN_ALL = 5
 MAX_UNANSWERED = 3  # times a listing waits for Claude, before its text has to do
 NEW_FOR = timedelta(hours=3)  # then a listing waits with the old ones, unless it looks like a deal
 GONE_AFTER = timedelta(days=1)  # without being on its search page
 NEAR_PERCENT = 140  # of the price at which it would alert: worth reading again
 MAX_QUEUE = 1000
 REVIEW_AT_ONCE = 50
+# After a usual price rose: how far back stored listings are decided again, how many pages one
+# watch may have opened for it at a time, and how often the same page in all.
+REVIEW_FOR = timedelta(days=14)
+REOPEN_AT_ONCE = 20
+MAX_REOPENED = 2
+KEEP_REOPENED = 2000
+# Pages after the first, read when nothing else is to do: what could alert as it is waits in the
+# queue, at most so many of a watch at a time, so that Claude is not paid for a flood of old ones.
+OLD_WAITING = 5
+# Listings that are neither new nor deals by the look of them, opened when nothing else waits: so
+# many a day. A new search or a long stop brings hundreds at once, and each costs a read by
+# Claude: without a limit the day's AI cap is reached and the new ones go unread.
+OLD_A_DAY = 300
+# A near miss this close to its line needs one small price cut. With nothing else to do its page
+# is read again after so long, not only every `reread_hours`.
+CLOSE_PERCENT = 115
+CLOSE_EVERY = timedelta(hours=2)
 KEEP_PAGE = timedelta(minutes=10)  # so that watches that overlap share one opened page
 MAX_PAGES = 10
 # When the page of a listing that alerted is opened again, counted from the alert.
@@ -130,6 +154,11 @@ class Listings:
         self._pages: dict[str, Page] = {}
         self._recheck_after: dict[tuple[str, str], datetime] = {}
         self._unanswered: Counter[tuple[str, str]] = Counter()
+        self._old: str | None = None  # the key of the one that `next` gave, if it is an old one
+        self._prices_seen: object = None  # what the usual prices were last compared for
+        self._reopening: Counter[str] = Counter()  # by watch, in the review under way
+        self._close: dict[tuple[str, str], tuple[datetime, bool]] = {}  # asked when, and close
+        self._close_tried: dict[tuple[str, str], datetime] = {}
 
     # --- the queue --------------------------------------------------------------------------
 
@@ -144,6 +173,7 @@ class Listings:
         search."""
         now, queue, known = self._clock.now(), self._saved.queue, False
         left = self._saved.left.setdefault(search, {})
+        aside: list[SetAside] = []
         highest: dict[tuple[str | None, bool], int | None] = {}
         before, relook = set(self._saved.shown.get(search, ())), search in self._saved.relook
         # The page has the newest first. What comes below all that was there last time has only
@@ -174,13 +204,11 @@ class Listings:
                 backlog=place >= new_above and not cheaper,
                 extra=looks_like_extra(self._targets[watch_id], listing.title),
                 seen_at=now,
+                title=listing.title,
             )
             if waiting := queue.get(new.key):
                 known = known or (last is not None and waiting.found_at <= last)
-                if waiting.price_jpy is not None and price < waiting.price_jpy:
-                    waiting.backlog, waiting.cheaper, waiting.at = False, True, now
-                waiting.price_jpy, waiting.seen_at = price, now
-                waiting.extra = new.extra  # the rule may have changed with an update
+                _shown_again(waiting, new)
             elif self._deduper.is_seen(new.listing_id, watch_id):
                 record = self._store.get_record(new.listing_id, watch_id)
                 known = known or bool(record and last and record.first_seen_at <= last)
@@ -196,12 +224,140 @@ class Listings:
                     highest[kind] = self._highest(watch_id, *kind)
                 if _above(price, highest[kind]):
                     left[listing.listing_id] = min(price, lowest or price)
+                    aside.append(self._too_dear(new, highest[kind]))
                 else:
                     left.pop(listing.listing_id, None)
                     queue[new.key] = new
+            else:
+                aside.append(self._dropped(new, found))
+        self._set_aside(aside, quiet=True)
         self._shorten_queue(now)
         self._memory.save()
         return known
+
+    def take_further(self, listings: Sequence[ListingSummary], watch_id: str, search: str) -> None:
+        """A page after the first, read with nothing else to do: listings that left page 1 long
+        ago. One whose price has fallen is found here and nowhere else. Only what could alert as it
+        is goes to the queue, with the old ones: a near miss this old is not worth a page, and a
+        later sweep sees its price again for nothing."""
+        now, queue, aside = self._clock.now(), self._saved.queue, []
+        limits: dict[tuple[str | None, bool], int | None] = {}
+        earlier = {
+            e.listing_id: e
+            for e in self._store.asides(
+                watch_id=watch_id, listing_ids=[x.listing_id for x in listings]
+            )
+        }
+        old = sum(c.watch_id == watch_id and c.backlog and not c.trigger for c in queue.values())
+        for listing in listings:
+            real, before = listing.price_jpy, earlier.get(listing.listing_id)
+            price = reach_price(self._targets[watch_id], listing.title, real, self._prices.usual)
+            cheaper = before is not None and price < before.price_jpy
+            new = Candidate(
+                listing_id=listing.listing_id,
+                watch_id=watch_id,
+                search=search,
+                at=now if cheaper else min(listing.listed_at or now, now),
+                found_at=now,
+                price_jpy=price,
+                cheaper=cheaper,
+                backlog=not cheaper,
+                extra=looks_like_extra(self._targets[watch_id], listing.title),
+                seen_at=now,
+                title=listing.title,
+            )
+            if waiting := queue.get(new.key):
+                _shown_again(waiting, new)
+                continue
+            if self._deduper.is_seen(new.listing_id, watch_id):
+                record = self._store.get_record(new.listing_id, watch_id)
+                item = (new.listing_id, watch_id)
+                fallen = record and item not in self._saved.fallen
+                if fallen and record and self._has_fallen(real, record) and self._reopen(item):
+                    self._saved.fallen.append(item)
+                continue
+            found = self._filter.check_summary(listing, watch_id)
+            if not found.passed:
+                if before is None or before.reason is not AsideReason.FILTER:
+                    aside.append(self._dropped(new, found))
+                continue
+            new.model_id, new.junk = found.model_id, found.junk
+            kind = (new.model_id, new.junk)
+            if kind not in limits:
+                limits[kind] = self._alerts_up_to(watch_id, *kind)
+            limit = limits[kind]
+            if limit is None or price > limit:
+                same = before and (before.price_jpy, before.limit_jpy) == (price, limit)
+                if not (same and before and before.reason is AsideReason.TOO_DEAR):
+                    words = "an older listing, opened only if it could alert as it is"
+                    aside.append(self._too_dear(new, limit, words))
+                continue
+            # What was opened in vain is not opened again before something has changed.
+            final = before is not None and before.reason in _FINAL and not cheaper
+            if final and before and (before.limit_jpy is None or limit <= before.limit_jpy):
+                continue
+            if cheaper or old < OLD_WAITING:
+                old += not cheaper
+                queue[new.key] = new
+        self._set_aside(aside, quiet=True)
+        self._shorten_queue(now)
+        self._memory.save()
+
+    def _reopen(self, item: tuple[str, str]) -> bool:
+        """Count one more opening of a page that stored data asks for. False: often enough. The
+        caller saves."""
+        times, key = self._saved.reopened, ":".join(item)
+        if times.get(key, 0) >= MAX_REOPENED:
+            return False
+        times[key] = times.pop(key, 0) + 1
+        for old in list(times)[:-KEEP_REOPENED]:
+            del times[old]
+        return True
+
+    # --- what was set aside -----------------------------------------------------------------
+
+    def _note(
+        self, c: Candidate, reason: AsideReason, detail: str = "", limit: int | None = None
+    ) -> SetAside:
+        return SetAside(
+            listing_id=c.listing_id,
+            watch_id=c.watch_id,
+            title=c.title,
+            price_jpy=c.price_jpy or 0,
+            reason=reason,
+            detail=detail,
+            limit_jpy=limit,
+            at=self._clock.now(),
+        )
+
+    def _too_dear(self, c: Candidate, limit: int | None, words: str = "") -> SetAside:
+        kind = f"{c.model_id or 'any wanted model'}{', junk' if c.junk else ''}"
+        words = words or "above the price up to which a page is worth opening"
+        return self._note(c, AsideReason.TOO_DEAR, f"{words} ({kind})", limit)
+
+    def _dropped(self, c: Candidate, found: FilterResult) -> SetAside:
+        words = ", ".join(found.matched_words)
+        return self._note(c, AsideReason.FILTER, f"{found.drop_reason}: {words}".rstrip(": "))
+
+    def _set_aside(self, entries: Sequence[SetAside], *, quiet: bool = False) -> None:
+        """Stored for `python -m dealfinder.ops.why`, and logged without the seller's words.
+        `quiet`: one line for all of them. A failure here must not cost the work itself."""
+        if not entries:
+            return
+        try:
+            self._store.set_aside(entries)
+        except Exception:
+            _log.exception("could not store what was set aside")
+        if quiet:
+            kinds = Counter(e.reason.value for e in entries)
+            watches = ", ".join(sorted({e.watch_id for e in entries}))
+            _log.info("%s: set aside %s", watches, dict(kinds))
+            return
+        for e in entries:
+            _log.info(
+                "set aside %s:%s at %d yen: %s, %s",
+                e.listing_id, e.watch_id, e.price_jpy, e.reason.value, _plain(e.detail),
+            )  # fmt: skip
 
     def _highest(self, watch_id: str, model_id: str | None, junk: bool) -> int | None:
         """A listing dearer than this is out of reach. None = nothing is."""
@@ -240,11 +396,12 @@ class Listings:
             if kind not in highest:
                 highest[kind] = self._highest(*kind)
             if _above(c.price_jpy, highest[kind]):
-                dear.append(c)
-        for c in dear:
-            self._leave(c, c.price_jpy or 0)
-            del self._saved.queue[c.key]
+                dear.append(self._too_dear(c, highest[kind], "too dear by the prices of now"))
+                self._leave(c, c.price_jpy or 0)
+        for e in dear:
+            del self._saved.queue[f"{e.listing_id}:{e.watch_id}"]
         if dear:
+            self._set_aside(dear, quiet=True)
             self._memory.save()
 
     def _leave(self, candidate: Candidate, price_jpy: int) -> None:
@@ -257,8 +414,12 @@ class Listings:
         """What is opened last gives way first, then what waits for a price, deals at the very end.
         Of these the watch with the most loses the one not seen for longest, so that it cannot push
         the others out."""
-        queue = self._saved.queue
+        queue, crowded = self._saved.queue, self._saved.crowded
         if len(queue) <= MAX_QUEUE:
+            if crowded and len(queue) <= MAX_QUEUE // 2:
+                for search in crowded:  # there is room again for what had to give way
+                    self._look_anew(search)
+                crowded.clear()
             return
         waiting = {c.key for c in self._without_price(queue.values(), now)}
         deal = self._deals()
@@ -268,6 +429,7 @@ class Listings:
             rank = 3 if soon else 1 if c.key in waiting else 2 if _is_new(c, now) else 0
             pools.setdefault(rank, []).append(c)
         _log.warning("queue full: %d listings dropped", len(queue) - MAX_QUEUE)
+        dropped = []
         for _, pool in sorted(pools.items()):
             while pool and len(queue) > MAX_QUEUE:
                 most = Counter(c.watch_id for c in pool).most_common(1)[0][0]
@@ -276,10 +438,16 @@ class Listings:
                 )
                 pool.remove(oldest)
                 del queue[oldest.key]
+                dropped.append(self._note(oldest, AsideReason.QUEUE_FULL, "looked at anew later"))
+                if oldest.search and oldest.search not in crowded:
+                    crowded.append(oldest.search)
+        self._set_aside(dropped, quiet=True)
 
     def _deals(self) -> Callable[[Candidate], bool]:
         """Tells whether a listing has become cheaper or would alert by its title and price. One
-        that looks like an extra is cheap for that reason."""
+        that looks like an extra is cheap for that reason. A title that offers a unit without
+        naming the model counts if it would alert whichever wanted model it is: many sellers
+        write no model number."""
         prices: dict[tuple[str, str | None, bool], int | None] = {}
 
         def looks(c: Candidate) -> bool:
@@ -287,18 +455,38 @@ class Listings:
                 return False
             kind = (c.watch_id, c.model_id, c.junk)
             if kind not in prices:
+                target = self._targets[c.watch_id]
                 prices[kind] = deal_price(
-                    self._targets[c.watch_id],
+                    target,
                     c.model_id,
                     junk=c.junk,
                     usual=self._prices.usual,
                     max_percent=self._config.deal.max_percent_of_usual,
                 )
+                if target.model(c.model_id or "") is None and not target.phrases:
+                    prices[kind] = self._alerts_as_any(c.watch_id, junk=c.junk)
             limit = prices[kind]
             cheap = limit is not None and c.price_jpy is not None and c.price_jpy <= limit
             return c.cheaper or cheap
 
         return looks
+
+    def _alerts_as_any(self, watch_id: str, *, junk: bool) -> int | None:
+        """The price at which it alerts as any of the wanted models that have a price. None if
+        none has."""
+        target, now = self._targets[watch_id], self._clock.now()
+        lines = [
+            alert_price(
+                target,
+                model,
+                junk=junk,
+                usual=self._prices.usual,
+                expected=lambda m: self._prices.expected(m, now),
+                max_percent=self._config.deal.max_percent_of_usual,
+            )
+            for model in sorted(price_models(target, None))
+        ]
+        return min((line for line in lines if line is not None), default=None)
 
     def _ready(self, now: datetime) -> list[Candidate]:
         self._forget_gone(now)
@@ -306,7 +494,7 @@ class Listings:
         found = [
             c
             for c in self._saved.queue.values()
-            if c.attempts < MAX_ATTEMPTS
+            if c.attempts < MAX_ATTEMPTS_IN_ALL
             and not (c.not_before and c.not_before > now)
             and self._targets.is_active(c.watch_id)
         ]
@@ -355,31 +543,38 @@ class Listings:
             pool = [
                 c
                 for c in ready
-                if deal(c) and _is_new(c, now) and self._days.openings(c.watch_id) <= most
+                if deal(c) and _is_fresh(c, now) and self._days.openings(c.watch_id) <= most
             ]
         else:
-            pool = [c for c in ready if deal(c) or _is_new(c, now)] or ready
+            pool = [c for c in ready if deal(c) or _is_new(c, now)]
+            if not pool and self._days.today().old < OLD_A_DAY:
+                pool = ready
         if not pool:
             return None
         turn = min({c.watch_id for c in pool}, key=lambda i: (self._days.openings(i), i))
-        return max((c for c in pool if c.watch_id == turn), key=lambda c: (deal(c), c.at))
+        found = max((c for c in pool if c.watch_id == turn), key=lambda c: (deal(c), c.at))
+        self._old = None if deal(found) or _is_new(found, now) else found.key
+        return found
 
     def _forget_gone(self, now: datetime) -> None:
         """Counted up to the last good search: while none works, nothing can be seen."""
-        queue, searches = self._saved.queue, self._saved.searches
+        queue, searches, gone = self._saved.queue, self._saved.searches, []
         for c in list(queue.values()):
             if c.seen_at is None:  # queued by an earlier version
                 c.seen_at = now
             if not c.trigger and searches.get(c.search, c.seen_at) - c.seen_at > GONE_AFTER:
                 del queue[c.key]
+                gone.append(self._note(c, AsideReason.GONE, "left its search page unopened"))
+        self._set_aside(gone, quiet=True)
 
     # --- the owner's edits ------------------------------------------------------------------
 
     def put_down(self, candidates: Iterable[Candidate]) -> None:
         """Drop them because their watch or search has stopped. Should it come back, they count as
         not seen, the one half read included. The caller saves."""
-        saved = self._saved
+        saved, stopped = self._saved, []
         for c in list(candidates):
+            stopped.append(self._note(c, AsideReason.STOPPED, "its watch or search has stopped"))
             if c.trigger:
                 self._store.forget(c.listing_id, c.watch_id)
             for key, ids in saved.shown.items():
@@ -389,6 +584,7 @@ class Listings:
                     elif c.listing_id in ids:
                         ids.remove(c.listing_id)
             del saved.queue[c.key]
+        self._set_aside(stopped, quiet=True)
 
     def _look_anew(self, search: str) -> None:
         if search not in self._saved.relook:
@@ -401,12 +597,39 @@ class Listings:
         change = max(change, saved.review.get(watch_id, change), key=list(Review).index)
         saved.review[watch_id] = change
         self._reviewing.pop(watch_id, None)
+        self._reopening.pop(watch_id, None)
         entries = self._store.reread_entries(watch_id)
         saved.recheck = [x for x in saved.recheck if x[1] != watch_id]
         saved.recheck += [(e.listing_id, watch_id) for e in entries]
         if change is not Review.MUTES:
             for search in self._targets[watch_id].searches:
                 self._look_anew(f"{watch_id}:{search.keywords}")
+
+    def follow_prices(self) -> None:
+        """When a usual price has risen, the same total may be a deal now: the stored listings of
+        the watches it counts for are decided again, and what a search left unopened as too dear
+        is looked at anew. Compared with what is saved, so a rise during a stop is found too."""
+        seen = (tuple(self._saved.prices_done), self._store.watches_revision())
+        if seen == self._prices_seen:
+            return
+        self._prices_seen, known, risen = seen, self._saved.usual, []
+        for target in self._targets.active():
+            now = {
+                f"{target.watch_id}:{model}:{kind.value}": self._prices.usual(model, kind)
+                for model in sorted({target.price_model(m.id) for m in target.models})
+                for kind in PriceKind
+            }
+            if any(price is not None and price > known.get(key, 0) for key, price in now.items()):
+                risen.append(target.watch_id)
+            for key, price in now.items():
+                known.pop(key, None)
+                if price is not None:
+                    known[key] = price
+        for watch_id in risen:
+            _log.info("a usual price of %s rose: its stored listings are decided again", watch_id)
+            self.start_review(watch_id, Review.PRICES)
+        if risen:
+            self._memory.save()
 
     def review(self) -> bool:
         """Go through some of the listings that did not alert under the old rules, free of charge.
@@ -423,29 +646,43 @@ class Listings:
                 if change is Review.WORDS:
                     self._store.forget(listing_id, watch_id)
                 else:
-                    self._look_again(listing_id, watch_id, mutes_only=change is Review.MUTES)
+                    self._look_again(listing_id, watch_id, change)
             except Exception:  # one odd listing must not stop all the work
                 _log.exception("could not decide %s again", listing_id)
         del left[:REVIEW_AT_ONCE]
         if not left:
             del self._reviewing[watch_id], self._saved.review[watch_id]
+            self._reopening.pop(watch_id, None)
         self._memory.save()
         return True
 
-    def _look_again(self, listing_id: str, watch_id: str, *, mutes_only: bool = False) -> None:
+    def _look_again(self, listing_id: str, watch_id: str, change: Review = Review.RULES) -> None:
         """An alert goes on the re-read list, so that its page is opened once before it is sent. One
-        that was never judged counts as new. The caller saves."""
+        that was never judged counts as new. The caller saves.
+
+        After a price rose the owner asked for nothing, so the work is bounded: no listing first
+        seen long ago, a few pages for a watch at a time, and the same page a few times in all.
+        One that Claude never read is decided by its text, as when it was first opened."""
+        prices = change is Review.PRICES
         stored = self._store.get_stored(listing_id, watch_id)
         record = self._store.get_record(listing_id, watch_id)
         if stored is None or record is None:
             return
-        if not _valid_results(stored):
+        if prices and self._clock.now() - record.first_seen_at > REVIEW_FOR:
+            return
+        if not _valid_results(stored) and not (prices and stored.filter_result.passed):
             passes = self._filter.check_detail(stored.detail, watch_id).passed
-            if passes and not (mutes_only and stored.filter_result.passed):
+            if passes and not (change is not Review.RULES and stored.filter_result.passed):
                 self._store.forget(listing_id, watch_id)
             return
         if not self._may_alert(stored):
             return
+        if prices:
+            if self._reopening[watch_id] >= REOPEN_AT_ONCE:
+                return
+            if not self._reopen((listing_id, watch_id)):
+                return
+            self._reopening[watch_id] += 1
         decision = self._decide_stored(stored)
         now = self._clock.now()
         self._put(
@@ -484,6 +721,8 @@ class Listings:
 
     async def open(self, candidate: Candidate) -> None:
         candidate.attempts += 1  # saved first: it may be the listing that kills the app
+        if candidate.key == self._old:
+            self._days.today().old += 1
         self._memory.save()
         try:
             await self._read_new(candidate)
@@ -499,6 +738,10 @@ class Listings:
             candidate.not_before = self._clock.now() + RETRY_LISTING
             if self._traffic.outage:
                 candidate.attempts -= 1
+            elif candidate.attempts >= MAX_ATTEMPTS:
+                candidate.not_before = self._clock.now() + RETRY_GIVEN_UP
+                words = f"its page failed {candidate.attempts} times, the last time with "
+                self._set_aside([self._note(candidate, AsideReason.GAVE_UP, words + reason(e))])
             self._memory.save()
             _log.warning("listing %s failed: %s", candidate.key, reason(e))
             if not isinstance(e, SourceError):
@@ -521,6 +764,14 @@ class Listings:
             page = await self._fetch(listing_id)
             self._schedule.check(watch_id, stamp)
         if page is None:
+            refused = listing_id in self._saved.refused
+            self._set_aside(
+                [
+                    self._note(candidate, AsideReason.REFUSED, "Mercari refused its page")
+                    if refused
+                    else self._note(candidate, AsideReason.NO_PAGE, "its page was gone")
+                ]
+            )
             return
         listing, photos = page.listing, page.photos
         found = self._filter.check_detail(listing, watch_id)
@@ -536,9 +787,21 @@ class Listings:
         if record is None or candidate.trigger is None:
             target = self._targets[watch_id]
             reach = reach_price(target, listing.title, total, self._prices.usual)
-            if _above(reach, self._highest(watch_id, found.model_id, surely_junk(found))):
-                self._leave(candidate, reach - (total - listing.price_jpy))  # the caller saves
+            highest = self._highest(watch_id, found.model_id, surely_junk(found))
+            if _above(reach, highest):
+                compared = reach - (total - listing.price_jpy)  # as the search pages see it
+                self._leave(candidate, compared)  # the caller saves
                 self._days.count(watch_id, "too_dear")
+                seen = candidate.model_copy(
+                    update={
+                        "price_jpy": compared,
+                        "title": listing.title,
+                        "model_id": found.model_id,
+                        "junk": surely_junk(found),
+                    }
+                )
+                words = f"its own page says {total} yen in all: out of reach"
+                self._set_aside([self._too_dear(seen, highest, words)])
                 return
             photo_hash = await self._first_photo_hash(listing, photos, watch_id, stamp)
             self._schedule.check(watch_id, stamp)
@@ -817,6 +1080,38 @@ class Listings:
             self._store.remove_reread(entry.listing_id, entry.watch_id)
         return None
 
+    def next_close(self, now: datetime) -> RereadEntry | None:
+        """With nothing else to do: a near miss that one small price cut would turn into an alert,
+        whose page was not read for `CLOSE_EVERY`. A fall seen there alerts hours sooner."""
+        ahead = now + timedelta(hours=self._config.pace.reread_hours) - CLOSE_EVERY
+        for entry in self._store.due_rereads(ahead):
+            key = (entry.listing_id, entry.watch_id)
+            tried = self._close_tried.get(key)
+            if not self._targets.is_active(entry.watch_id) or (tried and now - tried < CLOSE_EVERY):
+                continue
+            asked, close = self._close.get(key, (now, None))
+            if close is None or now - asked >= CLOSE_EVERY:
+                close = self._is_close(entry)
+                self._close[key] = (now, close)
+                while len(self._close) > KEEP_REOPENED:
+                    del self._close[next(iter(self._close))]
+            if close:
+                self._close_tried[key] = now
+                while len(self._close_tried) > KEEP_REOPENED:
+                    del self._close_tried[next(iter(self._close_tried))]
+                return entry
+        return None
+
+    def _is_close(self, entry: RereadEntry) -> bool:
+        stored = self._store.get_stored(entry.listing_id, entry.watch_id)
+        if stored is None:
+            return False
+        decision = self._decide_stored(stored)
+        line = self._alert_price(decision, entry.watch_id)
+        if decision.outcome is not Outcome.TOO_EXPENSIVE or line is None:
+            return False
+        return decision.total_jpy * 100 <= line * CLOSE_PERCENT
+
     def _is_worth_it(self, entry: RereadEntry) -> bool:
         stored = self._store.get_stored(entry.listing_id, entry.watch_id)
         if stored is None:
@@ -1002,6 +1297,29 @@ def _changed_text(followed: Followed, works: Works | None, url: str, *, good: bo
     return "\n".join([*lines, url])
 
 
+# Set aside for good, unless the price falls or the limit rises.
+_FINAL = (
+    AsideReason.GAVE_UP,
+    AsideReason.REFUSED,
+    AsideReason.NO_PAGE,
+    AsideReason.TOO_DEAR,
+)
+
+
+def _shown_again(waiting: Candidate, new: Candidate) -> None:
+    """A search page shows one that is in the queue."""
+    if waiting.price_jpy is not None and (new.price_jpy or 0) < waiting.price_jpy:
+        waiting.backlog, waiting.cheaper, waiting.at = False, True, new.found_at
+    waiting.price_jpy, waiting.seen_at = new.price_jpy, new.found_at
+    waiting.extra = new.extra  # the rule may have changed with an update
+    waiting.title = new.title
+
+
+def _plain(text: str) -> str:
+    """For the log: our own words may quote a word of a pack or of the owner."""
+    return text.encode("ascii", "replace").decode()
+
+
 def _above(price_jpy: int, highest: int | None) -> bool:
     return highest is not None and price_jpy > highest
 
@@ -1018,6 +1336,12 @@ def _valid_results(stored: StoredListing) -> tuple[JudgeResult, ...]:
 
 def _is_new(c: Candidate, now: datetime) -> bool:
     return not c.backlog and not c.extra and now - c.at <= NEW_FOR
+
+
+def _is_fresh(c: Candidate, now: datetime) -> bool:
+    """New to us: after a sleep or an outage the search shows listings of hours ago for the first
+    time, and a deal among them is as urgent as one listed just now."""
+    return not c.backlog and not c.extra and now - max(c.at, c.found_at) <= NEW_FOR
 
 
 def _is_near(decision: DealDecision, line: int | None) -> bool:

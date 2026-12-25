@@ -84,6 +84,8 @@ count from the next check, without a restart. With no active watch the app sends
 |---|---|
 | see the log | `tail -f ~/dealfinder/logs/dealfinder.log` |
 | see start-up errors | `cat ~/.dealfinder/launchd.log` |
+| see why a listing did not alert | `.venv/bin/python -m dealfinder.ops.why <listing id>` (the `m...` at the end of its link) |
+| see what a watch left unopened, the cheapest first | `.venv/bin/python -m dealfinder.ops.why w2`; add a reason (`filter`, `too_dear`, `queue_full`, `gave_up`, `refused`, `no_page`, `gone`) or a number of lines |
 | see the job's state | `launchctl print gui/$(id -u)/local.dealfinder` |
 | restart | `launchctl kickstart -k gui/$(id -u)/local.dealfinder` |
 | stop until the next login | `launchctl bootout gui/$(id -u)/local.dealfinder` |
@@ -109,6 +111,23 @@ How alerts are priced, in short:
   does not say junk, nothing else in the text names a fault, and the second, careful read finds a working unit without major damage or a
   missing part, it is priced as working and the alert says "seller sells it as junk". This costs
   one of the 40 second reads of a day, and is tried only when the price would make it a deal.
+
+## What the app does with spare requests
+
+Searches and new listings come first, as before. What they leave is used for a more thorough
+look, by day only and with a quarter of the day's requests at most:
+
+- Pages 2 to 5 of each search, every 3 hours. They show listings that left the first page days
+  ago. If one has become cheap enough to alert, it is opened.
+- Near misses within 15% of their line are read again every 2 hours instead of every 6.
+
+When a usual price rises, everything stored from the last two weeks that did not alert is decided
+again at once, and what would alert now is opened and sent. `why` reads the database only; it
+works while the app runs and prints sellers' titles, so keep its output out of shared files.
+
+Each search of a pack is polled every 15 minutes, so every added search costs about 90 requests
+a day, plus what it finds. If the day's requests run short, searches still come first: remove a
+search from the pack that brings nothing (see what it left unopened with `why`).
 
 ## What "requests" means
 

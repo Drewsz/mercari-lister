@@ -21,6 +21,7 @@ from contracts.models import (
     PurgeReport,
     ReadStage,
     RereadEntry,
+    SetAside,
     SoldSample,
     StoredListing,
     UsualPrice,
@@ -48,6 +49,7 @@ class FakeStore:
         self._feedback: dict[tuple[int, bool], Feedback] = {}
         self._global = GlobalSettings()
         self._state: dict[str, str] = {}
+        self._asides: dict[Key, SetAside] = {}
 
     # listings
     def save_listing(
@@ -357,7 +359,23 @@ class FakeStore:
         for key, s in self._sold.items():
             if s.seen_sold_at < cutoff and s.title:
                 self._sold[key] = s.model_copy(update={"title": ""})
+        self._asides = {k: e for k, e in self._asides.items() if e.at >= cutoff}
         return PurgeReport(listings_stripped=stripped, sold_samples_deleted=len(stale))
+
+    def set_aside(self, entries: Sequence[SetAside]) -> None:
+        for entry in entries:
+            self._asides[entry.listing_id, entry.watch_id] = entry
+
+    def asides(
+        self, *, watch_id: str | None = None, listing_ids: Sequence[str] | None = None
+    ) -> list[SetAside]:
+        ids = None if listing_ids is None else set(listing_ids)
+        found = [
+            e
+            for e in self._asides.values()
+            if watch_id in (None, e.watch_id) and (ids is None or e.listing_id in ids)
+        ]
+        return sorted(found, key=lambda e: (e.price_jpy, e.listing_id, e.watch_id))
 
     def close(self) -> None:
         return None

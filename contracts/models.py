@@ -854,3 +854,30 @@ class PurgeReport(Model):
 class RequestCount(Model):
     day: date  # JST
     count: int = Field(ge=0)
+
+
+class AsideReason(StrEnum):
+    """Why a listing was left without its page being read to the end."""
+
+    FILTER = "filter"  # dropped by its title
+    TOO_DEAR = "too_dear"  # above the price up to which a page is worth opening
+    QUEUE_FULL = "queue_full"
+    GAVE_UP = "gave_up"  # its page failed too often
+    REFUSED = "refused"  # Mercari refused its page; never asked for again
+    NO_PAGE = "no_page"  # its page was gone when it was asked for
+    GONE = "gone"  # it left its search page before its turn came
+    STOPPED = "stopped"  # its watch was paused or deleted, or lost the search
+
+
+class SetAside(Model):
+    """One listing that a search showed and that was not judged, for one watch. The latest reason
+    replaces the one before. Purged with the other seller text."""
+
+    listing_id: str
+    watch_id: Slug
+    title: str  # UNTRUSTED
+    price_jpy: Yen  # as the search page showed it
+    reason: AsideReason
+    detail: str = ""  # our own words: the rule or word, never the seller's text
+    limit_jpy: Yen | None = None  # TOO_DEAR: the price it was compared with
+    at: UtcDatetime

@@ -55,6 +55,9 @@ models:
 searches:
   # No sold prices were checked, so the range is wide on purpose.
   - {keywords: ゲームボーイアドバンス 本体, price_min_jpy: 500, price_max_jpy: 40000}
+  # Another way sellers title it (2026-12-25). Not tried live: see what it brings with
+  # `python -m dealfinder.ops.why <watch>`, and drop it if that is only games.
+  - {keywords: GBA 本体, price_min_jpy: 500, price_max_jpy: 40000}
 other_names:
   - ゲームボーイアドバンスSP
   - ゲームボーイアドヴァンスSP

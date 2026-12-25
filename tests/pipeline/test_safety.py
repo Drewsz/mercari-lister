@@ -1,6 +1,7 @@
 """The few that matter most: a block stops everything, and no alert goes out twice."""
 
 import json
+from collections import Counter
 from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -22,11 +23,13 @@ from contracts.interfaces import Notifier
 from contracts.models import (
     Alert,
     AlertState,
+    AsideReason,
     Comment,
     Damage,
     Heading,
     ItemKind,
     JudgeResult,
+    ListingDetail,
     ListingStatus,
     NoticeKind,
     Photo,
@@ -722,3 +725,115 @@ async def test_a_block_met_by_another_process(w: World) -> None:
     assert w.limiter.blocked_reason() is None
     assert sent_ids(w)
     assert [n.kind for n in w.telegram.notices].count(NoticeKind.BLOCKED) == 1
+
+
+async def test_a_risen_usual_price_alerts_at_the_next_reread(w: World, tmp_path: Path) -> None:
+    """A near miss stays at its price while the usual price rises: the re-read must see the deal."""
+    w, watch_id = lens_world(tmp_path, on_sale=1, price_jpy=8_500)
+    pace = w.config.pace.model_copy(update={"reread_hours": 2})  # before the day's prices
+    w.config = w.config.model_copy(update={"pace": pace})
+    pipeline = start(w)
+    await run_for(w, pipeline, 30)
+    assert [e.listing_id for e in w.store.reread_entries(watch_id)] == ["m20000"]
+    w.pricing.set_usual(watch_id, 15_000)  # by hand: nothing tells the pipeline
+    await run_for(w, pipeline, 60)
+    assert sent_ids(w) == []
+    await run_for(w, pipeline, 60)
+    assert sent_ids(w) == ["m20000"]
+
+
+async def test_a_risen_usual_price_decides_what_is_stored_again(w: World, tmp_path: Path) -> None:
+    """Soon after the day's prices, not at the next re-read, and also what is on no list. Each
+    page is opened once more, also when the app was started again in between."""
+    w, watch_id = lens_world(tmp_path, on_sale=3, price_jpy=9_900)
+    w.source.change("m20000", shipping=Shipping.SELLER_PAYS)  # too dear for the re-read list
+    w.source.change("m20001", price_jpy=8_500)  # a near miss
+    w.source.change("m20002", price_jpy=10_200, shipping=Shipping.SELLER_PAYS)  # never opened
+    await run_for(w, start(w), 30)
+    assert [e.listing_id for e in w.store.reread_entries(watch_id)] == ["m20001"]
+    assert sent_ids(w) == []
+    for i in range(30):
+        offer(w, f"m4{i:04d}", 15_000, status=ListingStatus.SOLD)
+    w.clock.jump(timedelta(hours=12))  # to the next day in Japan: its sold page is read again
+    await run_for(w, start(w), 30)
+    assert sorted(sent_ids(w)) == ["m20000", "m20001", "m20002"]
+    w.clock.jump(timedelta(hours=24))
+    await run_for(w, start(w), 8 * 60)
+    assert len(sent_ids(w)) == 3
+    opened = Counter(what for kind, what in w.source.calls if kind == "detail")
+    # The alert's own look back comes on top: 1, 4, 12 and 24 hours later.
+    assert all(opened[i] <= 2 + 4 for i in ("m20000", "m20001"))
+
+
+async def test_what_is_set_aside_is_recorded_with_its_reason(w: World, tmp_path: Path) -> None:
+    w, watch_id = lens_world(tmp_path, on_sale=1, price_jpy=12_000)
+    offer(w, "m30000", 3_000, title="XQ100 箱のみ")
+    await run_for(w, start(w), 30)
+    cheap, dear = w.store.asides(watch_id=watch_id)
+    assert (cheap.listing_id, cheap.reason, cheap.price_jpy) == (
+        "m30000",
+        AsideReason.FILTER,
+        3_000,
+    )
+    assert "skip_word" in cheap.detail
+    assert (dear.listing_id, dear.reason, dear.limit_jpy) == (
+        "m20000",
+        AsideReason.TOO_DEAR,
+        10_000,
+    )
+    assert "detail" not in [kind for kind, _ in w.source.calls]
+    w.store.purge(w.clock.now() + timedelta(days=31))
+    assert w.store.asides(watch_id=watch_id) == []
+
+
+async def test_a_page_that_keeps_failing_is_tried_a_few_times_more(
+    w: World, tmp_path: Path
+) -> None:
+    """Three times at once, then once a day twice: the fault may have been ours."""
+    w, watch_id = lens_world(tmp_path, on_sale=1, price_jpy=5_000)
+    fetch = w.source.fetch_detail
+
+    async def fails(listing_id: str) -> ListingDetail | None:
+        await fetch(listing_id)
+        raise SourceChanged("item page: unknown layout")
+
+    w.source.fetch_detail = fails  # type: ignore[method-assign]
+    pipeline = start(w)
+    await run_for(w, pipeline, 60)
+    assert [k for k, _ in w.source.calls].count("detail") == 3
+    (aside,) = w.store.asides(watch_id=watch_id)
+    assert aside.reason is AsideReason.GAVE_UP
+    await run_for(w, pipeline, 4 * 24 * 60)
+    assert [k for k, _ in w.source.calls].count("detail") == 5
+    w.source.fetch_detail = fetch  # type: ignore[method-assign]
+    await run_for(w, pipeline, 2 * 24 * 60)
+    assert sent_ids(w) == []
+
+
+async def test_a_fall_on_a_later_page_is_found(w: World, tmp_path: Path) -> None:
+    """Forty too dear to open: thirty on the first page. One of the others gets cheaper."""
+    w, _ = lens_world(tmp_path, on_sale=40, price_jpy=12_000)
+    for i in range(40):
+        w.source.change(f"m2{i:04d}", listed_at=w.clock.now() - timedelta(minutes=i))
+    pipeline = start(w)
+    await run_for(w, pipeline, 30)
+    assert "detail" not in [kind for kind, _ in w.source.calls]
+    w.source.change("m20035", price_jpy=5_000)
+    await run_for(w, pipeline, 180)  # until just before the night
+    assert sent_ids(w) == ["m20035"]
+    assert [k for k, _ in w.source.calls].count("detail") <= 2  # with a look back at the alert
+
+
+async def test_after_a_stop_a_deal_does_not_wait_for_all_searches(w: World) -> None:
+    pipeline = start(w)
+    await run_for(w, pipeline, 60)
+    w.clock.jump(timedelta(hours=3))
+    like, before = w.source._listings["m90000000002"], len(w.source.calls)
+    photos = ("https://photos.example.invalid/m91000000002/1.png",)
+    update = {"listing_id": "m91000000002", "seller_hash": "9" * 32, "photo_urls": photos}
+    w.source.put(like.model_copy(update=update | {"listed_at": w.clock.now()}))
+    await run_for(w, pipeline, 30)
+    assert "m91000000002" in sent_ids(w)
+    calls = w.source.calls[before:]
+    searches = [kind for kind, _ in calls[: calls.index(("detail", "m91000000002"))]]
+    assert searches.count("search") < 4  # of eleven that were due
