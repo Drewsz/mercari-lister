@@ -2,12 +2,14 @@
 
     uv run python -m tests.pipeline.simulate_day [scenarios]
 
-They are live noon nine other one forty none edits.
+They are live noon today nine other one forty none edits.
 
 "live" is the owner's setting of 2026-12-24: 4,000 requests a day, 10 s apart, ten watches with
 about 670 new listings a day and 480 on sale before, and one broad watch with 100 new ones an hour.
 "noon" is the same, started at
-12:00 JST with 3,000 requests spent. The others are nine watches at the default limits; with "other"
+12:00 JST with 3,000 requests spent. "today" is the setting of 2026-12-25: 7,000
+requests a day and no broad watch, so that the queue is empty most of the time and there is room
+for a more thorough look. The others are nine watches at the default limits; with "other"
 a second program uses half of the limiter from 00:15 to 07:00.
 
 The scenarios run side by side, each with several markets. Each run starts at 08:00 JST on a market
@@ -73,7 +75,7 @@ from fakes import (
 from fakes.source import draw
 
 SCENARIOS = ("live", "noon")
-MORE_SCENARIOS = ("nine", "other", "one", "forty", "none", "edits")
+MORE_SCENARIOS = ("today", "nine", "other", "one", "forty", "none", "edits")
 SEEDS = (1, 2, 3)
 PACKS = Path(__file__).parents[2] / "packs"
 DAY1 = datetime(2026, 12, 20, 15, 0, tzinfo=UTC)  # 00:00 JST
@@ -379,7 +381,7 @@ def fill(
 
 
 def is_live(scenario: str) -> bool:
-    return scenario in ("live", "noon")
+    return scenario in ("live", "noon", "today")
 
 
 def set_up_watches(scenario: str, store: FakeStore, targets: Targets) -> None:
@@ -388,7 +390,8 @@ def set_up_watches(scenario: str, store: FakeStore, targets: Targets) -> None:
     seed_watches(store, targets.packs)
     if is_live(scenario):
         store.add_watch(WatchSpec(name="Lens", phrases=("XQ800", "XQ801")))
-        store.add_watch(WatchSpec(name="Broad", phrases=(BROAD,)))
+        if scenario != "today":
+            store.add_watch(WatchSpec(name="Broad", phrases=(BROAD,)))
     if scenario == "one":
         for watch in store.watches()[1:]:
             store.set_watch_state(watch.watch_id, WatchState.PAUSED)
@@ -458,7 +461,8 @@ async def simulate(scenario: str, seed: int, folder: Path) -> dict[str, Result]:
     start = NOON if scenario == "noon" else MORNING
     clock, config = DayClock(start), fake_config(folder)
     if is_live(scenario):
-        pace = {"max_requests_per_day": 4000, "seconds_per_request": 10.0}
+        cap = 7000 if scenario == "today" else 4000
+        pace = {"max_requests_per_day": cap, "seconds_per_request": 10.0}
         config = config.model_copy(update={"pace": config.pace.model_copy(update=pace)})
     store = FakeStore(clock)
     targets = Targets(load_packs(PACKS), store)

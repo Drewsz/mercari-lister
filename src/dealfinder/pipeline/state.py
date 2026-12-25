@@ -36,6 +36,7 @@ class Candidate(BaseModel):
     backlog: bool = False  # on sale before the watch looked
     extra: bool = False  # by its title something sold beside the product
     seen_at: UtcDatetime | None = None  # when a search page last showed it
+    title: str = ""  # UNTRUSTED; only to say later what was set aside
     possible_relist: bool = False
     attempts: int = 0
     not_before: UtcDatetime | None = None
@@ -64,6 +65,7 @@ class Followed(BaseModel):
 class Review(StrEnum):
     """After an edit: what to do with the listings that did not alert."""
 
+    PRICES = "prices"  # a usual price rose: decide again, and open no more than a few pages
     MUTES = "mutes"  # only the muted models changed: decide again
     RULES = "rules"  # and those never judged count as new
     WORDS = "words"  # perhaps another product: all count as new
@@ -84,6 +86,8 @@ class Day(BaseModel):
     watches: dict[str, Counts] = Field(default_factory=dict)
     nearest: list[NearMiss] = Field(default_factory=list)
     second_reads: Counter[str] = Field(default_factory=Counter)  # by watch
+    idle: int = 0  # requests made because nothing else was to do
+    old: int = 0  # listings opened that were neither new nor deals by the look of them
 
 
 class Saved(BaseModel):
@@ -100,6 +104,14 @@ class Saved(BaseModel):
     # lowest price seen. If one gets cheaper it is new.
     left: dict[str, dict[str, int]] = Field(default_factory=dict)
     relook: list[str] = Field(default_factory=list)  # searches whose old finds deserve a new look
+    # Searches that lost listings to a full queue: they are looked at anew when it has room.
+    crowded: list[str] = Field(default_factory=list)
+    # By search: when its pages after the first were last read, with nothing else to do.
+    further: dict[str, UtcDatetime] = Field(default_factory=dict)
+    # watch:model:kind -> the usual price that the watch's stored listings were last decided by.
+    usual: dict[str, int] = Field(default_factory=dict)
+    # listing:watch -> how often its page was opened because a usual price rose.
+    reopened: dict[str, int] = Field(default_factory=dict)
     specs: dict[str, dict[str, object]] = Field(default_factory=dict)  # watch -> rules dealt with
     review: dict[str, Review] = Field(default_factory=dict)  # watches whose finds are gone through
     # (listing, watch) on the re-read list, to be decided again after an edit.

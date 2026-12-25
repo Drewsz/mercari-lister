@@ -42,6 +42,7 @@ from contracts.models import (
     RereadEntry,
     SearchPage,
     SearchQuery,
+    SetAside,
     SoldClass,
     SoldSample,
     SpendEntry,
@@ -415,6 +416,16 @@ class ListingStore(Protocol):
         unseen again. Does nothing if it is absent, has an alert row or is on the re-read list."""
         ...
 
+    def set_aside(self, entries: Sequence[SetAside]) -> None:
+        """Insert or replace by (listing_id, watch_id). No listing record is needed."""
+        ...
+
+    def asides(
+        self, *, watch_id: str | None = None, listing_ids: Sequence[str] | None = None
+    ) -> list[SetAside]:
+        """Those of one watch, of these listings, or both; the cheapest first."""
+        ...
+
 
 class RereadStore(Protocol):
     """The re-read list, keyed by (listing_id, watch_id)."""
@@ -558,8 +569,8 @@ class Store(
         """For listings first seen over 30 days ago: delete description, photo URLs, verdicts and
         the re-read entry, and blank the photo URL and risks of their alerts; their mods, which
         may quote the listing, become ("altered",). Titles, which may name a buyer, become "" in
-        records and alerts. Records and prices stay. Sold samples over 90 days old go too. Safe to
-        repeat."""
+        records and alerts. Records and prices stay. Sold samples over 90 days old go too, and
+        what was set aside over 30 days ago. Safe to repeat."""
         ...
 
     def close(self) -> None: ...

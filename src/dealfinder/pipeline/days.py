@@ -43,6 +43,10 @@ class Days:
         found = self.today().watches.get(watch_id)
         return found.opened if found else 0
 
+    def idled(self) -> None:
+        """One request was made because nothing else was to do."""
+        self.today().idle += 1
+
     def count(self, watch_id: str, fate: Fate) -> None:
         counts = self._counts(watch_id)
         setattr(counts, fate, getattr(counts, fate) + 1)

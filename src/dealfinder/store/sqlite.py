@@ -21,6 +21,7 @@ from contracts.models import (
     PriceKind,
     PurgeReport,
     RereadEntry,
+    SetAside,
     SoldSample,
     StoredListing,
     UsualPrice,
@@ -28,6 +29,7 @@ from contracts.models import (
     WatchSpec,
     WatchState,
 )
+from dealfinder.store import aside
 from dealfinder.store.database import scrub, transaction, translated_errors
 
 SOLD_RETENTION = timedelta(days=90)
@@ -210,6 +212,16 @@ class SqliteStore:
                     WHERE r.listing_id = l.listing_id AND r.watch_id = l.watch_id)""",
                 (listing_id, watch_id),
             )
+
+    def set_aside(self, entries: Sequence[SetAside]) -> None:
+        with transaction(self._db) as db:
+            aside.put(db, entries)
+
+    def asides(
+        self, *, watch_id: str | None = None, listing_ids: Sequence[str] | None = None
+    ) -> list[SetAside]:
+        with transaction(self._db) as db:
+            return aside.find(db, watch_id, listing_ids)
 
     # re-read list
     def put_reread(self, entry: RereadEntry, limit: int) -> None:
@@ -546,6 +558,7 @@ class SqliteStore:
             sold = db.execute(
                 "DELETE FROM sold_samples WHERE seen_sold_at < ?", (_text(now - SOLD_RETENTION),)
             ).rowcount
+            aside.purge(db, now - self._retention)
         scrub(self._db)
         return PurgeReport(listings_stripped=stripped, sold_samples_deleted=sold)
 

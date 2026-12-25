@@ -28,6 +28,9 @@ SEARCH_FAILING = timedelta(hours=1)
 STARTED_EVERY = timedelta(hours=1)
 WOKE_EVERY = timedelta(hours=4)  # a sleeping Mac wakes briefly many times a night
 MAX_FAILED_STEPS = 10  # in a row: give up, so that the app is started again
+# With nothing else to do, the pages after the first of each search are read so often, as far as
+# after a stop. Not at night, when the owner's pace is slower and few sellers change a price.
+FURTHER_EVERY = timedelta(hours=3)
 _log = logging.getLogger(__name__)
 
 
@@ -76,6 +79,9 @@ class DealPipeline:
         self._last_poll = datetime.fromisoformat(last) if last else None
         self._seen_revision: int | None = None
         self._seen_plan = schedule.plan()
+        self._searched = False  # since the last listing that was opened between two searches
+        self._more: dict[str, bool] = {}  # by search: its first page was full
+        self._further: tuple[str, int] | None = None  # the search and page to go on with
 
     # --- the loop ---------------------------------------------------------------------------
 
@@ -100,6 +106,7 @@ class DealPipeline:
     async def _step(self) -> bool:
         """Do one piece of work. False = nothing to do now."""
         self._follow_edits()
+        self._listings.follow_prices()
         if self._listings.review():
             await self._clock.sleep(0)  # let the others run
             return True
@@ -135,7 +142,14 @@ class DealPipeline:
         now, listings = self._clock.now(), self._listings
         due = self._schedule.due(now, self._saved.attempts, self._saved.retries)
         if due:
-            await self._search(due[0])
+            # After a stop all searches are due at once, and their pages take many minutes. A deal
+            # that one of them shows does not wait for the rest: one listing between two searches.
+            # Only then: on a busy day it would slow the searches down for everybody.
+            last = self._saved.searches.get(due[0].key)
+            gap = last is not None and self._is_gap(due[0].watch_id, last, now)
+            if not gap or not await self._open_between(now):
+                await self._search(due[0])
+                self._searched = True
         elif self._traffic.outage or not self._budget.has_room():
             return False
         # Listings wait for the first usual price: without one they could not alert.
@@ -158,9 +172,75 @@ class DealPipeline:
             await self._prices.read(job)
         elif entry := listings.next_reread(now):
             await listings.reread(entry)
+        # Nothing waits. The rest of the hour's requests goes to a more thorough look, unless a
+        # search is about to be due: it must not find the one lane taken.
+        elif self._is_night(now) or not self._budget.idle_has_room() or self._nap() < TICK_SECONDS:
+            return False
+        elif further := self._next_further(now):
+            self._days.idled()
+            await self._search_further(*further)
+        elif entry := listings.next_close(now):
+            self._days.idled()
+            await listings.reread(entry)
         else:
             return False
         return True
+
+    async def _open_between(self, now: datetime) -> bool:
+        """False if nothing urgent waits, or the last thing done was such an opening."""
+        budget = self._budget
+        if not self._searched or self._traffic.outage or not budget.has_room():
+            return False
+        fresh = self._listings.next(now, urgent=True) if budget.hour_has_room(urgent=True) else None
+        if fresh is None:
+            return False
+        self._searched = False
+        await self._listings.open(fresh)
+        return True
+
+    def _is_night(self, now: datetime) -> bool:
+        hour, pace = now.astimezone(JST).hour, self._pace
+        return pace.night_start_hour_jst <= hour < pace.night_end_hour_jst
+
+    def _next_further(self, now: datetime) -> tuple[str, int] | None:
+        """The search whose further pages were not read for longest, and the page to read."""
+        if self._further is None:
+            read = self._saved.further
+            due = [
+                key
+                for key in self._schedule.searches()
+                if self._more.get(key) and not (key in read and now - read[key] < FURTHER_EVERY)
+            ]
+            if not due:
+                return None
+            key = min(due, key=lambda k: (k in read, read.get(k, now)))
+            read[key] = now  # saved first, so that restarts do not read them more often
+            self._memory.save()
+            self._further = (key, 2)
+        return self._further
+
+    async def _search_further(self, key: str, number: int) -> None:
+        self._further = None
+        found = self._schedule.searches().get(key)
+        if found is None:
+            return
+        watch_id, search = found
+        stamp = self._schedule.stamp(watch_id)
+        query = SearchQuery(
+            keywords=search.keywords,
+            price_min_jpy=search.price_min_jpy,
+            price_max_jpy=search.price_max_jpy,
+            page=number,
+        )
+        try:
+            page = await self._traffic.ask(self._traffic.source.search, query)
+        except (SourceError, ValueError) as e:
+            _log.info("page %d of search %s failed: %s", number, key, reason(e))
+            return
+        self._schedule.check(watch_id, stamp)
+        self._listings.take_further(page.listings, watch_id, key)
+        if page.has_more and number < self._pace.catch_up_max_pages:
+            self._further = (key, number + 1)
 
     def _nap(self) -> float:
         now = self._clock.now()
@@ -200,9 +280,13 @@ class DealPipeline:
                     self._prices.forget(watch_id)  # without a pack, the watch is its own model
             saved.specs[watch_id] = spec
         kept = {f"{i}:{s.keywords}" for i, t in self._targets.items() for s in t.searches}
-        for by_search in (saved.searches, saved.attempts, saved.retries, saved.shown, saved.left):
+        for by_search in (
+            saved.searches, saved.attempts, saved.retries, saved.shown, saved.left, saved.further
+        ):  # fmt: skip
             for key in by_search.keys() - kept:
                 del by_search[key]
+        saved.crowded = [k for k in saved.crowded if k in kept]
+        saved.usual = {k: v for k, v in saved.usual.items() if k.split(":")[0] in self._targets}
         self._listings.put_down(
             c for c in saved.queue.values() if c.search not in kept and c.watch_id in self._targets
         )
@@ -225,7 +309,8 @@ class DealPipeline:
         now = self._clock.now()
         last = self._saved.searches.get(key)
         # A gap stays open until all its pages were read, so a failure on page 3 loses nothing.
-        pages = self._pace.catch_up_max_pages if last and self._is_gap(watch_id, last, now) else 1
+        # Without a gap too: if page 1 shows nothing known, more was listed than it holds.
+        pages = self._pace.catch_up_max_pages if last else 1
         attempts, retries = self._saved.attempts, self._saved.retries
         before, retry = attempts.get(key), retries.pop(key, None)
         # After a long sleep the retry falls together with the next poll, which may have its own.
@@ -254,6 +339,8 @@ class DealPipeline:
                 self._poll_worked()
                 self._schedule.check(watch_id, stamp)
                 shown = shown or [x.listing_id for x in page.listings]
+                if number == 1:
+                    self._more[key] = page.has_more
                 if self._listings.take(page.listings, watch_id, key, last) or not page.has_more:
                     break
         except (Halted, Changed):

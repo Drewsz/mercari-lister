@@ -212,8 +212,9 @@ The pipeline, for each active watch at its own pace (`poll_plan`, `poll_interval
    `ListingRefused` (403 for one listing's data, no sign of a block on the page): no request for 15
    minutes, then only a search until one works. A second within an hour is a block. The owner agreed
    to this on 2026-12-24; a CAPTCHA, a login, a 429 or any other 403 is a block at once, as before.
-2. `search` the target's searches, page 1. After a gap longer than `catch_up_after`, go on to page
-   2, 3... until a listing is known, at most `catch_up_max_pages`.
+2. `search` the target's searches, page 1. If it shows no listing that was known before, after a
+   stop or because more was listed than it holds, go on to page 2, 3... until one is known, at
+   most `catch_up_max_pages`.
 3. Skip if `is_seen` for this watch, or if `check_summary` drops it (not saved: the check is free).
 4. If `may_spend` allows: `fetch_detail`, `check_detail`, first photo, `photo_hash`,
    `Deduper.check`, then `save_listing`, dropped listings and suppressed relists included, so they
@@ -244,6 +245,19 @@ Work order. One budget, `max_requests_per_day`, and one order:
 4. Other listings that were on sale before the watch looked, and titles that are hardly the
    product (`matching.looks_like_extra`): only when nothing of 3 waits, again by turns.
 5. Daily prices, then re-reads.
+6. With nothing else to do, by day, and with no more than a quarter of the day's requests: pages
+   2 to `catch_up_max_pages` of each search every 3 hours, then near misses within 15% of their
+   line every 2 hours. The further pages show listings that left page 1 long ago: one opened
+   before whose price fell is read again at once, one never opened is opened if it could alert as
+   it is (5 of a watch at a time), and the rest is set aside for nothing.
+
+After a stop, when many searches are due at once, one deal by the look of it is opened between
+two searches, so that it does not wait for all their pages. A title that offers a unit without
+naming the model is such a deal if it would alert as any wanted model. Of the listings that are
+neither new nor such deals at most 300 a day are opened: a new search or a long stop brings
+hundreds at once, and each costs a read by Claude.
+
+A page that failed three times is tried once a day more, twice; then it is left alone.
 
 A listing is never dropped for its age while a search still shows it: it waits until it is opened,
 out of reach, or gone from the search page for a day.
@@ -287,6 +301,19 @@ Price on the search page: when a search shows a listing that was opened before b
 total, it is re-read at once, whether or not it is on the re-read list.
 
 Re-read list: only what is within 1.4 times the price at which it would alert.
+
+A usual price that rose (compared at the start and after each sold page, so a rise during a stop
+counts too) is treated like an edit of the watches that use it, without the owner: every stored
+listing first seen in the last 14 days that did not alert is decided again from what is stored,
+free of charge, and what would alert now has its page opened before ordinary new listings: 20 of a
+watch at a time, the same page twice at most. What the searches left unopened as too dear is
+looked at anew.
+
+Set aside: whatever a search showed and nobody judged is stored with title, price, reason and
+time (`Store.set_aside`, `SetAside`): dropped by which word, too dear against which limit, dropped
+from a full queue, given up after failures, refused, gone. `purge` deletes it after 30 days.
+`python -m dealfinder.ops.why <watch or listing id>` shows it, read-only. What a full queue dropped
+is looked at anew when the queue has room again.
 
 Morning report: one DAILY notice at the first step after 08:00 JST, silent, with yesterday's and
 last night's figures (`DayReport`): what was opened and why nothing or little came, the nearest

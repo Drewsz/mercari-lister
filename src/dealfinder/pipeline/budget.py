@@ -10,6 +10,8 @@ from dealfinder.pipeline.days import Days
 from dealfinder.pipeline.schedule import Schedule
 from dealfinder.pipeline.state import Memory
 
+IDLE_PERCENT = 25  # of the day's requests
+
 
 class Budget:
     def __init__(
@@ -60,6 +62,12 @@ class Budget:
         end = midnight(now)
         to_keep = self._spare_then * ((end - now) / (end - self._since))
         return spare >= self._listing and spare >= (to_keep / 2 if urgent else to_keep)
+
+    def idle_has_room(self) -> bool:
+        """For work that nobody waits for. It gets no more than a part of the day, so that the
+        quiet hours leave over what the busy ones need."""
+        most = self._pace.max_requests_per_day * IDLE_PERCENT // 100
+        return self._days.today().idle < most and self.hour_has_room()
 
     def take_second_read(self, watch_id: str) -> bool:
         """True, and counted, if the watch may have one more."""
