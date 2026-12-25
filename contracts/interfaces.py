@@ -199,7 +199,8 @@ class PricingEngine(Protocol):
 
         rejected   item_kind anything but PRODUCT or UNCLEAR; authenticity FAKE; or the filter
                    dropped it.
-        junk       filter mark, or works NO or UNTESTED. The verdict cannot clear a filter mark.
+        junk       filter mark; works NO or UNTESTED; or works UNCLEAR with missing_parts. The
+                   verdict cannot clear a filter mark.
         mods       the filter's kinds, then the verdict's alterations (or "altered" if it says YES
                    and names none). The verdict cannot clear a mark. Being a variant or an import
                    (ProductModel.flag) is never a mod.

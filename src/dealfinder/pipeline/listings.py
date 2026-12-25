@@ -170,6 +170,7 @@ class Listings:
                 if waiting.price_jpy is not None and price < waiting.price_jpy:
                     waiting.backlog, waiting.cheaper, waiting.at = False, True, now
                 waiting.price_jpy, waiting.seen_at = price, now
+                waiting.extra = new.extra  # the rule may have changed with an update
             elif self._deduper.is_seen(new.listing_id, watch_id):
                 record = self._store.get_record(new.listing_id, watch_id)
                 known = known or bool(record and last and record.first_seen_at <= last)
@@ -540,6 +541,8 @@ class Listings:
                 candidate.trigger = AlertTrigger.PRICE_DROP
             candidate.possible_relist = same.status is DedupStatus.POSSIBLE_RELIST
             self._memory.save()
+        wait = (self._clock.now() - candidate.found_at).total_seconds() / 60
+        _log.info("%s read %.0f minutes after a search showed it", candidate.key, wait)
         record, results = self._save(listing, found, photo_hash, total)
         reading = await self._read(listing, found, results, photos)
         self._schedule.check(watch_id, stamp)
@@ -667,6 +670,9 @@ class Listings:
             )
             if alert.created_at == now and alert.watch_id == watch_id:  # not an earlier one
                 self._days.alerted(watch_id, listing.url)
+                _log.info(
+                    "alert %d: listed %s, event %s", alert.alert_id, listing.listed_at, event_at
+                )
                 followed = Followed(
                     listing_id=listing.listing_id,
                     watch_id=watch_id,

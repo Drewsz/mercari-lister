@@ -80,6 +80,7 @@ models:
 searches:
   - {keywords: ゲームキューブ 本体, price_min_jpy: 1000, price_max_jpy: 60000}   # range is a wide guess
 # ゲームキューブ itself is not a model name here, so bare "Wii" would drop consoles sold with Wii items.
+search_names: [GAMECUBE]   # other spellings, only for what is opened first
 other_names: [Wii本体, SH-GB10, Panasonic Q用, パナソニック Q用]
 words:
   skip: [ソフトのみ, 空箱, 外箱のみ, ゲームボーイプレーヤーのみ, ゲームボーイプレイヤーのみ, メモリーカードのみ]

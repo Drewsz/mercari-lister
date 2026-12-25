@@ -141,6 +141,14 @@ def test_a_product_of_unknown_model_is_priced_as_the_cheapest(w: World) -> None:
     assert decide(w, 1, **unnamed, item_kind="accessory").outcome is Outcome.REJECTED
 
 
+def test_a_part_missing_and_no_word_on_working_is_not_priced_as_working(w: World) -> None:
+    w.pricing.set_usual(MODEL, 10_000)
+    w.pricing.set_usual(MODEL, 5_000, PriceKind.JUNK)
+    assert decide(w, 3_000, works="unclear").worth_jpy == 10_000
+    assert decide(w, 3_000, works="unclear", missing_parts=("battery",)).worth_jpy == 5_000
+    assert decide(w, 3_000, works="yes", missing_parts=("battery",)).worth_jpy == 10_000
+
+
 def test_junk_without_junk_sales_is_compared_with_working_ones(w: World) -> None:
     w.pricing.set_usual(MODEL, 10_000)
     w.pricing.set_usual(MODEL, None, PriceKind.JUNK)

@@ -2,7 +2,13 @@
 
 import pytest
 
-from contracts.matching import check_names, filter_listing, match_text, plain_target
+from contracts.matching import (
+    check_names,
+    filter_listing,
+    looks_like_extra,
+    match_text,
+    plain_target,
+)
 from contracts.models import DropReason, SaleFormat, WatchSpec
 from contracts.packs import Pack, Target, Words
 from contracts.watches import make_target
@@ -86,6 +92,23 @@ def test_accessories_count_only_without_a_unit() -> None:
     assert match_text(p, "WH-1000XM4 ケース 純正").skip
     assert not match_text(p, "WH-1000XM4 本体 ケース").skip
     assert not match_text(p, "WH-1000XM4 ケース付き").skip
+
+
+@pytest.mark.parametrize(
+    ("title", "late"),
+    [
+        ("WH-1000XM4", False),
+        ("WH-1000XM4 ケース", True),
+        ("WH-1000XM4 ケース付き", False),
+        ("ソニーヘッドホン 本体", False),
+        ("ソニーヘッドホン ジャンク", False),
+        ("ソニーヘッドホン 箱付き", True),
+        ("デジタルカメラ 本体 動作品", True),
+    ],
+)
+def test_what_is_hardly_the_product_is_opened_late(title: str, late: bool) -> None:
+    p = fake_packs()["headphones"].model_copy(update={"search_names": ("ソニーヘッドホン",)})
+    assert looks_like_extra(plain_target(p), title) is late
 
 
 def test_family_name_saves_from_wrong_model() -> None:

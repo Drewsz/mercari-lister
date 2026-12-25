@@ -106,6 +106,7 @@ searches:                       # 1 to 3
   - {keywords: WH-1000XM4, price_min_jpy: 3000, price_max_jpy: 40000}
 other_names: [WF-1000XM4]       # products that are not this one but share its wording
 family_names: [WH-1000X]        # too vague to tell the model; saves a title from wrong_model
+search_names: [ソニーヘッドホン]   # other spellings; a title with none of all these is opened last
 words:                          # additions to COMMON_WORDS; leave out what you do not need
   skip: [片側のみ]                # drop when in the title
   skip_anywhere: []             # drop when in title or description
@@ -240,8 +241,8 @@ Work order. One budget, `max_requests_per_day`, and one order:
    to half of what later hours would have.
    Photos follow the price: 4 for the first read if the total could alert, else 1. A verdict on one
    photo never decides an alert; the listing is read again with 4.
-4. Other listings that were on sale before the watch looked, and titles that look like an extra
-   (`matching.looks_like_extra`): only when nothing of 3 waits, again by turns.
+4. Other listings that were on sale before the watch looked, and titles that are hardly the
+   product (`matching.looks_like_extra`): only when nothing of 3 waits, again by turns.
 5. Daily prices, then re-reads.
 
 A listing is never dropped for its age while a search still shows it: it waits until it is opened,

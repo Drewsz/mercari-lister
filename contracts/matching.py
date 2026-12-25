@@ -214,20 +214,39 @@ _EXTRAS = tuple(
         "ソフト", "カセット", "攻略", "ケース", "フィルム", "アダプタ", "充電器", "バッテリー",
         "メモリー", "説明書", "カバー", "ポーチ", "ぬいぐるみ", "カード", "フィギュア", "サントラ",
         "CD", "DVD", "コントローラ", "リモコン", "ケーブル", "キーホルダー", "ガイド",
+        "電池レス", "FRAM", "シェル", "プレート", "パーツ", "ボタン", "シール", "タッチペン",
+        "スティック", "スタンド", "ホルダー", "モジュール", "パネル",
     )
 )  # fmt: skip
+# "付" and "セット" are said of games too ("箱付き"). These are said of the unit itself.
+_THE_UNIT = tuple(normalise(w) for w in ("本体", "動作品"))
 
 
 def looks_like_extra(target: Target, title: str) -> bool:
-    """A title that names something sold beside the product and does not say that the unit itself
-    is there. It is only opened later, never dropped: some sellers write the title badly. Without
-    a pack the watch may be for just such a thing, so nothing looks like an extra."""
+    """A title by which this is hardly the product: it names something sold beside it, or no model
+    and no unit, or nothing that was searched for. It is only opened later, never dropped: some
+    sellers write the title badly. Of 1,114 listings opened by 2026-12-25 this holds back half, and
+    with them 11 of the 341 units. Without a pack the watch may be for just such a thing, so
+    nothing looks like an extra."""
     if target.phrases:
         return False
     text = normalise(title)
-    if any(_spans(text, u) for u in UNIT_WORDS):
-        return False
-    return any(_spans(text, w) for w in _EXTRAS)
+    if _names_in(text, target, ())[0]:
+        unit = any(_spans(text, u) for u in UNIT_WORDS)
+        return not unit and any(_spans(text, w) for w in _EXTRAS)
+    if not any(_spans(text, name, is_name=True) for name in _searched(target)):
+        return True
+    junk = COMMON_WORDS.plus(target.words).junk
+    return not any(_spans(text, w) for w in (*_THE_UNIT, *junk))
+
+
+def _searched(target: Target) -> set[str]:
+    """Its names, and what its searches ask for without the words for a unit."""
+    names = (
+        " ".join(w for w in s.keywords.split() if normalise(w) not in _THE_UNIT)
+        for s in target.searches
+    )
+    return {n for n in (*names, *target.family_names, *target.search_names) if n}
 
 
 def _condition_ok(target: Target, condition: ItemCondition) -> bool:

@@ -168,6 +168,12 @@ class Engine:
         return price
 
 
+def _not_shown_to_work(v: JudgeVerdict) -> bool:
+    """Without a part it needs, and with no word on whether it works, it was not tested."""
+    silent = v.works is Works.UNCLEAR and bool(v.missing_parts)
+    return silent or v.works in (Works.NO, Works.UNTESTED)
+
+
 def _classify(
     target: Target, f: FilterResult, v: JudgeVerdict | None, *, unconfirmed: bool
 ) -> Classification:
@@ -178,7 +184,7 @@ def _classify(
         rejected=reason is not None,
         reject_reason=reason,
         # Marks are only ever added to: what the filter found, the verdict cannot take away.
-        junk=f.junk or (v is not None and v.works in (Works.NO, Works.UNTESTED)),
+        junk=f.junk or (v is not None and _not_shown_to_work(v)),
         mods=tuple(dict.fromkeys((*f.mods, *reading.alterations(v)))),
         bundle=f.bundle or (v is not None and v.bundle),
         unclear=bool(

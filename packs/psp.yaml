@@ -173,6 +173,7 @@ searches:
   - {keywords: PSP 本体, price_min_jpy: 1000, price_max_jpy: 60000}
   - {keywords: PSP-3000, price_min_jpy: 1000, price_max_jpy: 60000}
 
+search_names: [PlayStation Portable, プレイステーションポータブル]   # other spellings, only for what is opened first
 other_names:
   - PS Vita
   - PlayStation Vita

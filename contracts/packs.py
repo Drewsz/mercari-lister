@@ -179,6 +179,9 @@ class Knowledge(Model):
     other_names: tuple[str, ...] = ()  # products that are NOT this one but share its wording
     # Names too vague to say which model it is. One in the title saves it from WRONG_MODEL.
     family_names: tuple[str, ...] = ()
+    # Other spellings of the product, beside the words of `searches`. A title with none of them and
+    # no model is opened last. They decide nothing else.
+    search_names: tuple[str, ...] = ()
     words: Words = Words()
     seller_wording: tuple[Wording, ...] = ()
     faults: tuple[Fault, ...] = ()
